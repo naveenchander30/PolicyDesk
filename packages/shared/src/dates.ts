@@ -17,6 +17,11 @@ export function addDays(day: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** How many days `to` is after `from`. Negative when it is before. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
 /** The first day of the month that contains `day`, and of the month after it. */
 export function monthRange(day: string): { start: string; nextStart: string } {
   const start = `${day.slice(0, 7)}-01`;
@@ -33,6 +38,11 @@ export function formatDate(value: string | null | undefined): string {
     day = dayInIndia(new Date(hasTimeZone ? value : `${value}Z`));
   }
 
-  const [year, month, date] = day.split("-").map(Number);
-  return `${date} ${MONTHS[month - 1]} ${year}`;
+  return `${formatDay(day)} ${Number(day.slice(0, 4))}`;
+}
+
+/** "2026-12-15" as "15 Dec", for days that are close enough to need no year. */
+export function formatDay(day: string): string {
+  const [, month, date] = day.split("-").map(Number);
+  return `${date} ${MONTHS[month - 1]}`;
 }

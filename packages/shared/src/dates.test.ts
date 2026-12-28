@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, dayInIndia, formatDate, monthRange } from "./dates";
+import { addDays, dayInIndia, daysBetween, formatDate, formatDay, monthRange } from "./dates";
 
 describe("dayInIndia", () => {
   it("is already the next day just after midnight in India", () => {
@@ -51,5 +51,19 @@ describe("formatDate", () => {
     expect(formatDate(null)).toBe("—");
     expect(formatDate(undefined)).toBe("—");
     expect(formatDate("")).toBe("—");
+  });
+});
+
+describe("daysBetween", () => {
+  it("counts days across months and years, in both directions", () => {
+    expect(daysBetween("2026-12-22", "2027-01-01")).toBe(10);
+    expect(daysBetween("2027-01-01", "2026-12-22")).toBe(-10);
+    expect(daysBetween("2028-02-28", "2028-03-01")).toBe(2);
+  });
+});
+
+describe("formatDay", () => {
+  it("leaves out the year", () => {
+    expect(formatDay("2027-01-04")).toBe("4 Jan");
   });
 });
