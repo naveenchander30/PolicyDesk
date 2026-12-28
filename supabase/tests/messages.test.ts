@@ -1,199 +1,19 @@
 // @vitest-environment node
 
-// The real migration files in a real Postgres: what the tables for messages
-// accept, and what a stranger and a second agent can reach.
+// The real migration files in a real Postgres: how messages are recorded.
 
-import { createHash, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { whatsAppNumber } from "../../apps/web/src/lib/phone";
-import { MIGRATIONS, readFile, type Row, type Run, startPostgres } from "./project";
+import { address, message, PHONE, startMessages } from "./message-project";
 
-const { db, createProject, addStorage, runInSqlEditor, requestsAs, createAccount } = await startPostgres();
+const { db, publicKey, asA, asB, admin, connect, deliver, sendFrom, startOver } = await startMessages({ open: false });
 afterAll(() => db.close());
 
-// Children first, so that deleting in this order never meets a link.
-const TABLES = ["message_permissions", "messages", "conversations", "channel_connections"] as const;
-const VIEWS = ["conversation_overview", "client_permissions"] as const;
-const PHONE = "+919876543210";
-
-const publicKey = requestsAs("anon");
-const admin = requestsAs("project_admin");
-const hash = (key: string) => createHash("sha256").update(key).digest("hex");
-const address = (agent: string) => `address-of-${agent}`.padEnd(32, "-");
-
-let asA: Run;
-let asB: Run;
-let agentA: string;
-let agentB: string;
 let asha: string;
 
-async function connect(run: Run, agent: string, token: string | null = `token-${agent}`) {
-  const [{ id }] = await run("select connect_channel($1, $2, $3, $4, $5, $6, $7, $8, $9) as id", [
-    `number-${agent}`, "account", address(agent), hash(`key-${agent}`), token, token && `secret-${agent}`,
-    "Asha Insurance", "+91 80000 00001", "GREEN"
-  ]);
-  return id as string;
-}
-
-const deliver = (agent: string, events: object[], key = `key-${agent}`, run = publicKey) =>
-  run("select receive_channel_events($1, $2, $3)", [address(agent), key, JSON.stringify(events)]);
-
-const message = (facts: object = {}) => ({
-  type: "message", id: "wamid.1", phone: PHONE, userId: null, name: "Asha", at: "2026-12-22T06:00:00Z",
-  direction: "in", kind: "text", body: "Hello", allowed: null, ...facts
-});
-
-async function sendFrom(run: Run, conversation: unknown, facts: Row = {}) {
-  const row = { id: randomUUID(), conversation_id: conversation, direction: "out", status: "pending", body: "Hi", ...facts };
-  const columns = Object.keys(row);
-  await run(
-    `insert into messages (${columns.join(", ")}) values (${columns.map((_, i) => `$${i + 1}`).join(", ")})`,
-    Object.values(row)
-  );
-  return row.id as string;
-}
-
-async function setUp(open: boolean) {
-  await createProject({ open });
-  await addStorage();
-  agentA = await createAccount("agent-a@example.test");
-  asA = requestsAs("authenticated", agentA);
-  for (const file of MIGRATIONS.slice(1)) await runInSqlEditor(file);
-  agentB = await createAccount("agent-b@example.test");
-  asB = requestsAs("authenticated", agentB);
-}
-
-async function emptyTables() {
-  await db.exec("truncate clients, insurance_types, channel_connections, conversations cascade");
-  [{ id: asha }] = (await asA("insert into clients (name, phone) values ('Asha', '98765 43210') returning id")) as { id: string }[];
-}
-
-describe.each([["open to everyone", true], ["closed", false]] as const)("a project where new tables are %s", (_, open) => {
-  beforeAll(() => setUp(open));
-  beforeEach(async () => {
-    await emptyTables();
-    await connect(asA, "a");
-    await connect(asB, "b");
-    await deliver("a", [message({ allowed: true })]);
-    await deliver("b", [message({ allowed: true })]);
-  });
-
-  it("reports the tables as protected, also after every file ran a second time", async () => {
-    for (const file of MIGRATIONS) await runInSqlEditor(file);
-    const [{ rows }] = await runInSqlEditor(readFile("check-access.sql"));
-    const access = Object.fromEntries(rows.map((row) => [row.table_name, String(row.access).split(":")[0]]));
-    expect(Object.keys(access)).toHaveLength(12);
-    expect(access.channel_secrets).toBe("SEALED");
-    delete access.channel_secrets;
-    expect(new Set(Object.values(access))).toEqual(new Set(["PROTECTED"]));
-  });
-
-  it("notices a view that ignores the rules, and secrets that can be read", async () => {
-    const accessOf = async (table: string) =>
-      (await runInSqlEditor(readFile("check-access.sql")))[0].rows.find((row) => row.table_name === table)!.access;
-    await runInSqlEditor("alter view conversation_overview reset (security_invoker); grant select on channel_secrets to authenticated");
-    expect(await accessOf("conversation_overview")).toMatch(/^SHARED/);
-    expect(await accessOf("channel_secrets")).toMatch(/^OPEN/);
-    await runInSqlEditor(MIGRATIONS[3]);
-    expect(await accessOf("conversation_overview")).toMatch(/^PROTECTED/);
-    expect(await accessOf("channel_secrets")).toMatch(/^SEALED/);
-  });
-
-  it.each([...TABLES, ...VIEWS, "channel_secrets"])("gives nothing from %s to the public key", async (table) => {
-    await expect(publicKey(`select * from ${table}`)).rejects.toThrow("permission denied");
-    // A view with a join cannot be changed by anyone.
-    await expect(publicKey(`delete from ${table}`)).rejects.toThrow(/permission denied|cannot delete from view/);
-  });
-
-  it.each(TABLES)("keeps agent A's %s from agent B", async (table) => {
-    const everything = () => db.query(`select * from ${table} where owner_id = $1`, [agentA]).then((r) => r.rows);
-    const before = await everything();
-    expect(before.length).toBeGreaterThan(0);
-
-    expect(await asB(`select owner_id from ${table}`)).toEqual([{ owner_id: agentB }]);
-    await asB(`update ${table} set owner_id = $1`, [agentB]);
-    await expect(asB(`update ${table} set owner_id = $1`, [agentA])).rejects.toThrow(/row-level security|foreign key/);
-    await expect(
-      asB(`insert into ${table} select (jsonb_populate_record(own, $1)).* from ${table} own`, [
-        { id: randomUUID(), owner_id: agentA, webhook_id: randomUUID(), external_id: "other", contact_phone: "+911" }
-      ])
-    ).rejects.toThrow("row-level security");
-    await asB(`delete from ${table}`);
-    expect(await everything()).toEqual(before);
-  });
-
-  it.each(VIEWS)("shows agent B only their own rows in %s", async (view) => {
-    await asB("insert into clients (name, phone) values ('Bela', '9876543210')");
-    expect(await asB(`select owner_id from ${view}`)).toEqual([{ owner_id: agentB }]);
-  });
-
-  it("does not let agent B link to agent A's records", async () => {
-    const [{ id: conversation }] = await asA("select id from conversations");
-    const [{ id: messageOfA }] = await asA("select id from messages");
-    await expect(sendFrom(asB, conversation)).rejects.toThrow("foreign key");
-    await expect(asB("update conversations set client_id = $1", [asha])).rejects.toThrow("foreign key");
-    await expect(asB("update message_permissions set client_id = $1", [asha])).rejects.toThrow("foreign key");
-    const type = await asB("insert into insurance_types (name) values ('Motor') returning id");
-    const client = await asB("insert into clients (name, phone) values ('Bela', '1') returning id");
-    const policy = await asB("insert into policies (client_id, insurance_type_id) values ($1, $2) returning id", [client[0].id, type[0].id]);
-    const payment = await asB("insert into payments (policy_id) values ($1) returning id", [policy[0].id]);
-    await expect(
-      asB("insert into reminder_logs (payment_id, message_id) values ($1, $2)", [payment[0].id, messageOfA])
-    ).rejects.toThrow("foreign key");
-  });
-
-  it("shows the stored secrets to nobody, not even their agent", async () => {
-    for (const run of [asA, asB]) {
-      await expect(run("select * from channel_secrets")).rejects.toThrow("permission denied");
-      await expect(run("update channel_secrets set access_token = ''")).rejects.toThrow("permission denied");
-    }
-    const read = "select * from channel_secrets_for($1, $2)";
-    expect(await asA(read, [address("a"), hash("key-a")])).toEqual([]);
-    expect(await asB(read, [address("a"), "key-b"])).toEqual([]);
-    expect(await publicKey(read, [address("a"), "key-a"])).toEqual([
-      { external_id: "number-a", access_token: "token-a", app_secret: "secret-a" }
-    ]);
-  });
-
-  it("accepts deliveries only with the key of that connection", async () => {
-    const forged = [message({ id: "wamid.forged" })];
-    await expect(deliver("a", forged, "key-b")).rejects.toThrow("no such connection");
-    await expect(deliver("a", forged, "")).rejects.toThrow("no such connection");
-    await expect(deliver("nobody", forged)).rejects.toThrow("no such connection");
-    // Agents have no use for this door.
-    await expect(deliver("a", forged, "key-a", asA)).rejects.toThrow("permission denied");
-    await deliver("b", forged);
-    expect(await asA("select external_id from messages")).toEqual([{ external_id: "wamid.1" }]);
-  });
-
-  it("needs a signed-in agent to connect a number", async () => {
-    await expect(connect(publicKey, "a")).rejects.toThrow("permission denied");
-    await expect(connect(requestsAs("authenticated"), "a")).rejects.toThrow("Sign in first");
-  });
-
-  it("does not run the trigger functions for anyone", async () => {
-    for (const run of [publicKey, asA]) {
-      await expect(run("select keep_message_status()")).rejects.toThrow("permission denied");
-    }
-  });
-
-  it("keeps each agent's files in their own folder", async () => {
-    const add = "insert into storage.objects (bucket_id, name) values ('message-files', $1)";
-    await asA(add, [`${agentA}/one`]);
-    await expect(asB(add, [`${agentA}/two`])).rejects.toThrow("row-level security");
-    await expect(asB(add, ["loose"])).rejects.toThrow("row-level security");
-    await expect(publicKey(add, [`${agentA}/two`])).rejects.toThrow("row-level security");
-    expect(await asB("select name from storage.objects")).toEqual([]);
-    expect(await publicKey("select name from storage.objects")).toEqual([]);
-    expect(await asA("select name from storage.objects")).toEqual([{ name: `${agentA}/one` }]);
-    expect(await admin("select public from storage.buckets")).toEqual([{ public: false }]);
-  });
-});
-
 describe("messages", () => {
-  beforeAll(() => setUp(false));
   beforeEach(async () => {
-    await emptyTables();
+    asha = await startOver();
     await connect(asA, "a");
   });
 
@@ -360,6 +180,16 @@ describe("messages", () => {
     expect(await admin("select * from channel_secrets")).toEqual([]);
     await expect(deliver("a", [message({ id: "wamid.2" })])).rejects.toThrow("no such connection");
     expect(await statuses()).toEqual(["received"]);
+  });
+
+  it("remembers a wrong signature until a right one arrives", async () => {
+    const state = async () => (await asA("select problem, webhook_confirmed_at, last_event_at from channel_connections"))[0];
+    await deliver("a", [{ type: "refused" }, { type: "confirmed" }]);
+    expect(await state()).toMatchObject({
+      problem: expect.stringContaining("app secret"), webhook_confirmed_at: expect.any(Date), last_event_at: null
+    });
+    await deliver("a", [message()]);
+    expect(await state()).toMatchObject({ problem: null, last_event_at: expect.any(Date) });
   });
 
   it("takes a batch of 1,000 in one go", async () => {

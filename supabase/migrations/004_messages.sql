@@ -400,6 +400,8 @@ declare
   talk uuid;
   added uuid;
   sent public.messages;
+  wrong_secret constant text :=
+    'A delivery from WhatsApp had a signature that does not match your app secret. Enter the app secret again.';
 begin
   -- Taking the row also makes two deliveries for one connection wait for each
   -- other, so they cannot both create the same conversation.
@@ -414,13 +416,19 @@ begin
     raise exception 'There is no such connection.' using errcode = '42501';
   end if;
 
-  if jsonb_path_exists(p_events, '$[*] ? (@.type != "confirmed")') then
-    update public.channel_connections set last_event_at = now() where id = line.id;
+  if jsonb_path_exists(p_events, '$[*] ? (@.type == "message" || @.type == "status")') then
+    update public.channel_connections n set
+      last_event_at = now(),
+      problem = nullif(n.problem, wrong_secret)
+    where n.id = line.id;
   end if;
 
   for event in select value from jsonb_array_elements(p_events) loop
     if event ->> 'type' = 'confirmed' then
       update public.channel_connections set webhook_confirmed_at = now() where id = line.id;
+
+    elsif event ->> 'type' = 'refused' then
+      update public.channel_connections set problem = wrong_secret, problem_at = now() where id = line.id;
 
     elsif event ->> 'type' = 'message' then
       select c.id into talk from public.conversations c
