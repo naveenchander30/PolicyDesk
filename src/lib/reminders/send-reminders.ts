@@ -1,177 +1,103 @@
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createHash } from "node:crypto";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { errorMessage } from "@/lib/errors";
+import { lastDueDay, planReminders, type Reminder, type ReminderPayment, type ReminderPlan } from "./reminder-rules";
+import { sendWhatsAppMessage, TEMPLATE_NAME } from "./whatsapp";
 
-const WHATSAPP_API_VERSION = "v22.0";
-const WHATSAPP_BASE_URL = `https://graph.facebook.com/${WHATSAPP_API_VERSION}`;
+const MAX_ROWS = 1000;
+const SENT_AT_ONCE = 10;
+const DUPLICATE_KEY = "23505";
 
-type PolicyForReminder = {
-  policyNumber: string | null;
-  insuranceTypeName: string;
-  remaining: number;
+type Failure = { clientName: string; reason: string };
+
+export type ReminderRun = {
+  sent: number;
+  failed: Failure[];
+  /** Clients on the agent's list who no longer needed a message. */
+  skipped: number;
 };
 
-type SendResult = {
-  clientId: string;
-  success: boolean;
-  messageId?: string;
-  error?: string;
-};
+export async function fetchReminderPlan(supabase: SupabaseClient): Promise<ReminderPlan> {
+  const payments: ReminderPayment[] = [];
 
-export function formatPolicyDetails(policies: PolicyForReminder[]): string {
-  return policies
-    .map((p) => `Policy #${p.policyNumber || "N/A"}\n${p.insuranceTypeName} — $${p.remaining.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
-    .join("\n\n");
+  // One request returns at most 1,000 rows, so ask until all have arrived.
+  for (;;) {
+    const { data, error, count } = await supabase
+      .from("payments")
+      .select(
+        "id, status, due_date, amount_due, amount_paid, " +
+          "policies!inner(policy_number, status, insurance_types(name), clients(id, name, phone)), " +
+          "reminder_logs(id, status, created_at)",
+        { count: "exact" }
+      )
+      .neq("status", "paid")
+      .lte("due_date", lastDueDay())
+      .eq("policies.status", "active")
+      .order("id")
+      .range(payments.length, payments.length + MAX_ROWS - 1)
+      .order("created_at", { referencedTable: "reminder_logs", ascending: false })
+      .limit(1, { referencedTable: "reminder_logs" });
+
+    if (error) throw error;
+    payments.push(...(data as unknown as ReminderPayment[]));
+    if (data.length === 0 || payments.length >= (count ?? 0)) return planReminders(payments);
+  }
 }
 
-export async function sendWhatsAppMessage(
-  phone: string,
-  clientName: string,
-  policyDetails: string
-): Promise<{ success: boolean; messageId?: string; error?: string }> {
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
-  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
+/** Messages those of the given clients who are due a reminder at this moment. */
+export async function sendReminders(supabase: SupabaseClient, clientIds: string[]): Promise<ReminderRun> {
+  const chosen = new Set(clientIds);
+  const { due } = await fetchReminderPlan(supabase);
+  const reminders = due.filter((reminder) => chosen.has(reminder.clientId));
 
-  if (!phoneNumberId || !accessToken) {
-    return { success: false, error: "Missing WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_ACCESS_TOKEN" };
+  const outcomes: ("sent" | "skipped" | Failure)[] = [];
+  for (let i = 0; i < reminders.length; i += SENT_AT_ONCE) {
+    const batch = reminders.slice(i, i + SENT_AT_ONCE);
+    outcomes.push(...(await Promise.all(batch.map((reminder) => remind(supabase, reminder)))));
   }
 
-  const res = await fetch(
-    `${WHATSAPP_BASE_URL}/${phoneNumberId}/messages`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        to: phone,
-        type: "template",
-        template: {
-          name: "payment_reminder_detail",
-          language: { code: "en" },
-          components: [
-            {
-              type: "body",
-              parameters: [
-                { type: "text", text: clientName },
-                { type: "text", text: policyDetails },
-              ],
-            },
-          ],
-        },
-      }),
-    }
-  );
-
-  if (!res.ok) {
-    let errorBody: string | undefined;
-    try {
-      const err = await res.json();
-      errorBody = JSON.stringify(err);
-    } catch {
-      errorBody = `HTTP ${res.status} ${res.statusText}`;
-    }
-    return { success: false, error: errorBody };
-  }
-
-  const data = await res.json();
-  return { success: true, messageId: data.messages?.[0]?.id };
+  const sent = outcomes.filter((outcome) => outcome === "sent").length;
+  const failed = outcomes.filter((outcome) => typeof outcome === "object");
+  return { sent, failed, skipped: chosen.size - sent - failed.length };
 }
 
-export async function sendReminders(): Promise<SendResult[]> {
-  const supabase = await createServerSupabaseClient();
+async function remind(supabase: SupabaseClient, reminder: Reminder): Promise<"sent" | "skipped" | Failure> {
+  const { clientName, phone, text, payments } = reminder;
+  const logs = payments.map((payment) => ({
+    id: nextLogId(payment),
+    payment_id: payment.id,
+    destination_phone: phone,
+    template_name: TEMPLATE_NAME,
+    status: "pending"
+  }));
 
-  // Get all clients with pending/overdue payments
-  const { data: clients } = await supabase
-    .from("clients")
-    .select("id, name, phone");
+  const { error } = await supabase.from("reminder_logs").insert(logs);
+  if (error?.code === DUPLICATE_KEY) return "skipped";
+  if (error) return { clientName, reason: `Not sent, because it could not be recorded. ${errorMessage(error)}` };
 
-  if (!clients) return [];
+  const result = await sendWhatsAppMessage(phone, clientName, text);
 
-  const results: SendResult[] = [];
+  // The rows stay "pending" when the message may have arrived, and also when this
+  // update fails. The client is then left out for the next days instead of being
+  // messaged twice.
+  await supabase
+    .from("reminder_logs")
+    .update(
+      result.sent
+        ? { status: "sent", provider_message_id: result.messageId, sent_at: new Date().toISOString() }
+        : { status: result.mayHaveArrived ? "pending" : "failed", provider_response: result.response }
+    )
+    .in("id", logs.map((log) => log.id));
 
-  for (const client of clients) {
-    if (!client.phone) continue;
+  return result.sent ? "sent" : { clientName, reason: result.reason };
+}
 
-    // Get policies with pending payments
-    const { data: policies } = await supabase
-      .from("policies")
-      .select("id, policy_number, insurance_types(name), premium_amount")
-      .eq("client_id", client.id);
-
-    if (!policies || policies.length === 0) continue;
-
-    const policiesForReminder: PolicyForReminder[] = [];
-
-    for (const policy of policies) {
-      const { data: payments } = await supabase
-        .from("payments")
-        .select("id, amount_due, amount_paid, status")
-        .eq("policy_id", policy.id)
-        .in("status", ["pending", "overdue"]);
-
-      if (!payments || payments.length === 0) continue;
-
-      const totalDue = payments.reduce((s, p) => s + Number(p.amount_due || 0), 0);
-      const totalPaid = payments.reduce((s, p) => s + Number(p.amount_paid || 0), 0);
-      const remaining = totalDue - totalPaid;
-
-      if (remaining <= 0) continue;
-
-      policiesForReminder.push({
-        policyNumber: policy.policy_number,
-        insuranceTypeName: (policy.insurance_types as { name: string }[])?.[0]?.name || "Unknown",
-        remaining,
-      });
-
-      // Log each payment that contributed
-      for (const payment of payments) {
-        await supabase.from("reminder_logs").insert({
-          payment_id: payment.id,
-          destination_phone: client.phone,
-          template_name: "payment_reminder_detail",
-          status: "pending",
-        });
-      }
-    }
-
-    if (policiesForReminder.length === 0) continue;
-
-    const details = formatPolicyDetails(policiesForReminder);
-
-    const MAX_RETRIES = 3;
-    let lastError: string | undefined;
-    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-      if (attempt > 0) {
-        await new Promise((r) => setTimeout(r, 1000 * Math.pow(3, attempt - 1)));
-      }
-
-      const sendResult = await sendWhatsAppMessage(client.phone, client.name, details);
-      if (sendResult.success) {
-        // Update reminder_logs to "sent"
-        await supabase
-          .from("reminder_logs")
-          .update({ status: "sent", provider_message_id: sendResult.messageId, sent_at: new Date().toISOString() })
-          .eq("destination_phone", client.phone)
-          .eq("status", "pending");
-
-        results.push({ clientId: client.id, success: true, messageId: sendResult.messageId });
-        break;
-      } else {
-        lastError = sendResult.error || "API request failed";
-        if (attempt === 2) {
-          // Mark as failed after last retry
-          await supabase
-            .from("reminder_logs")
-            .update({ status: "failed", provider_response: lastError })
-            .eq("destination_phone", client.phone)
-            .eq("status", "pending");
-
-          results.push({ clientId: client.id, success: false, error: lastError });
-        }
-      }
-    }
-  }
-
-  return results;
+/**
+ * Two runs can overlap: a double click, or the dashboard open in two tabs. Both
+ * then work out the same ids here, and the database accepts an id only once, so
+ * only one of them gets to send.
+ */
+function nextLogId(payment: ReminderPayment): string {
+  const previousId = payment.reminder_logs[0]?.id ?? "";
+  return createHash("sha256").update(payment.id + previousId).digest("hex").slice(0, 32);
 }
