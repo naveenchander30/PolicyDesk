@@ -60,7 +60,9 @@ In the Supabase dashboard, open the SQL Editor. Paste the whole content of each 
 7. `supabase/migrations/006_import.sql` lets spreadsheets be imported completely or not at all, and taken back.
 8. `supabase/migrations/007_instalments.sql` creates the payments of a policy from its premium, frequency and first due date, when an agent switches that on. If you switch on the extension `pg_cron` first (Database > Extensions), it also runs every night.
 9. `supabase/migrations/008_grace_periods.sql` notes what kind of insurance a type is, for the usual time to pay late.
-10. `supabase/check-access.sql` again. Every line must now say `PROTECTED`, and `channel_secrets` must say `SEALED`.
+10. `supabase/migrations/009_search.sql` adds vehicle numbers and one search over clients and policies.
+11. `supabase/migrations/010_commission.sql` adds insurers, commission rates, and the commission to expect and received.
+12. `supabase/check-access.sql` again. Every line must now say `PROTECTED`, and `channel_secrets` must say `SEALED`.
 
 Do not stop after `001`: on many projects its tables are open to anyone who has the public key.
 

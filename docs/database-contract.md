@@ -99,6 +99,8 @@ Stores one insurance policy of one client.
   when something else is changed
 - `status`: `active` (the default) or `inactive`
 - `starts_on`: when the cover begins
+- `vehicle_number`: as typed
+- `insurer_id`: see `insurers`
 - `last_premium_on`: for policies that are paid for a shorter time than they run
 - `auto_instalments`: off by default, see "Instalments"
 - `grace_days`: days a premium can be paid late. Empty means the usual rule
@@ -138,6 +140,40 @@ nothing.
 
 `open_renewals(p_from, p_until)` lists active policies that end between two days,
 without those that another policy follows or that were closed for that end date.
+
+### Search
+
+`search_clients(p_query, p_limit)` looks through name, phone, email, policy number
+and vehicle number, without regard to spaces, signs and capital letters. It gives
+clients, the policies of each that fit themselves, and `total`, which can be more
+than the rows returned. The columns `search_text` of clients and policies belong to
+it: generated, never sent, and not meant to be shown.
+
+## `insurers`
+
+`id`, `owner_id`, `name`. A name exists once per agent, however it is written. An
+insurer that a policy or a commission still uses cannot be deleted.
+
+## Commission
+
+- `commission_rates`: `first_year_rate` and `renewal_rate` in percent, either for a
+  `policy_id`, or for an `insurer_id` with or without an `insurance_type_id`. The
+  most specific one counts. `gst_percent` is the tax inside the premiums as they
+  are entered, on which no commission is paid. It is 0 unless the agent says so.
+- `commission_expected`: one row per paid payment, written by the database when a
+  payment is marked as paid and removed when that is taken back. Apps only read it.
+  It keeps the rate of that day. The first year counts from `starts_on`, or else
+  `signed_on`, by the due date of the premium. A policy that renews another one is
+  in its renewal years from the start.
+- `commission_received`: entered by the agent. `for_month` is the first day of the
+  month that was paid for, `amount` is before `tds`, and negative when an insurer
+  takes commission back.
+
+`commission_summary(p_from, p_until)` compares both per insurer and month.
+`commission_gaps(p_from, p_until)` lists paid premiums whose commission is not
+known, and why. Always show the two together.
+`apply_commission_rates(p_since, p_replace)` notes what is missing after a rate was
+entered. With `p_replace` it also puts today's rate on what was noted before.
 
 ## `payments`
 

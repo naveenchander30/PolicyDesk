@@ -89,7 +89,7 @@ A page of its own, "Import", linked from Clients, Policies and Payments. CSV and
 - Per sheet: what it is (clients, policies, payments, or "Leave out"), the row with the headings, and one line per field with the column it comes from. `unsure` fields fit several columns, `missing` ones have none: both must be settled. `ignored` headings are listed as "Not imported". With "month first" as a choice for dates.
 - Every change goes back as `options.sheets` (one entry per sheet, in order: `kind`, `headingRow`, `columns`, `monthFirst`) and gives a new preview. Leave `columns` out until the agent changes one.
 - Rows, problems first, with the row number of the file. Each has a `status`: "new", "exists", "problem" or "left-out". A problem row shows its `problems` at the field, and "Leave out", which adds "sheet:row" to `options.leaveOut`. `notes` are worth reading, but stop nothing.
-- "Import" is on only when `isReady`. Its label says what comes: "Add 120 clients, 140 policies and 2 insurance types". List the new insurance types by name, since a spelling mistake makes a new one.
+- "Import" is on only when `isReady`. Its label says what comes: "Add 120 clients, 140 policies and 2 insurance types". List the new insurance types and insurers by name, since a spelling mistake makes a new one.
 - Nothing to add: "Everything in this file is already in PolicyDesk."
 
 **3. Confirm.** `POST /api/import` with the same form and `options.id` (a new `crypto.randomUUID()` per preview, kept when trying again) and `options.fingerprint`.
@@ -108,4 +108,29 @@ A button "Export" on Clients, Policies and Payments, and "Export first" where a 
 - one table: `/api/export?format=csv&table=clients`, `policies` or `payments`
 - one client: add `client=<id>`
 
-The files can be imported again as they are. A text that a spreadsheet would run as a formula gets an apostrophe in front in CSV files, and importing takes it off. An export does not hold messages, reminders or the history of payments: say so where a client is deleted.
+The files can be imported again as they are. A text that a spreadsheet would run as a formula gets an apostrophe in front in CSV files, and importing takes it off. An export does not hold messages, reminders, commission, the history of payments, or whether a policy creates its payments itself: say so where a client is deleted.
+
+## Search
+
+One field "Search name, phone, policy or vehicle number", on Clients and best on every page. `searchClients(supabase, query)` from `features/clients/client-search.ts`, about 200 ms after the last key. An answer to an older search must not replace a newer one.
+- Each client with name and phone, and below it the policies that fit, such as "Motor policy M-1, KA 01 AB 1234".
+- When `total` is more than what is shown: "Showing 20 of 43. Type more to narrow it down."
+- Nothing found: "No client, policy or vehicle fits \"ka01\"." A failure must not look like that: "The search did not work. Try again."
+- The policy form needs "Vehicle number", shown when the kind of the insurance type is motor or not set.
+
+## Commission
+
+All functions are in `features/commission/commission.ts`, the checks and texts in `@policydesk/shared/commission`.
+
+**Policy form:** "Insurer", a choice from `fetchInsurers()` with "Add insurer". Start date matters here too.
+
+**Rates** (in Settings or on the commission page): per insurer, with exceptions per insurance type, and per policy on the policy page. Fields "First year %", "Renewal %", and "GST in your premiums %" with the hint "0 when you enter premiums without GST, or when there is none on them. No commission is paid on GST." Check with `checkCommissionRate()`, save with `saveRate()`. After saving:
+- Ask "Use it for premiums that were paid already?" with "Only where the commission is missing" (`applyRates(supabase, since)`) and "Also replace what was noted since [day]" (with `true`).
+- Without that, a new rate counts for premiums paid from now on. Say so.
+
+**Commission page:** two months to choose from and until. `fetchCommission()` gives `months` and `gaps`.
+- A table per month: insurer, premiums, expected, received, TDS, and `differenceText(difference)`. Insurers pay late, so the current and the last month are not alarming. Do not colour them red.
+- Above it, when there are gaps: "The commission of 12 paid premiums is not known, so the expected amount is too low." They open as a list with `commissionGapText(missing)` and a link to the policy. For "outdated", a button "Update" (`applyRates`).
+- "Add what came in": insurer, month, day, commission before TDS, TDS, notes. Check with `checkCommissionReceived()`, and write to `commission_received`. The list from `fetchReceived()` has "Edit" and "Delete".
+- "Export": a link to `/api/commission/export?from=2026-04&until=2027-03`.
+- Nothing yet: "Enter your insurers and their rates, and PolicyDesk works out the commission when you mark a premium as paid."
