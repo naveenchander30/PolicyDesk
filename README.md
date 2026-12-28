@@ -165,3 +165,11 @@ There is one `package-lock.json`, but each part has its own `node_modules`: the 
 ## Dark theme
 
 Both apps use the colours of the Stitch "PolicyDesk Insurance Manager" dark variant: background `#0b1326`, surface `#171f33`, primary `#adc6ff`, tertiary `#ffb786`. The web app defines them in `apps/web/src/app/globals.css` as CSS custom properties, the phone app in `apps/phone/src/theme.ts`, which extends `MD3DarkTheme`.
+
+## Licence
+
+PolicyDesk is free software under the GNU Affero General Public License, version 3 only (AGPL-3.0). The full text is in [`LICENSE`](LICENSE).
+
+Copyright (C) 2026 Naveen Chander
+
+You may use, change and share PolicyDesk, but if you pass it on, or let others use your changed version over a network, you must offer them its complete source code under this same licence.
