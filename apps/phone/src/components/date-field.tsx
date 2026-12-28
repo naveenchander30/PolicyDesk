@@ -32,22 +32,47 @@ export function isDay(text: string): boolean {
   return toDay(toMoment(text)) === text;
 }
 
-export function DateField({ label, value, onChange, optional = false }: Props) {
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** "28/12/2026", "28-12-2026" and "28 Dec 2026" as "2026-12-28". Null for anything that is not one full date. */
+export function readDay(typed: string): string | null {
+  // A year of two digits is not finished yet: "28/12/20" is on its way to 2026.
+  const parts = typed.trim().match(/^(\d{1,2})[/. -]+(\d{1,2}|[a-z]{3,9})[/. -]+(\d{4})$/i);
+  if (!parts) return isDay(typed) ? typed : null;
+
+  const [, date, month, year] = parts;
+  const number = Number(month) || MONTHS.indexOf(month.slice(0, 3).toLowerCase()) + 1;
+  const day = [year, String(number).padStart(2, "0"), date.padStart(2, "0")].join("-");
+  return isDay(day) ? day : null;
+}
+
+export function DateField(props: Props) {
+  return Platform.OS === "web" ? <TypedDate {...props} /> : <PickedDate {...props} />;
+}
+
+function TypedDate({ label, value, onChange }: Props) {
+  const [typed, setTyped] = useState("");
+  const understood = (text: string) => readDay(text) ?? text;
+  // What is typed stays as it is, unless the form has put another date in the field.
+  const text = understood(typed) === value ? typed : value.split("-").reverse().join("/");
+
+  return (
+    <TextField
+      label={label}
+      value={text}
+      onChangeText={(text) => {
+        setTyped(text);
+        onChange(understood(text));
+      }}
+      placeholder="dd/mm/yyyy"
+      hint={value && (isDay(value) ? formatDate(value) : "Write the date as dd/mm/yyyy, like 31/12/2026.")}
+    />
+  );
+}
+
+function PickedDate({ label, value, onChange, optional = false }: Props) {
   const [wheelOpen, setWheelOpen] = useState(false);
   const scheme = useColorScheme();
-
-  if (Platform.OS === "web") {
-    return (
-      <TextField
-        label={label}
-        value={value}
-        onChangeText={onChange}
-        placeholder="YYYY-MM-DD"
-        maxLength={10}
-        hint={value && (isDay(value) ? formatDate(value) : "Write the date as YYYY-MM-DD, like 2026-12-31.")}
-      />
-    );
-  }
 
   function open() {
     const day = value || dayInIndia();
