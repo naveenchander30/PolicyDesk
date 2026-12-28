@@ -3,7 +3,8 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
-import { getAuthErrors } from "@/lib/auth/auth";
+import { getAuthErrors, safeRedirectPath } from "@/lib/auth/auth";
+import { errorMessage } from "@/lib/errors";
 
 type ValidationErrors = {
   email?: string;
@@ -30,7 +31,7 @@ export function AuthForm() {
     setTouched((prev) => ({ ...prev, [field]: true }));
     if (field === "email" && !email.trim()) {
       setErrors((prev) => ({ ...prev, email: "Email is required." }));
-    } else if (field === "password" && !password.trim()) {
+    } else if (field === "password" && !password) {
       setErrors((prev) => ({ ...prev, password: "Password is required." }));
     }
   }
@@ -52,22 +53,22 @@ export function AuthForm() {
       const supabase = createBrowserSupabaseClient();
       const { error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
-        password: password.trim()
+        password
       });
 
       if (error) {
-        setErrors({ submit: error.message });
+        setErrors({ submit: errorMessage(error) });
         return;
       }
 
       setIsSuccess(true);
       setTimeout(() => {
-        const redirectTo = searchParams?.get("redirect") || "/dashboard";
-        router.push(redirectTo);
+        router.push(safeRedirectPath(searchParams?.get("redirect")));
         router.refresh();
       }, 600);
-    } catch {
-      setErrors({ submit: "An unexpected error occurred." });
+    } catch (error) {
+      console.error("Sign-in failed:", error);
+      setErrors({ submit: errorMessage(error) });
     } finally {
       setIsLoading(false);
     }
@@ -84,7 +85,7 @@ export function AuthForm() {
         <p>Access your client book and payment dashboard.</p>
       </div>
 
-      {errors.submit && <p className="field-error">{errors.submit}</p>}
+      {errors.submit && <p className="field-error" role="alert">{errors.submit}</p>}
 
       <label>
         <span>Email</span>
@@ -119,12 +120,6 @@ export function AuthForm() {
       </label>
       {passwordError ? <p className="field-error">{passwordError}</p> : null}
 
-      <div className="auth-links">
-        <a href="/forgot-password" className="forgot-link" tabIndex={isLoading ? -1 : 0}>
-          Forgot password?
-        </a>
-      </div>
-
       <button type="submit" disabled={isLoading} className={isSuccess ? "btn-success" : ""}>
         {isLoading ? (
           <span className="btn-spinner" />
@@ -136,7 +131,7 @@ export function AuthForm() {
       </button>
 
       <p className="auth-switch">
-        Don&apos;t have an account? Contact your agency admin.
+        No account, or forgot your password? Contact your agency admin.
       </p>
     </form>
   );
