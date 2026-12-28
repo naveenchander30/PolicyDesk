@@ -9,6 +9,7 @@ import { DELETE as disconnect, POST as connect } from "@/app/api/settings/whatsa
 import { POST as testConnection } from "@/app/api/settings/whatsapp/test/route";
 import { POST as sendReminders } from "@/app/api/reminders/send/route";
 import { fetchReminderPlan } from "@/lib/reminders/send-reminders";
+import { fetchConversations, fetchMessages } from "@/features/messages/message.queries.server";
 import { addDays, dayInIndia } from "@policydesk/shared/dates";
 import { verifyToken } from "@/lib/whatsapp/secrets";
 import { APP, ask, connectionForm, startChatApp } from "@/test/chat-app";
@@ -459,4 +460,47 @@ it("starts one conversation per client", async () => {
   const id = await start();
   expect(await start()).toBe(id);
   expect(await talks()).toHaveLength(1);
+});
+
+describe("the conversation list", () => {
+  beforeEach(async () => {
+    await setUp();
+    await ashaWrites();
+    await app.standIn.writeAs({ from: "447911123456", name: "O'Neil, \"Jo\" (UK)", text: "Hi", at: new Date(Date.now() - HOUR) });
+  });
+  const find = async (search: string, needsReply = false) =>
+    (await fetchConversations({ search, needsReply, limit: 50 })).conversations.map((talk) => talk.client_name ?? talk.contact_name);
+  const JO = "O'Neil, \"Jo\" (UK)";
+
+  it.each([
+    ["", ["Asha", JO]],
+    ["ash", ["Asha"]],
+    ["98765 43210", ["Asha"]],
+    ["+91 98765-43210", ["Asha"]],
+    ["o'neil, ", [JO]],
+    ["(UK)", [JO]],
+    ["7911", [JO]],
+    ["%", ["Asha", JO]],
+    ["a),id.not.is.null", []],
+    ['x",client_name.ilike."*', []],
+    ["\\", ["Asha", JO]]
+  ])("finds the right people for %j", async (search, names) => {
+    expect(await find(search)).toEqual(names);
+  });
+
+  it("can show only who waits for a reply, and never another agent's", async () => {
+    await reply((await talks())[0].id as string, { text: "Hi" });
+    expect(await find("", true)).toEqual([JO]);
+    app.signIn("b");
+    expect(await find("")).toEqual([]);
+  });
+
+  it("gives the latest messages, oldest first", async () => {
+    const id = (await talks())[0].id as string;
+    await app.standIn.writeAs({ from: ASHA, text: "Older", at: new Date(Date.now() - 2 * HOUR) });
+    const { messages: shown, total } = await fetchMessages(id, 1);
+    expect(shown.map(({ body }) => body)).toEqual(["Hello"]);
+    expect(total).toBe(2);
+    expect((await fetchMessages(id, 50)).messages.map(({ body }) => body)).toEqual(["Older", "Hello"]);
+  });
 });

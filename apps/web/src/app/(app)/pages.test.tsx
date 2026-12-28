@@ -39,7 +39,7 @@ const motor = {
   frequency: "yearly",
   status: "active",
   created_at: "2026-03-05T06:00:00Z",
-  clients: { id: asha.id, name: "Asha" },
+  clients: { id: asha.id, name: "Asha", phone: asha.phone },
   insurance_types: { name: "Motor" },
   payments: []
 };
@@ -48,7 +48,9 @@ const book = () => ({
   clients: [asha],
   policies: [motor],
   payments: [] as Record<string, unknown>[],
-  insurance_types: [{ id: uuid(20), name: "Motor" }]
+  insurance_types: [{ id: uuid(20), name: "Motor" }],
+  client_permissions: [] as Record<string, unknown>[],
+  channel_connections: [] as Record<string, unknown>[]
 });
 
 const of = (id: string) => ({ params: Promise.resolve({ id }) });
@@ -101,8 +103,13 @@ describe("pages", () => {
     expect(screen.getByText("Total Remaining: ₹12,500.50")).toBeInTheDocument();
     // Half past midnight on the 15th in India.
     expect(screen.getByText("15 Dec 2026")).toBeInTheDocument();
-    // One request for the client and one for all policies with their payments.
-    expect(api.requests.map((request) => request.table)).toEqual(["clients", "policies"]);
+    // One request for the client, one for all policies with their payments, and two about messages.
+    expect(api.requests.map((request) => request.table).sort()).toEqual([
+      "channel_connections", "client_permissions", "clients", "policies"
+    ]);
+    expect(screen.getByRole("button", { name: "Message Asha on WhatsApp" })).toBeInTheDocument();
+    // Without a connected number there is no chat to open.
+    expect(screen.queryByRole("button", { name: "Open chat" })).not.toBeInTheDocument();
   });
 
   it("shows the dates of a policy that are known", async () => {

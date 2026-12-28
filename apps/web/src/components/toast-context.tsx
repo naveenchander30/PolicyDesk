@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useCallback, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 export type ToastType = "success" | "error" | "info";
 
@@ -28,21 +28,35 @@ let nextId = 0;
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+
+  // Nothing may run any more once the page is gone.
+  useEffect(() => {
+    const waiting = timers.current;
+    return () => waiting.forEach(clearTimeout);
+  }, []);
+
+  const later = useCallback((work: () => void, ms: number) => {
+    const timer = setTimeout(() => {
+      timers.current.delete(timer);
+      work();
+    }, ms);
+    timers.current.add(timer);
+  }, []);
+
   const removeToast = useCallback((id: number) => {
     setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, exiting: true } : t)));
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 300);
-  }, []);
+    later(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 300);
+  }, [later]);
 
   const addToast = useCallback(
     (message: string, type: ToastType = "info", action?: ToastAction) => {
       const id = nextId++;
       setToasts((prev) => [...prev, { id, message, type, action }]);
       // A reason has to be read and a button has to be reached, so both stay longer.
-      setTimeout(() => removeToast(id), action || type === "error" ? 8000 : 4000);
+      later(() => removeToast(id), action || type === "error" ? 8000 : 4000);
     },
-    [removeToast]
+    [later, removeToast]
   );
 
   const renderToast = (t: Toast) => <ToastItem key={t.id} toast={t} onDismiss={() => removeToast(t.id)} />;

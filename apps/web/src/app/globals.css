@@ -1337,6 +1337,16 @@ section {
   display: none;
 }
 
+.chat-side,
+.permission-status {
+  overflow-wrap: anywhere;
+}
+
+.chat-side > *,
+.permission-status > button {
+  margin-top: 12px;
+}
+
 .help code,
 .detail-list code {
   overflow-wrap: anywhere;
@@ -1371,6 +1381,15 @@ section {
 
   .chat-back {
     display: inline-flex;
+  }
+
+  .settings-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .settings-facts dd {
+    margin-bottom: 12px;
   }
 }
 

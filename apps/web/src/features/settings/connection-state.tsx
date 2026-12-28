@@ -11,7 +11,7 @@ export function ConnectionState({ connection }: { connection: Omit<Connection, "
   return (
     <>
       {problem && <p role="alert">{problem}{problem_at && ` (${moment(problem_at)})`}</p>}
-      <dl className="detail-list">
+      <dl className="detail-list settings-facts">
         <dt>Number</dt>
         <dd>{display_address ?? "—"}</dd>
         <dt>Name</dt>

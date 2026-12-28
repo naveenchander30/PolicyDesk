@@ -19,7 +19,7 @@ function payment(id: number, client: string, facts: object) {
     policies: {
       id: uuid(100 + id),
       policy_number: `POL-${id}`,
-      clients: { id: uuid(200 + id), name: client },
+      clients: { id: uuid(200 + id), name: client, phone: "98765 43210" },
       insurance_types: { name: "Motor" }
     },
     ...facts
@@ -75,7 +75,7 @@ describe("PaymentResults", () => {
     fakeDataApi({ payments: book });
     await show("paid");
     expect(clients()).toEqual(["Paid lately", "Paid long ago", "Paid, no date"]);
-    expect(screen.queryByRole("button", { name: "Mark paid" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("links each row to its client and policy, and shows rupees and dates in words", async () => {
@@ -87,6 +87,7 @@ describe("PaymentResults", () => {
     expect(row.getByRole("link", { name: "Motor POL-3" })).toHaveAttribute("href", `/policies/${uuid(103)}`);
     expect(row.getByText("₹15,000")).toBeInTheDocument();
     expect(row.getByText("1 Dec 2026")).toBeInTheDocument();
+    expect(row.getByRole("button", { name: "Message Late on WhatsApp" })).toBeInTheDocument();
   });
 
   it("shows 50 per page, and the last page when asked for one past the end", async () => {
