@@ -21,7 +21,7 @@ export type ReminderPayment = {
     clients: { id: string; name: string; phone: string };
   };
   /** The latest reminder about this payment, or nothing. */
-  reminder_logs: { id: string; status: string | null; created_at: string; template_name?: string | null }[];
+  reminder_logs: { id: string; status: string | null; created_at: string; template_name?: string | null; message_id?: string | null }[];
 };
 
 /** One message to one client. */
@@ -92,14 +92,15 @@ export function planReminders(
 
     if (allowed === false) {
       plan.leftOut.push({ ...who, reason: notAllowed! });
-    } else if (recentReminder?.template_name === null) {
+    } else if (recentReminder?.template_name === null && recentReminder.message_id) {
       plan.leftOut.push({
         ...who,
         reason: `You opened a message in your own WhatsApp on ${formatDate(recentReminder.created_at)}. Say at the top of the page whether you sent it.`
       });
     } else if (recentReminder) {
-      // It is being sent right now, WhatsApp never answered, or the server stopped
-      // halfway. The message may have gone out, so the client is not messaged
+      // It is being sent right now, WhatsApp never answered, the server stopped
+      // halfway, or the conversation was deleted before the agent said whether a
+      // message in their own WhatsApp was sent. The message may have gone out, so the client is not messaged
       // again yet.
       plan.leftOut.push({
         ...who,

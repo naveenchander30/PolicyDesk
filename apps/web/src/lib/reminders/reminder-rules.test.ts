@@ -208,7 +208,7 @@ describe("planReminders", () => {
 
   it("waits for the answer about a message in the agent's own WhatsApp", () => {
     const opened = payment({ reminded: { status: "pending", at: "2026-12-22T05:00:00Z" } });
-    opened.reminder_logs[0].template_name = null;
+    Object.assign(opened.reminder_logs[0], { template_name: null, message_id: "message" });
 
     expect(planReminders([opened], NOW).leftOut[0].reason).toMatch(/Say at the top of the page whether you sent it/);
   });

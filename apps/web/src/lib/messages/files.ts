@@ -7,6 +7,8 @@ export const LARGEST_FILE = 16 * 1024 * 1024;
 const BUCKET = "message-files";
 const DAYS_AT_WHATSAPP = 7;
 const SAVED_AT_ONCE = 10;
+// The server ends the request after 60 seconds.
+const LONGEST_RUN_MS = 30_000;
 
 export type FileMessage = {
   id: string;
@@ -21,7 +23,7 @@ export type FileMessage = {
 
 export const FILE_COLUMNS = "id, owner_id, media_id, media_type, media_name, file_saved, problem, sent_at";
 
-type OpenedFile = { bytes: Uint8Array<ArrayBuffer>; isSaved: boolean } | { reason: string };
+type OpenedFile = { bytes: Uint8Array<ArrayBuffer>; isSaved: boolean } | { reason: string; isTokenProblem?: boolean };
 
 /** The content of a received file: from our own storage, or else from WhatsApp, which is then saved. */
 export async function openFile(supabase: SupabaseClient, message: FileMessage, access: Access | null): Promise<OpenedFile> {
@@ -40,7 +42,11 @@ export async function openFile(supabase: SupabaseClient, message: FileMessage, a
   if (!access) return { reason: "The file is still at WhatsApp, and no number is connected." };
 
   const answer = await downloadFile(access.accessToken, message.media_id, LARGEST_FILE);
-  if (!answer.ok) return { reason: answer.reason };
+  if (!answer.ok) {
+    if (answer.isFinal) return refuseForGood(supabase, message, answer.reason);
+    await supabase.from("messages").update({ file_tried_at: new Date().toISOString() }).eq("id", message.id);
+    return { reason: answer.reason, isTokenProblem: answer.isTokenProblem };
+  }
   if (!isGenuine(mime, answer.data)) return refuseForGood(supabase, message, WRONG_TYPE);
 
   // Without Storage the file can still be opened while WhatsApp has it.
@@ -62,15 +68,24 @@ export async function saveWaitingFiles(supabase: SupabaseClient, access: Access)
     .not("media_id", "is", null)
     .eq("file_saved", false)
     .is("problem", null)
+    // Files that could not be fetched before go last, or they would keep out the
+    // others for days.
+    .order("file_tried_at", { ascending: true, nullsFirst: true })
     .order("sent_at")
     .limit(SAVED_AT_ONCE);
   if (error) throw error;
 
+  const start = Date.now();
   let saved = 0;
   // One after the other, because each can take 16 MB of memory.
   for (const message of data as FileMessage[]) {
+    if (Date.now() - start > LONGEST_RUN_MS) break;
     const file = await openFile(supabase, message, access);
-    if (!("bytes" in file)) continue;
+    if (!("bytes" in file)) {
+      // Without a valid token none of the others can be fetched either.
+      if (file.isTokenProblem) break;
+      continue;
+    }
     // Without Storage the rest cannot be saved either.
     if (!file.isSaved) break;
     saved++;

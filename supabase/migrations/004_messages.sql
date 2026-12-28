@@ -145,6 +145,8 @@ create table if not exists public.messages (
   media_type      text,
   media_name      text,
   file_saved      boolean not null default false,
+  -- The last time the file could not be fetched, so that others get their turn.
+  file_tried_at   timestamptz,
   sent_at         timestamptz not null default now(),
   created_at      timestamptz not null default now(),
   unique (owner_id, external_id),
@@ -182,6 +184,8 @@ create index if not exists idx_conversations_latest  on public.conversations (ow
 create index if not exists idx_conversations_updated on public.conversations (owner_id, updated_at desc);
 create index if not exists idx_conversations_client  on public.conversations (client_id);
 create index if not exists idx_messages_conversation on public.messages (conversation_id, sent_at desc);
+create index if not exists idx_messages_waiting_file on public.messages (owner_id, sent_at)
+  where media_id is not null and not file_saved and problem is null;
 create index if not exists idx_messages_opened       on public.messages (owner_id) where status = 'opened';
 create index if not exists idx_permissions_client    on public.message_permissions (owner_id, client_id, recorded_at desc);
 create index if not exists idx_permissions_phone     on public.message_permissions (owner_id, contact_phone, recorded_at desc);

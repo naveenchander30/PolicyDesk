@@ -27,7 +27,7 @@ export async function fetchReminderPlan(supabase: SupabaseClient): Promise<Remin
         .select(
           "id, status, due_date, amount_due, amount_paid, " +
             "policies!inner(policy_number, status, insurance_types(name), clients(id, name, phone)), " +
-            "reminder_logs(id, status, created_at, template_name)",
+            "reminder_logs(id, status, created_at, template_name, message_id)",
           { count: "exact" }
         )
         .neq("status", "paid")

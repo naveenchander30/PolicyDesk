@@ -25,6 +25,8 @@ export type Failure = {
   /** No clear answer came, so the request may have worked. */
   mayHaveArrived: boolean;
   isTokenProblem: boolean;
+  /** Asking again will never help. */
+  isFinal: boolean;
 };
 
 export type Answer<T> = { ok: true; data: T } | Failure;
@@ -44,7 +46,7 @@ export function demoUrl(): string | null {
 }
 
 function fail(reason: string, response: string, more: Partial<Failure> = {}): Failure {
-  return { ok: false, reason, response, canRetry: false, mayHaveArrived: false, isTokenProblem: false, ...more };
+  return { ok: false, reason, response, canRetry: false, mayHaveArrived: false, isTokenProblem: false, isFinal: false, ...more };
 }
 
 /** One request to Meta. The path is made of ids that callers have checked with isMetaId(). */
@@ -184,7 +186,7 @@ export async function downloadFile(accessToken: string, mediaId: string, maxByte
   if (!answer.ok) return answer;
   const { url, file_size } = answer.data;
   if (!url || !isMetaFileAddress(url)) return fail("WhatsApp gave no address for this file.", "");
-  if (Number(file_size) > maxBytes) return fail(TOO_LARGE, "");
+  if (Number(file_size) > maxBytes) return fail(TOO_LARGE, "", { isFinal: true });
 
   try {
     const response = await fetch(url, {
@@ -193,13 +195,18 @@ export async function downloadFile(accessToken: string, mediaId: string, maxByte
       redirect: "error",
       signal: AbortSignal.timeout(60_000)
     });
-    if (!response.ok || !response.body) return fail("WhatsApp no longer has this file.", `HTTP ${response.status}`);
+    if (response.status === 404 || response.status === 410) {
+      return fail("WhatsApp no longer has this file. Ask the client to send it again.", `HTTP ${response.status}`, { isFinal: true });
+    }
+    if (!response.ok || !response.body) {
+      return fail("The file could not be downloaded from WhatsApp. Try again later.", `HTTP ${response.status}`);
+    }
 
     const parts: Uint8Array[] = [];
     let size = 0;
     for await (const part of response.body as unknown as AsyncIterable<Uint8Array>) {
       size += part.length;
-      if (size > maxBytes) return fail(TOO_LARGE, "");
+      if (size > maxBytes) return fail(TOO_LARGE, "", { isFinal: true });
       parts.push(part);
     }
     return { ok: true, data: new Uint8Array(Buffer.concat(parts)) };

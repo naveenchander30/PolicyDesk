@@ -509,6 +509,31 @@ describe("received files", () => {
     expect(app.data.files.size).toBe(0);
   });
 
+  it("do not wait for older ones that cannot be fetched", async () => {
+    const send = (minutesAgo: number) => app.standIn.writeAs({
+      from: ASHA, at: new Date(Date.now() - minutesAgo * 60_000),
+      file: { kind: "document", type: "application/pdf", name: "x.pdf", bytes: PDF }
+    });
+    for (let i = 0; i < 21; i++) await send(60 - i);
+    const all = await app.asA("select media_id from messages order by sent_at");
+    const [tooLarge, broken] = [all.slice(0, 10), all.slice(10, 20)].map((part) => part.map(({ media_id }) => `/${media_id}`));
+    app.whatsApp = async (request) => {
+      const { pathname } = new URL(request.url);
+      if (tooLarge.some((id) => pathname.endsWith(id))) return Response.json({ url: "http://localhost:3200/v27.0/file/x", file_size: 5e7 });
+      if (broken.some((id) => pathname.endsWith(id))) return Response.json({ error: { code: 131000 } }, { status: 500 });
+      return app.standIn.handle(request);
+    };
+    const saved = [];
+    for (let i = 0; i < 3; i++) saved.push((await (await saveFiles()).json()).saved);
+    expect(saved).toEqual([0, 0, 1]);
+
+    const states = await app.asA("select problem, count(*)::int as n from messages where not file_saved group by 1 order by 1");
+    expect(states).toEqual([{ problem: expect.stringMatching(/larger than 16 MB/), n: 10 }, { problem: null, n: 10 }]);
+    // Those that only failed for now are saved as soon as WhatsApp has them again.
+    app.whatsApp = null;
+    expect(await (await saveFiles()).json()).toEqual({ saved: 10 });
+  });
+
   it("can still be opened when there is no Storage", async () => {
     await ashaWrites({ file: { kind: "document", type: "application/pdf", bytes: PDF } });
     app.database = (request) => (request.url.includes("/storage/") ? Response.json({ message: "No Storage" }, { status: 404 }) : undefined);
@@ -559,6 +584,17 @@ describe("messages from the agent's own WhatsApp", () => {
     }
     expect((await messages()).map(({ status }) => status)).toEqual(["reported"]);
     expect(app.asked).toEqual([]);
+  });
+
+  it("leave no question that cannot be answered when their conversation is deleted", async () => {
+    await allow();
+    const payment = await addPayment();
+    await recordOwn(ask("POST", { id: randomUUID(), clientId: asha, text: "Hello", paymentIds: [payment] }));
+    const reason = async () => (await fetchReminderPlan(app.session)).leftOut[0].reason;
+    expect(await reason()).toMatch(/Say at the top of the page/);
+    await deleteConversation(ask("DELETE"), of((await talks())[0].id as string));
+    // It may have been sent, so the client still gets their 3 days.
+    expect(await reason()).toMatch(/not certain that it was sent. The next one can go out 3 days later/);
   });
 
   it("are refused for a client who said stop, and for another agent's client", async () => {
