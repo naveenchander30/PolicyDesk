@@ -57,7 +57,8 @@ In the Supabase dashboard, open the SQL Editor. Paste the whole content of each 
 4. `supabase/migrations/003_payment_rules.sql` refuses payments that cannot be right.
 5. `supabase/migrations/004_messages.sql` adds connections, conversations, messages and permissions, and a private folder for received files.
 6. `supabase/migrations/005_corrections.sql` keeps a history of changed and deleted payments, and lets a client be deleted with everything that belongs to them.
-7. `supabase/check-access.sql` again. Every line must now say `PROTECTED`, and `channel_secrets` must say `SEALED`.
+7. `supabase/migrations/006_import.sql` lets spreadsheets be imported completely or not at all, and taken back.
+8. `supabase/check-access.sql` again. Every line must now say `PROTECTED`, and `channel_secrets` must say `SEALED`.
 
 Do not stop after `001`: on many projects its tables are open to anyone who has the public key.
 

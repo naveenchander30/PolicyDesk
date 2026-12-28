@@ -91,7 +91,9 @@ Stores one insurance policy of one client.
 - `expires_on`
 - `premium_amount`
 - `due_date`
-- `frequency`: `monthly`, `quarterly` or `yearly`
+- `frequency`: `monthly`, `quarterly`, `half_yearly`, `yearly` or `single` (one
+  payment for the whole term). Show a value you do not know as it is, and keep it
+  when something else is changed
 - `status`: `active` (the default) or `inactive`
 - `created_at`
 
@@ -129,6 +131,20 @@ It goes away together with the policy.
 
 `restore_payment(p_payment_id)` brings a deleted payment back together with its
 reminders. It returns false when there is nothing to bring back.
+
+## `imports`
+
+Added by `006_import.sql`. One row per imported spreadsheet: `id` (chosen by the
+web app), `owner_id`, `file_name`, `added` (numbers per table), `created_at` and
+`undone_at`. Clients, insurance types, policies and payments that came with an
+import have its `import_id`.
+
+Clients and policies have a `changed_at`. The database fills it in when an app
+changes them, and it is empty until then. Apps never send `import_id` or
+`changed_at`.
+
+Only `run_import` and `undo_import` add and take back imports. Both do all or
+nothing.
 
 ## `reminder_logs`
 
