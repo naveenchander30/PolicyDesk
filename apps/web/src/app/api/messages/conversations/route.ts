@@ -7,7 +7,7 @@ import { isUuid } from "@/lib/text";
 
 /** Finds or starts the conversation with a client. */
 export function POST(request: Request) {
-  return asAgent(async ({ supabase }) => {
+  return asAgent(request, async ({ supabase }) => {
     const body = await request.json().catch(() => null);
     if (!isUuid(body?.clientId)) return refuse(400, "The client is missing.");
 

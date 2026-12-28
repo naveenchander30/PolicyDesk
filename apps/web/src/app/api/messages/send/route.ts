@@ -4,7 +4,7 @@ import { sendInConversation } from "@/lib/messages/reply";
 import { isUuid } from "@/lib/text";
 
 export function POST(request: Request) {
-  return asAgent(async ({ supabase }) => {
+  return asAgent(request, async ({ supabase }) => {
     const body = await request.json().catch(() => null);
     if (!isUuid(body?.id) || !isUuid(body?.conversationId)) return refuse(400, "The message is incomplete.");
 

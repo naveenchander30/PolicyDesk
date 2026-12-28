@@ -196,7 +196,7 @@ test("a message in the agent's own WhatsApp is asked about, also later", async (
   await whatsApp.close();
   await dialog.getByRole("button", { name: "Answer later" }).click();
 
-  const question = page.getByRole("region", { name: "Messages in your own WhatsApp" });
+  const question = page.getByRole("region", { name: "Questions about messages" });
   await expect(question).toContainText(CLIENT.name);
   await question.getByRole("button", { name: "Yes, I sent it" }).click();
   await expect(question).toHaveCount(0);

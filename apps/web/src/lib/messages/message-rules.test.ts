@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayLabel, freeTextUntil, permissionIn, statusText, timeInIndia, timeLeft, whyNotAllowed } from "./message-rules";
+import { dayLabel, freeTextUntil, mayMeanStop, permissionIn, statusText, timeInIndia, timeLeft, whyNotAllowed } from "./message-rules";
 
 const NOW = new Date("2026-12-22T06:00:00Z");
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
@@ -44,6 +44,34 @@ it.each([
   ["Can we start in January?", null], ["", null]
 ])("reads %j as a permission of %s", (text, allowed) => {
   expect(permissionIn(text)).toBe(allowed);
+});
+
+it.each([
+  "Stop!!", "STOPPP", "stop 🙏", "Pls stop", "stop it", "Stop sending me messages", "stop all messages please", "Stop messaging me",
+  "Please don't send me any more messages", "dont msg me", "do not text me again", "no more reminders", "I don't want these messages",
+  "Remove me from this list", "opt out", "STOP. Thank you sir",
+  "message mat bhejo", "Mujhe message mat bhejo", "msg mat karo", "Msg mat kijiye please", "mujhe ab message mat bhejna",
+  "whatsapp mat karo bhai", "Message band karo", "message bhejna band karo", "band kar do", "msg band kar dijiye", "message nahi chahiye",
+  "mat bhejo message", "मैसेज मत भेजो", "मुझे मैसेज मत भेजिए", "कृपया मैसेज भेजना बंद करें", "संदेश न भेजें", "बंद कर दो", "मैसेज नहीं चाहिए"
+])("understands %j as a request to stop", (text) => {
+  expect(permissionIn(text)).toBe(false);
+  expect(mayMeanStop(text)).toBe(false);
+});
+
+it.each([
+  "Stop by at 5 pm", "Don't stop the policy", "stop karo yaar ye sab", "Policy band karo", "Please stop the auto debit", "mat bhejo",
+  "Don't send the papers today", "I told you to stop", "भाई ये सब बंद करो अब"
+])("leaves it to the agent what %j means", (text) => {
+  expect(permissionIn(text)).toBeNull();
+  expect(mayMeanStop(text)).toBe(true);
+});
+
+it.each([
+  "Hello", "START", "Thanks, message received", "Can we start in January?", "message kar dena", "Papers bhej diya", "Bus stand ke paas", "",
+  `We met at the bus stop and talked about the policy for my son, who starts college next year in ${"Pune ".repeat(5)}`
+])("sees no request to stop in %j", (text) => {
+  expect(permissionIn(text)).not.toBe(false);
+  expect(mayMeanStop(text)).toBe(false);
 });
 
 it("needs a recorded permission, and respects a stop", () => {

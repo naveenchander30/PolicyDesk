@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { WhatsAppHelp } from "@/features/settings/whatsapp-help";
 import { WhatsAppSettings } from "@/features/settings/whatsapp-settings";
+import { publicHost } from "@/lib/origin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchCheckedConnection } from "@/lib/whatsapp/connection";
 import { demoUrl } from "@/lib/whatsapp/graph";
@@ -42,7 +43,7 @@ function withoutWebhook<T extends { webhook_id: string }>({ webhook_id: _, ...re
 /** The address of this site as the browser sees it. */
 async function ownOrigin(): Promise<string> {
   const list = await headers();
-  const host = list.get("x-forwarded-host") ?? list.get("host") ?? "localhost";
+  const host = publicHost(list) ?? "localhost";
   const isLocal = /^(localhost|127\.0\.0\.1)(:|$)/.test(host);
   return `${list.get("x-forwarded-proto")?.split(",")[0] ?? (isLocal ? "http" : "https")}://${host}`;
 }

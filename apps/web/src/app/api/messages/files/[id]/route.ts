@@ -5,9 +5,9 @@ import { FILE_COLUMNS, type FileMessage, openFile } from "@/lib/messages/files";
 import { openConnection } from "@/lib/whatsapp/connection";
 
 /** A received file, only for the agent it was sent to. */
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return asAgent(async ({ supabase }) => {
+  return asAgent(request, async ({ supabase }) => {
     const message = await fetchOne<FileMessage>(
       supabase.from("messages").select(FILE_COLUMNS).eq("id", id).not("media_id", "is", null).maybeSingle()
     );

@@ -7,8 +7,8 @@ import { openConnection } from "@/lib/whatsapp/connection";
 export const maxDuration = 60;
 
 /** Saves received files before WhatsApp forgets them. The Messages screen asks for it. */
-export function POST() {
-  return asAgent(async ({ supabase }) => {
+export function POST(request: Request) {
+  return asAgent(request, async ({ supabase }) => {
     const access = await openConnection(supabase);
     return NextResponse.json({ saved: access ? await saveWaitingFiles(supabase, access) : 0 });
   });

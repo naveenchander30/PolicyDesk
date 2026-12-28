@@ -147,6 +147,8 @@ create table if not exists public.messages (
   file_saved      boolean not null default false,
   -- The last time the file could not be fetched, so that others get their turn.
   file_tried_at   timestamptz,
+  -- A short message that may ask for no more messages. The agent has to say.
+  may_mean_stop   boolean not null default false,
   sent_at         timestamptz not null default now(),
   created_at      timestamptz not null default now(),
   unique (owner_id, external_id),
@@ -186,6 +188,7 @@ create index if not exists idx_conversations_client  on public.conversations (cl
 create index if not exists idx_messages_conversation on public.messages (conversation_id, sent_at desc);
 create index if not exists idx_messages_waiting_file on public.messages (owner_id, sent_at)
   where media_id is not null and not file_saved and problem is null;
+create index if not exists idx_messages_stop_question on public.messages (owner_id) where may_mean_stop;
 create index if not exists idx_messages_opened       on public.messages (owner_id) where status = 'opened';
 create index if not exists idx_permissions_client    on public.message_permissions (owner_id, client_id, recorded_at desc);
 create index if not exists idx_permissions_phone     on public.message_permissions (owner_id, contact_phone, recorded_at desc);
@@ -418,6 +421,23 @@ as $$
   where owner_id = (select auth.uid())
 $$;
 
+-- The agent says whether a client's message meant that messages must stop.
+create or replace function public.answer_stop_question(p_message_id uuid, p_stop boolean) returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  asked public.messages;
+begin
+  update public.messages m set may_mean_stop = false
+  where m.id = p_message_id and m.may_mean_stop
+  returning m.* into asked;
+  if found and p_stop then
+    perform public.record_contact_permission(asked.conversation_id, false, 'client_message', asked.body, now());
+  end if;
+end
+$$;
+
 -- Whether a reminder about these payments may still go out. A run can take
 -- minutes, and meanwhile a client may say "stop", pay, or get a message from the
 -- agent's own WhatsApp.
@@ -616,10 +636,14 @@ begin
         end if;
 
         insert into public.messages
-          (owner_id, conversation_id, direction, kind, body, status, external_id, media_id, media_type, media_name, sent_at)
+          (owner_id, conversation_id, direction, kind, body, status, external_id, media_id, media_type, media_name, may_mean_stop, sent_at)
         values (
           line.owner_id, talk, event ->> 'direction', event ->> 'kind', coalesce(event ->> 'body', ''), 'received',
           event ->> 'id', event ->> 'mediaId', event ->> 'mediaType', event ->> 'mediaName',
+          -- Nothing to ask when messages have stopped already.
+          event -> 'mayMeanStop' = 'true'::jsonb is true and coalesce(
+            (select p.allowed from public.conversation_permissions p where p.conversation_id = talk), true
+          ),
           least((event ->> 'at')::timestamptz, now())
         )
         on conflict (owner_id, external_id) do nothing
@@ -658,6 +682,8 @@ begin
             talk, (event ->> 'allowed')::boolean, 'client_message', event ->> 'body',
             least((event ->> 'at')::timestamptz, now())
           );
+          -- A clear answer settles the unclear ones.
+          update public.messages m set may_mean_stop = false where m.conversation_id = talk and m.may_mean_stop;
         end if;
 
       elsif event ->> 'type' = 'status' then
@@ -770,6 +796,7 @@ grant select on table
 revoke all on function
   public.whatsapp_number(text),
   public.message_pulse(uuid),
+  public.answer_stop_question(uuid, boolean),
   public.reminder_is_wanted(uuid, jsonb, uuid, timestamptz),
   public.start_reminder(uuid, jsonb, jsonb, timestamptz),
   public.connect_channel(text, text, text, text, text, text, text, text, text),
@@ -784,6 +811,8 @@ revoke all on function
 grant execute on function
   public.whatsapp_number(text),
   public.message_pulse(uuid),
+  public.record_contact_permission(uuid, boolean, text, text, timestamptz),
+  public.answer_stop_question(uuid, boolean),
   public.reminder_is_wanted(uuid, jsonb, uuid, timestamptz),
   public.start_reminder(uuid, jsonb, jsonb, timestamptz),
   public.connect_channel(text, text, text, text, text, text, text, text, text),

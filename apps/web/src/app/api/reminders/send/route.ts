@@ -5,7 +5,7 @@ import { sendReminders } from "@/lib/reminders/send-reminders";
 import { NOT_CONNECTED, openConnection } from "@/lib/whatsapp/connection";
 
 export function POST(request: Request) {
-  return asAgent(async ({ supabase }) => {
+  return asAgent(request, async ({ supabase }) => {
     const body = await request.json().catch(() => null);
     if (!Array.isArray(body?.clientIds)) return refuse(400, "The list of clients to remind is missing.");
 

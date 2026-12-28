@@ -75,14 +75,25 @@ export async function answerOwnMessage(supabase: SupabaseClient, id: string, sen
   if (error) throw error;
 }
 
-export type OpenQuestion = { id: string; name: string; text: string; openedAt: string };
+export async function answerStopQuestion(supabase: SupabaseClient, id: string, stop: boolean) {
+  const { error } = await supabase.rpc("answer_stop_question", { p_message_id: id, p_stop: stop });
+  if (error) throw error;
+}
 
-/** Messages that nobody has answered for yet. */
+export type OpenQuestion = {
+  id: string;
+  /** "sent": did the agent send this? "stop": does the client want no more messages? */
+  about: "sent" | "stop";
+  name: string;
+  text: string;
+};
+
+/** What only the agent can say, and has not said yet. */
 export async function fetchOpenQuestions(supabase: SupabaseClient): Promise<OpenQuestion[]> {
   const { data, error } = await supabase
     .from("messages")
-    .select("id, conversation_id, body, sent_at")
-    .eq("status", "opened")
+    .select("id, conversation_id, body, may_mean_stop")
+    .or("status.eq.opened,may_mean_stop.is.true")
     .order("sent_at", { ascending: false })
     .limit(20);
   if (error) throw error;
@@ -96,6 +107,11 @@ export async function fetchOpenQuestions(supabase: SupabaseClient): Promise<Open
 
   return data.map((message) => {
     const talk = talks.data.find(({ id }) => id === message.conversation_id);
-    return { id: message.id, name: talk ? contactName(talk) : "this client", text: message.body, openedAt: message.sent_at };
+    return {
+      id: message.id,
+      about: message.may_mean_stop ? "stop" : "sent",
+      name: talk ? contactName(talk) : "this client",
+      text: message.body
+    };
   });
 }

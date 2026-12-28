@@ -1,4 +1,4 @@
-import { permissionIn } from "@/lib/messages/message-rules";
+import { mayMeanStop, permissionIn } from "@/lib/messages/message-rules";
 import { cut, isUuid } from "@/lib/text";
 import { plainReason } from "./reasons";
 
@@ -23,6 +23,8 @@ export type ChannelEvent =
       mediaName?: string;
       /** Set when the message only says "stop" or "start". */
       allowed: boolean | null;
+      /** Set when it may ask for that in other words. The agent is asked. */
+      mayMeanStop: boolean;
     }
   | {
       type: "status";
@@ -110,6 +112,7 @@ function readMessage(message: Json, contacts: Json[]): ChannelEvent | null {
     at: time(message.timestamp),
     direction: isNote ? "note" : "in",
     allowed: content.kind === "text" ? permissionIn(content.body) : null,
+    mayMeanStop: content.kind === "text" && mayMeanStop(content.body),
     ...content
   };
 }

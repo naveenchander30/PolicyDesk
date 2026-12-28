@@ -6,7 +6,7 @@ import { askServer } from "@/lib/api";
 import { errorMessage } from "@policydesk/shared/errors";
 import type { OpenQuestion } from "@/lib/messages/own-message.server";
 
-/** Asks about messages in the agent's own WhatsApp that nobody has answered for yet. */
+/** Asks what only the agent can say: whether a message was sent, and what a client meant. */
 export function OpenQuestions({ questions }: { questions: OpenQuestion[] }) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
@@ -14,11 +14,12 @@ export function OpenQuestions({ questions }: { questions: OpenQuestion[] }) {
 
   if (questions.length === 0) return null;
 
-  function answer(id: string, sent: boolean) {
+  function answer({ id, about }: OpenQuestion, yes: boolean) {
     startSaving(async () => {
       setError(null);
       try {
-        await askServer("/api/messages/own", "PATCH", { id, sent });
+        if (about === "sent") await askServer("/api/messages/own", "PATCH", { id, sent: yes });
+        else await askServer("/api/messages/stop", "PATCH", { id, stop: yes });
         router.refresh();
       } catch (error) {
         setError(`Your answer was not saved. ${errorMessage(error)}`);
@@ -27,18 +28,24 @@ export function OpenQuestions({ questions }: { questions: OpenQuestion[] }) {
   }
 
   return (
-    <section className="open-questions" aria-label="Messages in your own WhatsApp">
+    <section className="open-questions" aria-label="Questions about messages">
       {error && <p className="field-error" role="alert">{error}</p>}
       <ul>
-        {questions.map(({ id, name, text }) => (
-          <li key={id}>
+        {questions.map((question) => (
+          <li key={question.id}>
             <p>
-              Did you send the WhatsApp message to <strong>{name}</strong>?
-              <span className="open-question-text">{text}</span>
+              {question.about === "sent" ? (
+                <>Did you send the WhatsApp message to <strong>{question.name}</strong>?</>
+              ) : (
+                <>Does <strong>{question.name}</strong> want no more WhatsApp messages? They wrote:</>
+              )}
+              <span className="open-question-text">{question.text}</span>
             </p>
             <div className="form-actions">
-              <button type="button" onClick={() => answer(id, true)} disabled={isSaving}>Yes, I sent it</button>
-              <button type="button" onClick={() => answer(id, false)} disabled={isSaving}>No</button>
+              <button type="button" onClick={() => answer(question, true)} disabled={isSaving}>
+                {question.about === "sent" ? "Yes, I sent it" : "Yes, stop messages"}
+              </button>
+              <button type="button" onClick={() => answer(question, false)} disabled={isSaving}>No</button>
             </div>
           </li>
         ))}

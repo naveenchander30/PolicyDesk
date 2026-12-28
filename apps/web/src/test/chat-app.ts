@@ -88,4 +88,4 @@ export const connectionForm = {
 };
 
 export const ask = (method: string, body?: unknown) =>
-  new Request(APP, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+  new Request(APP, { method, headers: { Origin: APP }, body: body === undefined ? undefined : JSON.stringify(body) });

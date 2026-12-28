@@ -3,8 +3,8 @@ import { asAgent, refuse } from "@/lib/auth/agent";
 import { NOT_CONNECTED, noteFailure, openConnection } from "@/lib/whatsapp/connection";
 import { listTemplates } from "@/lib/whatsapp/templates";
 
-export function GET() {
-  return asAgent(async ({ supabase }) => {
+export function GET(request: Request) {
+  return asAgent(request, async ({ supabase }) => {
     const access = await openConnection(supabase);
     if (!access) return refuse(409, NOT_CONNECTED);
 

@@ -12,7 +12,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 
 type AppShellProps = {
   children: ReactNode;
-  /** Messages in the agent's own WhatsApp that still need an answer. */
+  /** What only the agent can say about a message. */
   openQuestions?: OpenQuestion[];
 };
 

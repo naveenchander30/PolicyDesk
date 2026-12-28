@@ -82,7 +82,7 @@ describe("a delivery from Meta", () => {
     ).toEqual([
       {
         type: "message", id: "wamid.1", phone: "+919876543210", userId: "IN.1", name: "Asha",
-        at: "2025-12-22T06:00:00.000Z", direction: "in", kind: "text", body: "STOP", allowed: false
+        at: "2025-12-22T06:00:00.000Z", direction: "in", kind: "text", body: "STOP", allowed: false, mayMeanStop: false
       },
       expect.objectContaining({ kind: "document", body: "RC", mediaId: "55", mediaType: "application/pdf", mediaName: "../rc.pdf" }),
       expect.objectContaining({ kind: "text", body: "Yes", allowed: null }),

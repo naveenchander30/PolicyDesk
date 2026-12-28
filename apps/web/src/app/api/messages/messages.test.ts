@@ -11,6 +11,7 @@ import { POST as sendReminders } from "@/app/api/reminders/send/route";
 import { fetchReminderPlan } from "@/lib/reminders/send-reminders";
 import { linkClient } from "@/features/messages/message.queries";
 import { fetchConversations, fetchMessages } from "@/features/messages/message.queries.server";
+import { fetchOpenQuestions } from "@/lib/messages/own-message.server";
 import { addDays, dayInIndia } from "@policydesk/shared/dates";
 import { fetchCheckedConnection } from "@/lib/whatsapp/connection";
 import { verifyToken } from "@/lib/whatsapp/secrets";
@@ -22,6 +23,7 @@ import { GET as openFile } from "./files/[id]/route";
 import { POST as saveFiles } from "./files/route";
 import { PATCH as answerOwn, POST as recordOwn } from "./own/route";
 import { POST as send } from "./send/route";
+import { PATCH as answerStop } from "./stop/route";
 import { GET as listTemplates } from "./templates/route";
 
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => app.session }));
@@ -142,13 +144,13 @@ describe("connecting a number", () => {
       await save({});
       const problem = async () => (await app.asA("select problem from channel_connections"))[0].problem;
       app.standIn.number.status = "DISCONNECTED";
-      expect((await (await testConnection()).json()).warnings).toEqual([expect.stringMatching(/not registered .* Enter a PIN/)]);
+      expect((await (await testConnection(ask("POST"))).json()).warnings).toEqual([expect.stringMatching(/not registered .* Enter a PIN/)]);
       expect(await problem()).toMatch(/not registered/);
       app.standIn.number.status = "RESTRICTED";
       expect((await save({})).body.warnings).toEqual([expect.stringMatching(/"RESTRICTED" instead of "connected"/)]);
       expect(await problem()).toMatch(/RESTRICTED/);
       app.standIn.number.status = "CONNECTED";
-      await testConnection();
+      await testConnection(ask("POST"));
       expect(await problem()).toBeNull();
     });
   });
@@ -179,28 +181,28 @@ describe("connecting a number", () => {
     const { webhookId } = await setUp();
     expect((await connect(ask("POST", { ...connectionForm, accessToken: "", appSecret: "" }))).status).toBe(200);
     expect(await app.asA("select webhook_id from channel_connections")).toEqual([{ webhook_id: webhookId }]);
-    expect((await testConnection()).status).toBe(200);
+    expect((await testConnection(ask("POST"))).status).toBe(200);
   });
 
   it("shows a refused token until it works again", async () => {
     await setUp();
     const problem = async () => (await app.asA("select problem from channel_connections"))[0].problem;
     app.whatsApp = async () => Response.json({ error: { code: 190, message: "Expired" } }, { status: 401 });
-    expect((await testConnection()).status).toBe(422);
+    expect((await testConnection(ask("POST"))).status).toBe(422);
     expect(await problem()).toMatch(/refused the access token/);
     app.whatsApp = null;
-    expect((await testConnection()).status).toBe(200);
+    expect((await testConnection(ask("POST"))).status).toBe(200);
     expect(await problem()).toBeNull();
   });
 
   it("forgets the secrets but keeps conversations when disconnected", async () => {
     await setUp();
     await ashaWrites();
-    expect((await disconnect()).status).toBe(204);
+    expect((await disconnect(ask("DELETE"))).status).toBe(204);
     expect((await app.db.query("select * from channel_secrets")).rows).toEqual([]);
     expect(await talks()).toHaveLength(1);
     expect((await app.standIn.writeAs({ from: ASHA, text: "Still there?" }))!.status).toBe(404);
-    expect((await listTemplates()).status).toBe(409);
+    expect((await listTemplates(ask("GET"))).status).toBe(409);
   });
 });
 
@@ -465,11 +467,59 @@ describe("replying", () => {
     app.signIn(null);
     expect((await reply(randomUUID(), { text: "Hi" })).status).toBe(401);
     for (const response of [
-      await connect(ask("POST", connectionForm)), await disconnect(), await testConnection(), await listTemplates(),
-      await saveFiles(), await openFile(ask("GET"), of(randomUUID())), await deleteConversation(ask("DELETE"), of(randomUUID())),
+      await connect(ask("POST", connectionForm)), await disconnect(ask("DELETE")), await testConnection(ask("POST")), await listTemplates(ask("GET")),
+      await saveFiles(ask("POST")), await openFile(ask("GET"), of(randomUUID())), await deleteConversation(ask("DELETE"), of(randomUUID())),
       await startConversation(ask("POST", { clientId: asha })), await recordOwn(ask("POST", {})), await answerOwn(ask("PATCH", {}))
     ]) expect(response.status).toBe(401);
   });
+});
+
+describe("a message that may mean stop", () => {
+  const allowed = async () => (await app.asA("select allowed from client_permissions"))[0]?.allowed;
+
+  beforeEach(async () => {
+    await setUp();
+    await allow();
+    await ashaWrites({ text: "stop karo yaar ye sab" });
+  });
+
+  it.each([true, false])("is asked about, and the answer %s counts", async (stop) => {
+    const [question, ...others] = await fetchOpenQuestions(app.session);
+    expect(question).toEqual({ id: expect.any(String), about: "stop", name: "Asha", text: "stop karo yaar ye sab" });
+    expect(others).toEqual([]);
+    expect(await allowed()).toBe(true);
+
+    app.signIn("b");
+    await answerStop(ask("PATCH", { id: question.id, stop: true }));
+    app.signIn("a");
+    expect(await allowed()).toBe(true);
+
+    expect((await answerStop(ask("PATCH", { id: question.id, stop }))).status).toBe(204);
+    expect(await allowed()).toBe(!stop);
+    expect(await fetchOpenQuestions(app.session)).toEqual([]);
+  });
+
+  it("is not asked about once the client says it clearly", async () => {
+    await app.standIn.writeAs({ from: ASHA, text: "STOP" });
+    await app.standIn.writeAs({ from: ASHA, text: "I said stop these things" });
+    expect(await fetchOpenQuestions(app.session)).toEqual([]);
+    expect(await allowed()).toBe(false);
+  });
+});
+
+it("changes nothing for a request from another site", async () => {
+  const from = (origin: string | null, headers = {}) =>
+    new Request(APP, { method: "POST", headers: { ...(origin && { Origin: origin }), ...headers }, body: "{}" });
+  for (const route of [send, recordOwn, saveFiles, startConversation, connect, testConnection, sendReminders]) {
+    for (const origin of ["https://evil.test", "https://app.test.evil.test", "null", null]) {
+      expect((await route(from(origin))).status).toBe(403);
+    }
+    expect((await route(from(APP))).status).not.toBe(403);
+  }
+  // Behind a proxy the site has another name than the server.
+  const proxied = { host: "10.0.0.1:3000", "x-forwarded-host": "policydesk.test" };
+  expect((await send(from("https://policydesk.test", proxied))).status).toBe(400);
+  expect((await send(from("http://10.0.0.1:3000", proxied))).status).toBe(403);
 });
 
 describe("received files", () => {
@@ -480,7 +530,7 @@ describe("received files", () => {
 
   it("are saved privately and opened without being run", async () => {
     await ashaWrites({ text: "My RC", file: { kind: "document", type: "application/pdf", name: "../RC <b>.html", bytes: PDF } });
-    expect(await (await saveFiles()).json()).toEqual({ saved: 1 });
+    expect(await (await saveFiles(ask("POST"))).json()).toEqual({ saved: 1 });
     expect([...app.data.files.keys()]).toEqual([`${app.agentA}/${await fileId()}`]);
 
     app.asked = [];
@@ -524,27 +574,27 @@ describe("received files", () => {
       return app.standIn.handle(request);
     };
     const saved = [];
-    for (let i = 0; i < 3; i++) saved.push((await (await saveFiles()).json()).saved);
+    for (let i = 0; i < 3; i++) saved.push((await (await saveFiles(ask("POST"))).json()).saved);
     expect(saved).toEqual([0, 0, 1]);
 
     const states = await app.asA("select problem, count(*)::int as n from messages where not file_saved group by 1 order by 1");
     expect(states).toEqual([{ problem: expect.stringMatching(/larger than 16 MB/), n: 10 }, { problem: null, n: 10 }]);
     // Those that only failed for now are saved as soon as WhatsApp has them again.
     app.whatsApp = null;
-    expect(await (await saveFiles()).json()).toEqual({ saved: 10 });
+    expect(await (await saveFiles(ask("POST"))).json()).toEqual({ saved: 10 });
   });
 
   it("can still be opened when there is no Storage", async () => {
     await ashaWrites({ file: { kind: "document", type: "application/pdf", bytes: PDF } });
     app.database = (request) => (request.url.includes("/storage/") ? Response.json({ message: "No Storage" }, { status: 404 }) : undefined);
-    expect(await (await saveFiles()).json()).toEqual({ saved: 0 });
+    expect(await (await saveFiles(ask("POST"))).json()).toEqual({ saved: 0 });
     expect((await openFile(ask("GET"), of(await fileId()))).status).toBe(200);
   });
 
   it("go away with their conversation, and the permission stays", async () => {
     const talk = await ashaWrites({ file: { kind: "document", type: "application/pdf", bytes: PDF } });
     await app.standIn.writeAs({ from: ASHA, text: "Stop" });
-    await saveFiles();
+    await saveFiles(ask("POST"));
     expect((await deleteConversation(ask("DELETE"), of(talk))).status).toBe(204);
     expect(app.data.files.size).toBe(0);
     expect(await messages()).toEqual([]);
