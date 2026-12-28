@@ -52,6 +52,11 @@ export function lastDueDay(now: Date = new Date()): string {
   return addDays(dayInIndia(now), DAYS_AHEAD);
 }
 
+/** A reminder after this moment is still recent. */
+export function remindedSince(now: Date = new Date()): Date {
+  return new Date(now.getTime() - DAYS_BETWEEN_REMINDERS * 24 * 60 * 60 * 1000);
+}
+
 /**
  * Works out who should get a reminder now, and what it says. Oldest debt first.
  * `permissions` has the latest answer of each client who gave one.
@@ -62,7 +67,7 @@ export function planReminders(
   now: Date = new Date()
 ): ReminderPlan {
   const lastDay = lastDueDay(now);
-  const recently = now.getTime() - DAYS_BETWEEN_REMINDERS * 24 * 60 * 60 * 1000;
+  const recently = remindedSince(now).getTime();
 
   const byClient = new Map<string, ReminderPayment[]>();
   for (const payment of payments.toSorted((a, b) => a.due_date.localeCompare(b.due_date))) {

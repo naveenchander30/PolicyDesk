@@ -42,6 +42,15 @@ const REASONS: Record<number, string> = {
   132016: "WhatsApp has switched this template off for good, because clients reported it."
 };
 
+export function isTooBusy(code: number | undefined): boolean {
+  return code !== undefined && REASONS[code] === TOO_MANY;
+}
+
+/** Codes that name a reason why the message was not taken. The others, such as 1, 2 and 131000, only say that something broke. */
+export function isCertainRefusal(code: number | undefined): boolean {
+  return code !== undefined && (REASONS[code] !== undefined || isTokenProblem(code));
+}
+
 export function isTokenProblem(code: number | undefined): boolean {
   return code !== undefined && (REASONS[code] === TOKEN || (code >= 200 && code < 300));
 }

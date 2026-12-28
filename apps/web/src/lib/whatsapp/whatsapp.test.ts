@@ -236,7 +236,11 @@ describe("requests to Meta", () => {
     ["Meta being busy", () => Response.json({ error: { code: 130429 } }, { status: 429 }), { mayHaveArrived: false, canRetry: true }],
     ["a gateway that gave up", () => new Response("<html>", { status: 504 }), { mayHaveArrived: true, canRetry: false }],
     ["a page instead of an answer", () => new Response("<html>"), { mayHaveArrived: true, canRetry: false }],
-    ["a server that turned it away", () => new Response("", { status: 503 }), { mayHaveArrived: false, canRetry: true }]
+    ["a server that is out of order", () => new Response("", { status: 503 }), { mayHaveArrived: true, canRetry: false }],
+    ["a server that turned it away", () => new Response("", { status: 429 }), { mayHaveArrived: false, canRetry: true }],
+    ["a failure at Meta", () => Response.json({ error: { code: 131000 } }, { status: 500 }), { mayHaveArrived: true, canRetry: false }],
+    ["a failure at Meta that names the reason", () => Response.json({ error: { code: 131042 } }, { status: 500 }), { mayHaveArrived: false, canRetry: false }],
+    ["Meta being busy, sent as a failure", () => Response.json({ error: { code: 130429 } }, { status: 500 }), { mayHaveArrived: false, canRetry: true }]
   ])("understand %s", async (_, answer, expected) => {
     vi.stubGlobal("fetch", async () => answer());
     expect(await askMeta("t", "x")).toMatchObject({ ok: false, ...expected });

@@ -6,10 +6,9 @@ import { conversationWith, deliver } from "@/lib/messages/send-message";
 import { type Access, noteFailure, noteProblem } from "@/lib/whatsapp/connection";
 import { fillIn, type Template } from "@/lib/whatsapp/template-text";
 import { findReminderTemplate, listTemplates, REMINDER_TEMPLATE_MISSING, templateContent } from "@/lib/whatsapp/templates";
-import { lastDueDay, planReminders, type Reminder, type ReminderPayment, type ReminderPlan } from "./reminder-rules";
+import { lastDueDay, planReminders, remindedSince, type Reminder, type ReminderPayment, type ReminderPlan } from "./reminder-rules";
 
 const SENT_AT_ONCE = 10;
-const DUPLICATE_KEY = "23505";
 
 type Failure = { clientName: string; reason: string };
 
@@ -86,7 +85,7 @@ async function remind(
   supabase: SupabaseClient,
   access: Access,
   template: Template,
-  { clientName, phone, text, payments }: Reminder
+  { clientId, clientName, phone, text, payments }: Reminder
 ): Promise<"sent" | "skipped" | Failure> {
   const values = [clientName, text];
   // Two runs can overlap: a double click, or the dashboard open in two tabs.
@@ -96,31 +95,35 @@ async function remind(
   const logs = payments.map((payment) => ({
     id: nextId("log", payment),
     payment_id: payment.id,
-    message_id: messageId,
-    destination_phone: phone,
-    template_name: template.name,
-    status: "pending"
+    destination_phone: phone
   }));
+  const paymentIds = payments.map(({ id }) => id);
 
   try {
-    const result = await deliver(
-      supabase,
-      access,
-      {
-        id: messageId,
-        conversationId: await conversationWith(supabase, phone),
-        to: { phone, userId: null },
-        kind: "template",
-        body: fillIn(template, values),
-        templateName: template.name,
-        content: templateContent(template, values)
-      },
-      async () => {
-        const { error } = await supabase.from("reminder_logs").insert(logs);
-        if (error && error.code !== DUPLICATE_KEY) throw error;
-        return !error;
-      }
-    );
+    const draft = {
+      id: messageId,
+      conversationId: await conversationWith(supabase, phone),
+      to: { phone, userId: null },
+      kind: "template" as const,
+      body: fillIn(template, values),
+      templateName: template.name,
+      content: templateContent(template, values)
+    };
+    const quietSince = remindedSince().toISOString();
+    const askDatabase = async (question: string, facts: object): Promise<boolean> => {
+      const { data, error } = await supabase.rpc(question, { p_client_id: clientId, p_quiet_since: quietSince, ...facts });
+      if (error) throw error;
+      return data === true;
+    };
+    const result = await deliver(supabase, access, draft, {
+      // The list was made when the run began. The database looks once more whether
+      // this client still wants and needs a reminder.
+      record: () => askDatabase("start_reminder", {
+        p_message: { id: messageId, conversation_id: draft.conversationId, body: draft.body, template_name: template.name },
+        p_logs: logs
+      }),
+      mayStillGo: () => askDatabase("reminder_is_wanted", { p_payment_ids: paymentIds, p_message_id: messageId })
+    });
     if (result.status === "repeated") return "skipped";
 
     // The rows stay "pending" when the message may have arrived, and also when

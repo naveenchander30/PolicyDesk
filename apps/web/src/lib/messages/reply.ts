@@ -3,8 +3,8 @@ import { fetchOne } from "@/lib/database";
 import { NOT_CONNECTED, noteFailure, openConnection } from "@/lib/whatsapp/connection";
 import { fillIn } from "@/lib/whatsapp/template-text";
 import { listTemplates, templateContent, whyNotFilledIn } from "@/lib/whatsapp/templates";
-import { freeTextUntil, LONGEST_TEXT, whyNotAllowed } from "./message-rules";
-import { deliver } from "./send-message";
+import { freeTextUntil, LONGEST_TEXT, type MessageStatus, whyNotAllowed } from "./message-rules";
+import { deliver, type Delivery } from "./send-message";
 
 export type MessageToSend = {
   id: string;
@@ -48,13 +48,10 @@ export async function sendInConversation(supabase: SupabaseClient, message: Mess
     if (!freeTextUntil(talk, access.connection.external_id)) {
       return { refused: "More than 24 hours have passed since the client last wrote. Use a template." };
     }
-    return withoutResponse(await deliver(supabase, access, {
+    return report(supabase, message.id, await deliver(supabase, access, {
       id: message.id, conversationId: talk.id, to, kind: "text", body: text, content: { type: "text", text: { body: text } }
     }));
   }
-
-  const notAllowed = await whyNoTemplate(supabase, talk);
-  if (notAllowed) return { refused: notAllowed };
 
   // Asked again, because a template can be paused at any time.
   const templates = await listTemplates(access.accessToken, access.connection.account_id);
@@ -68,10 +65,14 @@ export async function sendInConversation(supabase: SupabaseClient, message: Mess
   const notFilledIn = whyNotFilledIn(template, values);
   if (notFilledIn) return { refused: notFilledIn };
 
-  return withoutResponse(await deliver(supabase, access, {
+  // The last thing before sending, because asking for the templates takes a while.
+  const notAllowed = await whyNoTemplate(supabase, talk);
+  if (notAllowed) return { refused: notAllowed };
+
+  return report(supabase, message.id, await deliver(supabase, access, {
     id: message.id, conversationId: talk.id, to, kind: "template", body: fillIn(template, values as string[]),
     templateName: template.name, content: templateContent(template, values as string[])
-  }));
+  }, { mayStillGo: async () => !(await whyNoTemplate(supabase, talk)) }));
 }
 
 /** Why a template must not go to this contact. Null when it may. */
@@ -85,7 +86,17 @@ async function whyNoTemplate(supabase: SupabaseClient, talk: Talk): Promise<stri
   return whyNotAllowed(permission);
 }
 
-/** Meta's raw answer is for the reminder log only. */
-function withoutResponse(delivery: Awaited<ReturnType<typeof deliver>>): ReplyAnswer {
-  return "problem" in delivery ? { status: delivery.status, problem: delivery.problem } : { status: delivery.status };
+/** What the screen is told. Meta's raw answer is for the reminder log only. */
+async function report(supabase: SupabaseClient, id: string, delivery: Delivery): Promise<ReplyAnswer> {
+  if (delivery.status === "sent") return { status: "sent" };
+  if (delivery.status !== "repeated") return { status: delivery.status, problem: delivery.problem };
+
+  // The first answer got lost, so the agent pressed again. What became of the
+  // message then is the answer to both.
+  const earlier = await fetchOne<{ status: MessageStatus; problem: string | null }>(
+    supabase.from("messages").select("status, problem").eq("id", id).maybeSingle()
+  );
+  if (earlier?.status === "failed") return { status: "failed", problem: earlier.problem ?? undefined };
+  if (earlier?.status === "pending" || earlier?.status === "unsure") return { status: "unsure", problem: earlier.problem ?? undefined };
+  return { status: "repeated" };
 }

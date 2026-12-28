@@ -66,6 +66,8 @@ expected_functions (name, anon_expected, users_expected) as (
     ('connect_channel', false, true),
     ('message_pulse', false, true),
     ('whatsapp_number', false, true),
+    ('reminder_is_wanted', false, true),
+    ('start_reminder', false, true),
     ('record_contact_permission', false, false),
     ('keep_message_status', false, false),
     ('update_conversation', false, false),

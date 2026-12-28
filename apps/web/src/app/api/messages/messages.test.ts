@@ -329,6 +329,42 @@ describe("replying", () => {
     expect(app.standIn.sent).toHaveLength(1);
   });
 
+  it("tells the truth about a message that is asked for again after its answer got lost", async () => {
+    const talk = await ashaWrites();
+    const [failed, unsure, sent] = [randomUUID(), randomUUID(), randomUUID()];
+    app.whatsApp = async () => Response.json({ error: { code: 131042, message: "Billing" } }, { status: 400 });
+    await reply(talk, { text: "Hi" }, failed);
+    expect((await reply(talk, { text: "Hi" }, failed)).body).toEqual({ status: "failed", problem: expect.stringMatching(/payment method/) });
+    app.whatsApp = async () => new Response(null, { status: 500 });
+    await reply(talk, { text: "Hi" }, unsure);
+    expect((await reply(talk, { text: "Hi" }, unsure)).body).toEqual({ status: "unsure", problem: expect.stringMatching(/may still have arrived/) });
+    app.whatsApp = null;
+    await reply(talk, { text: "Hi" }, sent);
+    expect((await reply(talk, { text: "Hi" }, sent)).body).toEqual({ status: "repeated" });
+    expect(app.standIn.sent).toHaveLength(1);
+  });
+
+  it("sends a message only once when WhatsApp accepts it and then fails", async () => {
+    const talk = await ashaWrites();
+    app.whatsApp = async (request) => {
+      await app.standIn.handle(request);
+      return Response.json({ error: { code: 1, message: "An unknown error occurred" } }, { status: 500 });
+    };
+    expect((await reply(talk, { text: "Hi" })).body.status).toBe("unsure");
+    expect(app.standIn.sent).toHaveLength(1);
+  });
+
+  it("sends no template when STOP arrives while it is being prepared", async () => {
+    await allow();
+    const talk = await ashaWrites();
+    app.whatsApp = async (request) => {
+      await app.standIn.writeAs({ from: ASHA, text: "STOP" });
+      return app.standIn.handle(request);
+    };
+    expect((await reply(talk, reminderTemplate(["Asha", "x"]))).body.error).toMatch(/asked not to be messaged/);
+    expect(app.standIn.sent).toEqual([]);
+  });
+
   it("is not sure after a lost answer, until WhatsApp reports the message", async () => {
     const talk = await ashaWrites();
     app.whatsApp = async (request) => {

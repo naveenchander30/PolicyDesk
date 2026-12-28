@@ -414,6 +414,62 @@ as $$
   where owner_id = (select auth.uid())
 $$;
 
+-- Whether a reminder about these payments may still go out. A run can take
+-- minutes, and meanwhile a client may say "stop", pay, or get a message from the
+-- agent's own WhatsApp.
+create or replace function public.reminder_is_wanted(
+  p_client_id uuid, p_payment_ids jsonb, p_message_id uuid, p_quiet_since timestamptz
+) returns boolean
+language sql stable
+set search_path = ''
+as $$
+  select coalesce((select c.allowed from public.client_permissions c where c.client_id = p_client_id), false)
+    and not exists (
+      select 1
+      from jsonb_array_elements_text(p_payment_ids) as wanted (id)
+      left join public.payments a on a.id = wanted.id::uuid
+      where a.status is distinct from 'pending'
+        or exists (
+          select 1 from public.reminder_logs r
+          where r.payment_id = a.id and r.created_at > p_quiet_since
+            and r.status is distinct from 'failed' and r.message_id is distinct from p_message_id
+        )
+    )
+$$;
+
+-- Writes down a reminder just before it is sent: the message and one log entry per
+-- payment, all or nothing. Two runs can overlap and then use the same ids, and
+-- each id is accepted once. False means that it must not be sent.
+create or replace function public.start_reminder(
+  p_client_id uuid, p_message jsonb, p_logs jsonb, p_quiet_since timestamptz
+) returns boolean
+language plpgsql
+set search_path = ''
+as $$
+declare
+  message_id uuid := (p_message ->> 'id')::uuid;
+begin
+  if not public.reminder_is_wanted(
+    p_client_id, (select jsonb_agg(l -> 'payment_id') from jsonb_array_elements(p_logs) l), message_id, p_quiet_since
+  ) then
+    return false;
+  end if;
+
+  insert into public.messages (id, conversation_id, direction, kind, body, template_name, status)
+  values (
+    message_id, (p_message ->> 'conversation_id')::uuid, 'out', 'template', p_message ->> 'body',
+    p_message ->> 'template_name', 'pending'
+  );
+  insert into public.reminder_logs (id, payment_id, message_id, destination_phone, template_name, status)
+  select (l ->> 'id')::uuid, (l ->> 'payment_id')::uuid, message_id, l ->> 'destination_phone', p_message ->> 'template_name', 'pending'
+  from jsonb_array_elements(p_logs) l;
+  return true;
+exception
+  when unique_violation then
+    return false;
+end
+$$;
+
 -- =========================================================================
 -- 5. The guarded doors
 --    These functions run with the rights of the database owner, so each one
@@ -710,6 +766,8 @@ grant select on table
 revoke all on function
   public.whatsapp_number(text),
   public.message_pulse(uuid),
+  public.reminder_is_wanted(uuid, jsonb, uuid, timestamptz),
+  public.start_reminder(uuid, jsonb, jsonb, timestamptz),
   public.connect_channel(text, text, text, text, text, text, text, text, text),
   public.channel_secrets_for(text, text),
   public.receive_channel_events(text, text, jsonb),
@@ -722,6 +780,8 @@ revoke all on function
 grant execute on function
   public.whatsapp_number(text),
   public.message_pulse(uuid),
+  public.reminder_is_wanted(uuid, jsonb, uuid, timestamptz),
+  public.start_reminder(uuid, jsonb, jsonb, timestamptz),
   public.connect_channel(text, text, text, text, text, text, text, text, text),
   public.channel_secrets_for(text, text)
   to authenticated;

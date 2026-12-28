@@ -34,6 +34,9 @@ async function addClient(name: string, phone: string, policies: Record<string, s
   }
 }
 
+const payments = async (name: string) =>
+  (await app.asA("select a.id from payments a join policies p on p.id = a.policy_id where p.client_id = $1", [ids[name]])).map(({ id }) => id);
+
 const logs = () =>
   app.asA(`select l.*, p.policy_number from reminder_logs l join payments a on a.id = l.payment_id
            join policies p on p.id = a.policy_id order by l.created_at`);
@@ -132,7 +135,7 @@ describe("sending reminders", () => {
   });
 
   it.each<[string, () => Response, number, RegExp]>([
-    ["is out of order", () => new Response("<html>", { status: 503 }), 3, /error 503/],
+    ["turns it away", () => new Response("<html>", { status: 429 }), 3, /error 429/],
     [
       "is too busy",
       () => Response.json({ error: { code: 130429, message: "(#130429) Rate limit hit" } }, { status: 429 }),
@@ -169,7 +172,9 @@ describe("sending reminders", () => {
   it.each<[string, () => Response]>([
     ["does not answer in time", () => { throw new DOMException("timeout", "TimeoutError"); }],
     ["loses the connection", () => { throw new TypeError("fetch failed", { cause: { code: "UND_ERR_SOCKET" } }); }],
-    ["fails without an explanation", () => new Response(null, { status: 500 })]
+    ["fails without an explanation", () => new Response(null, { status: 500 })],
+    ["is out of order", () => new Response("<html>", { status: 503 })],
+    ["fails with an error that explains nothing", () => Response.json({ error: { code: 1, message: "Unknown" } }, { status: 500 })]
   ])("does not message a client again when WhatsApp %s, because the message may have arrived", async (_, answer) => {
     whatsApp = answer;
     expect(await press("ravi")).toEqual({
@@ -183,15 +188,18 @@ describe("sending reminders", () => {
   });
 
   it("counts a message that got through on the second try as sent", async () => {
-    const answers = [() => new Response(null, { status: 503 }), accepted];
+    const answers = [() => new Response(null, { status: 429 }), accepted];
     whatsApp = () => answers.shift()!();
 
     expect(await press("ravi")).toEqual({ sent: 1, failed: [], skipped: 0 });
     expect(reached).toHaveLength(2);
   });
 
-  it.each(["messages", "reminder_logs"])("sends nothing that cannot be recorded in %s", async (table) => {
-    breakDatabase("POST", table);
+  it("sends nothing that cannot be recorded, and sends it once the database is back", async () => {
+    app.database = (request) =>
+      /start_reminder|reminder_logs/.test(request.url) && request.method === "POST" || request.method === "DELETE"
+        ? Response.json({ message: "The database is down." }, { status: 500 })
+        : undefined;
 
     expect(await press("ravi")).toEqual({
       sent: 0, failed: [{ clientName: "Ravi", reason: expect.stringContaining("The database is down.") }], skipped: 0
@@ -200,6 +208,54 @@ describe("sending reminders", () => {
 
     app.database = null;
     expect(await press("ravi")).toMatchObject({ sent: 1 });
+  });
+
+  it("writes down the message and its log entries together or not at all", async () => {
+    const [{ id }] = await app.asA("insert into conversations (contact_phone) values ('+911') returning id");
+    const message = "00000000-0000-4000-8000-00000000000a";
+    await expect(app.asA("select start_reminder($1, $2, $3, now())", [
+      ids.ravi,
+      { id: message, conversation_id: id, body: "Hi", template_name: "t" },
+      JSON.stringify([{ id: "not an id", payment_id: (await payments("ravi"))[0] }])
+    ])).rejects.toThrow("invalid input syntax");
+    expect(await app.asA("select id from messages where id = $1", [message])).toEqual([]);
+  });
+
+  it("leaves out clients who say stop, pay or get another message while the run goes on", async () => {
+    const more = ["Bina", "Dev", "Ela", "Fay", "Gul", "Hari", "Isha", "Jai", "Kavi", "Lata", "Mani"];
+    for (const [i, name] of more.entries()) await addClient(name, `98760000${10 + i}`, { [`X-${i}`]: addDays(TEN_DAYS_AGO, i + 1) });
+    // Ten go out at a time, so these three are in the second round.
+    const [stopped, paid, written] = ["kavi", "lata", "mani"];
+    whatsApp = accepted;
+    const answer = app.whatsApp!;
+    let isFirst = true;
+    app.whatsApp = async (request) => {
+      if (request.url.endsWith("/messages") && isFirst) {
+        isFirst = false;
+        await app.asA("insert into message_permissions (client_id, allowed, source) values ($1, false, 'client_message')", [ids[stopped]]);
+        await app.asA("update payments set status = 'paid', amount_paid = 1, paid_on = now() where id = $1", await payments(paid));
+        await app.asA("insert into reminder_logs (payment_id, status) values ($1, 'sent')", await payments(written));
+      }
+      return answer(request);
+    };
+    expect(await press("asha", "ravi", ...more.map((name) => name.toLowerCase()))).toEqual({ sent: 10, failed: [], skipped: 3 });
+    const phones = await app.asA("select whatsapp_phone from clients where id = any ($1)", [[ids[stopped], ids[paid], ids[written]]]);
+    for (const { whatsapp_phone } of phones) expect(reached.map(({ to }) => to)).not.toContain(whatsapp_phone);
+    expect(await app.asA("select id from messages")).toHaveLength(10);
+  });
+
+  it("does not try again after a stop", async () => {
+    whatsApp = () => Response.json({ error: { code: 130429 } }, { status: 429 });
+    const answer = app.whatsApp!;
+    app.whatsApp = async (request) => {
+      const reply = await answer(request);
+      if (request.url.endsWith("/messages")) {
+        await app.asA("insert into message_permissions (client_id, allowed, source) values ($1, false, 'client_message')", [ids.ravi]);
+      }
+      return reply;
+    };
+    expect(await press("ravi")).toMatchObject({ sent: 0, failed: [{ clientName: "Ravi" }] });
+    expect(reached).toHaveLength(1);
   });
 
   it("does not message a client again when the result could not be recorded", async () => {

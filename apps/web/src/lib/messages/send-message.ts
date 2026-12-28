@@ -19,40 +19,26 @@ export type Draft = {
 export type Delivery =
   | { status: "sent"; externalId?: string }
   | { status: "failed" | "unsure"; problem: string; response: string }
-  /** This id was used before, so nothing was sent now. */
+  /** This id was used before, or the message is not wanted any more. Nothing was sent now. */
   | { status: "repeated" };
 
-/** Writes the message down, sends it, and writes down what came of it. */
-export async function deliver(
-  supabase: SupabaseClient,
-  access: Access,
-  draft: Draft,
-  /** Runs when the message is recorded and before it is sent. "false" cancels it. */
-  beforeSending: () => Promise<boolean> = async () => true
-): Promise<Delivery> {
-  const { error } = await supabase.from("messages").insert({
-    id: draft.id,
-    conversation_id: draft.conversationId,
-    direction: "out",
-    kind: draft.kind,
-    body: draft.body,
-    template_name: draft.templateName ?? null,
-    status: "pending"
-  });
-  if (error?.code === DUPLICATE_KEY) return { status: "repeated" };
-  if (error) return notRecorded(error);
+type Steps = {
+  /** Writes the message down, before it is sent. "false" means that it must not be sent. */
+  record?: () => Promise<boolean>;
+  /** Asked again before each further try, which can be seconds later. */
+  mayStillGo?: () => Promise<boolean>;
+};
 
+/** Writes the message down, sends it, and writes down what came of it. */
+export async function deliver(supabase: SupabaseClient, access: Access, draft: Draft, steps: Steps = {}): Promise<Delivery> {
+  const { record = () => recordMessage(supabase, draft), mayStillGo } = steps;
   try {
-    if (!(await beforeSending())) {
-      await supabase.from("messages").delete().eq("id", draft.id).eq("status", "pending");
-      return { status: "repeated" };
-    }
+    if (!(await record())) return { status: "repeated" };
   } catch (error) {
-    await supabase.from("messages").delete().eq("id", draft.id).eq("status", "pending");
-    return notRecorded(error);
+    return { status: "failed", problem: `Not sent, because it could not be recorded. ${errorMessage(error)}`, response: "" };
   }
 
-  const answer = await sendMessage(access.accessToken, access.connection.external_id, draft);
+  const answer = await sendMessage(access.accessToken, access.connection.external_id, draft, mayStillGo);
 
   // When this update fails, the message stays "pending" and is shown as "not
   // sure". The news from WhatsApp carries our id and settles it later.
@@ -71,8 +57,18 @@ export async function deliver(
   return { status, problem, response: answer.response };
 }
 
-function notRecorded(error: unknown): Delivery {
-  return { status: "failed", problem: `Not sent, because it could not be recorded. ${errorMessage(error)}`, response: "" };
+async function recordMessage(supabase: SupabaseClient, draft: Draft): Promise<boolean> {
+  const { error } = await supabase.from("messages").insert({
+    id: draft.id,
+    conversation_id: draft.conversationId,
+    direction: "out",
+    kind: draft.kind,
+    body: draft.body,
+    template_name: draft.templateName ?? null,
+    status: "pending"
+  });
+  if (error && error.code !== DUPLICATE_KEY) throw error;
+  return !error;
 }
 
 /** The conversation with a phone number. Makes one if there is none. */

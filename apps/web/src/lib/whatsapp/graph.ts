@@ -1,4 +1,4 @@
-import { isTokenProblem, plainReason } from "./reasons";
+import { isCertainRefusal, isTokenProblem, isTooBusy, plainReason } from "./reasons";
 
 const GRAPH_VERSION = "v27.0";
 const TIMEOUT_MS = 15_000;
@@ -20,6 +20,7 @@ export type Failure = {
   reason: string;
   /** What WhatsApp answered, for the log. */
   response: string;
+  /** The request was certainly turned away, and may work in a moment. */
   canRetry: boolean;
   /** No clear answer came, so the request may have worked. */
   mayHaveArrived: boolean;
@@ -76,19 +77,19 @@ export async function askMeta<T>(accessToken: string, path: string, body?: objec
   const error = reply?.error as { code?: number; message?: string; error_data?: { details?: string } } | undefined;
   if (error) {
     return fail(plainReason(error.code, error.error_data?.details ?? error.message), JSON.stringify(reply), {
-      canRetry: response.status === 429 || response.status >= 500,
+      canRetry: response.status === 429 || isTooBusy(error.code),
+      // Meta's own failures can come after it accepted the message.
+      mayHaveArrived: response.status >= 500 && !isCertainRefusal(error.code),
       isTokenProblem: isTokenProblem(error.code)
     });
   }
 
-  // Something in between answered instead of WhatsApp. "Too busy" and "out of
-  // order" mean that the request was turned away. After any other answer nobody
-  // knows how far it got.
-  const turnedAway = [429, 503].includes(response.status);
-  const isUnclear = !turnedAway && (response.ok || response.status >= 500);
+  // Something in between answered instead of WhatsApp. Only "too many requests"
+  // says that the request was turned away. After "out of order" nobody knows how
+  // far it got.
   return fail(`WhatsApp is out of order (error ${response.status}).`, `HTTP ${response.status}`, {
-    canRetry: turnedAway,
-    mayHaveArrived: isUnclear
+    canRetry: response.status === 429,
+    mayHaveArrived: response.ok || response.status >= 500
   });
 }
 
@@ -136,7 +137,8 @@ export type OutgoingMessage = {
 export async function sendMessage(
   accessToken: string,
   numberId: string,
-  { id, to, content }: OutgoingMessage
+  { id, to, content }: OutgoingMessage,
+  mayStillGo: () => Promise<boolean> = async () => true
 ): Promise<Answer<{ messages?: { id: string }[] }>> {
   for (let tries = 1; ; tries++) {
     const answer = await askMeta<{ messages?: { id: string }[] }>(accessToken, `${numberId}/messages`, {
@@ -149,6 +151,7 @@ export async function sendMessage(
     if (answer.ok || !answer.canRetry || tries === MAX_TRIES) return answer;
     // 1 second after the first try, 3 seconds after the second.
     await new Promise((resolve) => setTimeout(resolve, 1000 * 3 ** (tries - 1)));
+    if (!(await mayStillGo().catch(() => false))) return answer;
   }
 }
 
