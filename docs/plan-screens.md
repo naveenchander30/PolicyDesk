@@ -39,7 +39,7 @@ All functions are in `features/payments/payment-corrections.ts`.
 
 On the client's edit page, below everything else.
 
-1. `GET /api/clients/<id>` says what goes. Show it as a list: policies, payments, still unpaid (count and rupees), received so far, reminders. Conversations on the Messages screen stay, and so does a "stop" for the number: "If they asked not to be messaged, PolicyDesk remembers that for their number."
+1. `GET /api/clients/<id>` says what goes. Show it as a list: policies, documents (`files`), payments, still unpaid (count and rupees), received so far, reminders. The commission noted for these payments goes too, what an insurer paid stays. Conversations on the Messages screen stay, and so does a "stop" for the number: "If they asked not to be messaged, PolicyDesk remembers that for their number."
 2. Offer "Export first" next to it (see "Export").
 3. "Delete Asha and everything listed" needs a second deliberate step, such as typing the client's name. This cannot be undone.
 4. `DELETE /api/clients/<id>` with `{ seen }`, the unchanged answer of step 1.
@@ -134,3 +134,37 @@ All functions are in `features/commission/commission.ts`, the checks and texts i
 - "Add what came in": insurer, month, day, commission before TDS, TDS, notes. Check with `checkCommissionReceived()`, and write to `commission_received`. The list from `fetchReceived()` has "Edit" and "Delete".
 - "Export": a link to `/api/commission/export?from=2026-04&until=2027-03`.
 - Nothing yet: "Enter your insurers and their rates, and PolicyDesk works out the commission when you mark a premium as paid."
+
+## Due lists
+
+A page "Due", for "This week", "Next week", "This month", "Next month" (`dueRange("week" | "month", day)`), with a switch "With everything overdue". Rows from `fetchDueList(supabase, range, withOverdue)` in `features/payments/due-list.ts`, rules and texts from `@policydesk/shared/due-list`.
+
+- **By day**, as a table: day, client, policy, vehicle, amount, phone, "overdue" (due before today). The total below.
+- **By person:** `groupDue(rows)`, one line per client, or per family that has a contact. "WhatsApp" opens the agent's own WhatsApp with `dueMessage(group)`. For a family, show who it goes to and whose payments it names before it is sent: "Goes to Meena Rao and names payments of Asha and Bela." It must follow the same rules about "stop" as the other ready texts, for the person it goes to.
+- **Print:** the browser's print function. A print style without menu and buttons, black on white, the headings repeated on each page, no row cut in two, and the range and the day of printing on top.
+- **"Send the list to myself":** `dueListTexts(rows, range, { withOverdue })` gives one or more texts. Show each with "Copy" and "Open in WhatsApp". Do not cut them.
+- Nothing due: "No payment is due from 28 Dec 2026 to 3 Jan 2027." A failure must not look like that.
+
+## Families
+
+On a client: "Family", with the name, the other members, and who is the contact. Functions in `features/clients/families.ts`.
+- "Start a family" (`startFamily`, name filled in from the last word of the client's name), "Add to a family" (a choice from `fetchFamilies`), "Leave the family" (`moveToFamily(..., null)`), "Make contact" (`chooseContact`).
+- Next to the contact: "Gets the due list of the whole family from you. Make sure that everybody agrees to that."
+- Reminders over the connected number still go to each client alone.
+
+## Policy documents
+
+On a policy: "Documents", from `fetchPolicyFiles(supabase, policyId)` in `features/policies/policy-files.ts`.
+- "Add a PDF": `uploadPolicyFile(supabase, agentId, id, policyId, file)` with an `id` made by the form, then `POST /api/policies/files/<id>`. Only its 200 means saved: "Saved policy.pdf." 422: show `error`. While it runs: "Uploading...", with the form locked. When either step fails, "Try again" with the same `id`.
+- The name is a link to `/api/policies/files/<id>`, which downloads the file. The address behind it works for one minute.
+- "Delete": `DELETE /api/policies/files/<id>`. It cannot be undone, so ask first: "Delete policy.pdf? This cannot be undone."
+- None yet: "No documents. Add the PDF of the policy to have it at hand."
+- Projects without Storage: the upload fails. Show the reason, not an empty list.
+
+## Staff accounts
+
+Not built. `docs/staff-accounts.md` has the design and the open decisions. Do not show anything about them.
+
+## Another language
+
+Every text of the shared rules is in `TEXTS` in `packages/shared/src/texts.ts`, with gaps like "{name}". A test fails when a text is written anywhere else in that package. A translation is a second object of the same shape. The texts of the screens, of the web app's own routes and of the database's error messages are not collected yet.

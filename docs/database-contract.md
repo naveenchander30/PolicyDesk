@@ -59,12 +59,25 @@ Stores one customer/person.
   clearly one number. The database works it out, and refuses to be sent one
 - `email`
 - `notes`
+- `family_id`: see `families`
 - `created_at`
 
 Deleting a client also deletes its policies, their payments and reminder logs.
 If the client's latest answer about messages is "stop", the database keeps it for
 the phone number. `delete_client` deletes only what the agent was shown by
 `client_contents`.
+
+## `families`
+
+`id`, `owner_id`, `name`, `contact_client_id`. The contact is a member, or empty.
+Somebody who leaves the family stops being its contact, and a family that nobody is
+left in goes away. Clients stay when their family is deleted.
+
+Families and clients are linked twice, so name the link in a query:
+`clients!clients_family_id_fkey(...)`.
+
+`due_list(p_from, p_until, p_with_overdue)` gives unpaid payments with their policy,
+client, family and contact.
 
 ## `insurance_types`
 
@@ -208,6 +221,18 @@ It goes away together with the policy.
 
 `restore_payment(p_payment_id)` brings a deleted payment back together with its
 reminders. It returns false when there is nothing to bring back.
+
+## `policy_files`
+
+PDF files of a policy: `id`, `owner_id`, `policy_id`, `file_name`, `size`. The file
+itself is in the private Storage folder `policy-files` under `<owner_id>/<id>`, up to
+10 MB. `size` is empty until the web app has checked the file, and such a row is not
+shown.
+
+When a row goes away, also together with its policy or client, the database writes the
+id to `removed_files`. The web app deletes the file and then that row. An app that
+deletes policies or clients itself needs to do nothing: the next deletion in the web
+app takes care of it.
 
 ## `imports`
 

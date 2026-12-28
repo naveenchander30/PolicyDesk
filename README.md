@@ -24,6 +24,8 @@ It is one product with two apps that share one Supabase database:
 
 Amounts are in rupees, and every date is a day in India. Apart from conversations, records cannot be deleted in the apps, and there is no sign-up or password reset page: accounts are managed in Supabase.
 
+Some features have their database, rules and routes, but no screens yet: password links, correcting and deleting payments, deleting clients, import and export, instalments, renewals, grace periods, the wider search, commission, due lists, families and policy documents. `docs/plan-screens.md` says what each screen needs.
+
 The phone app cannot show or save records without a connection. In a browser it does not use the address bar: Back leaves the app, and a reload opens the dashboard again.
 
 ## Tech stack
@@ -62,7 +64,9 @@ In the Supabase dashboard, open the SQL Editor. Paste the whole content of each 
 9. `supabase/migrations/008_grace_periods.sql` notes what kind of insurance a type is, for the usual time to pay late.
 10. `supabase/migrations/009_search.sql` adds vehicle numbers and one search over clients and policies.
 11. `supabase/migrations/010_commission.sql` adds insurers, commission rates, and the commission to expect and received.
-12. `supabase/check-access.sql` again. Every line must now say `PROTECTED`, and `channel_secrets` must say `SEALED`.
+12. `supabase/migrations/011_families.sql` puts clients together as families, and lists what is due.
+13. `supabase/migrations/012_policy_files.sql` keeps PDF files with a policy, in a second private folder.
+14. `supabase/check-access.sql` again. Every line must now say `PROTECTED`, and `channel_secrets` must say `SEALED`.
 
 Do not stop after `001`: on many projects its tables are open to anyone who has the public key.
 
@@ -176,9 +180,12 @@ apps/phone/
   src/navigation/    — Bottom tabs, each with its own stack
   src/lib/           — Supabase client
   src/theme.ts       — Dark theme colours
-packages/shared/     — Rules for money, dates and payment status, the drawings and colours, and the error texts of both apps
+packages/shared/     — Rules for money, dates, imports, due lists and commission, the drawings and colours, and all texts they produce (`texts.ts`, ready for a translation)
 supabase/            — Migrations, access check and database tests
 docs/database-contract.md — Tables and rules both apps rely on
+docs/plan-screens.md — What the screens for the newer features need
+docs/grace-periods.md — The usual time to pay late, with sources
+docs/staff-accounts.md — Why there are no staff accounts yet, and how to build them
 docs/whatsapp.md     — Connecting a number, message rules, what is stored
 ```
 
