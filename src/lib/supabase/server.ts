@@ -17,8 +17,8 @@ export async function createServerSupabaseClient() {
             cookieStore.set(name, value, options);
           });
         } catch {
-          // Server Components cannot set cookies. Middleware or route handlers
-          // will refresh auth cookies when mutation is required.
+          // Server Components cannot set cookies. proxy.ts renews the session
+          // before they run, so nothing is lost here.
         }
       }
     }
