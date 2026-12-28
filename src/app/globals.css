@@ -359,16 +359,14 @@ select {
 .app-shell {
   display: grid;
   min-height: 100vh;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 260px minmax(0, 1fr);
   background: var(--background);
 }
 
 .app-sidebar {
-  position: fixed;
-  left: 0;
+  position: sticky;
   top: 0;
-  height: 100%;
-  width: 260px;
+  height: 100vh;
   z-index: 50;
   display: flex;
   flex-direction: column;
@@ -469,9 +467,8 @@ select {
 
 /* ── Main Content ── */
 .app-main {
-  margin-left: 260px;
   padding: 32px;
-  min-height: 100vh;
+  overflow-wrap: break-word;
 }
 
 /* ── Dashboard ── */
@@ -479,12 +476,9 @@ select {
   margin-bottom: 32px;
 }
 
-.dashboard-header h1 {
-  margin: 0 0 4px;
+.app-main .dashboard-header h1 {
   font-size: clamp(1.75rem, 4vw, 2.25rem);
   line-height: 1.05;
-  font-weight: 600;
-  color: var(--on-background);
 }
 
 .dashboard-header p {
@@ -497,23 +491,27 @@ select {
 /* Stats grid */
 .dashboard-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 24px;
-  margin-bottom: 32px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
 }
 
 .stat-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   background: var(--surface-container);
   border: 1px solid rgba(66, 71, 84, 0.15);
+  border-left-width: 3px;
   border-radius: 12px;
-  padding: 24px;
-  position: relative;
-  overflow: hidden;
-  transition: border-color 0.2s;
+  padding: 20px;
+  text-decoration: none;
+  transition: background 0.15s;
+  animation: statFadeUp 0.4s ease-out both;
 }
 
 .stat-card:hover {
-  border-color: rgba(173, 198, 255, 0.3);
+  background: var(--surface-container-high);
 }
 
 .stat-card .stat-label {
@@ -532,27 +530,6 @@ select {
   margin: 0;
 }
 
-.stat-card .stat-value.warning {
-  color: var(--tertiary-container);
-}
-
-.stat-card .stat-value.danger {
-  color: var(--error);
-}
-
-.stat-card .stat-value.success {
-  color: var(--tertiary);
-}
-
-.stat-card .stat-trend {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 12px;
-  font-size: 0.75rem;
-  color: var(--tertiary);
-}
-
 .stat-header {
   display: flex;
   align-items: center;
@@ -565,21 +542,16 @@ select {
   line-height: 1;
 }
 
-.trend-up {
-  color: var(--tertiary);
-  font-size: 0.65rem;
-}
-
 @keyframes statFadeUp {
   from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 .quick-actions {
-  grid-column: 1 / -1;
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
+  margin-bottom: 32px;
 }
 
 .quick-action-chip {
@@ -685,7 +657,7 @@ select {
   margin-bottom: 28px;
 }
 
-.page-header h1 {
+.app-main h1 {
   margin: 0 0 4px;
   font-size: 1.75rem;
   font-weight: 600;
@@ -699,13 +671,16 @@ select {
 }
 
 /* ── Tables ── */
+.table-wrap {
+  overflow-x: auto;
+  background: var(--surface-container);
+  border-radius: 12px;
+  border: 1px solid rgba(66, 71, 84, 0.15);
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
-  background: var(--surface-container);
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid rgba(66, 71, 84, 0.15);
 }
 
 thead {
@@ -713,7 +688,7 @@ thead {
 }
 
 th {
-  padding: 14px 20px;
+  padding: 14px 12px;
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -724,10 +699,23 @@ th {
 }
 
 td {
-  padding: 14px 20px;
+  padding: 14px 12px;
   font-size: 0.9rem;
   color: var(--on-surface);
   border-bottom: 1px solid rgba(66, 71, 84, 0.08);
+  white-space: nowrap;
+}
+
+/* Names and numbers that people type can be any length. They wrap, so one long name does not stretch the table. */
+td.long-text {
+  min-width: 7.5rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+th:first-child,
+td:first-child {
+  padding-left: 20px;
 }
 
 tbody tr:hover {
@@ -738,29 +726,66 @@ tbody tr:last-child td {
   border-bottom: 0;
 }
 
-td.actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
 td.actions a,
 td.actions button {
   color: var(--primary);
   text-decoration: none;
   font-size: 0.85rem;
   font-weight: 500;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px 8px;
   border-radius: 4px;
   transition: background 0.15s;
 }
 
-td.actions a:hover,
+td.actions a {
+  padding: 4px 0;
+  margin-right: 16px;
+}
+
+td.actions button {
+  background: none;
+  border: 1px solid var(--outline-variant);
+  cursor: pointer;
+  padding: 6px 12px;
+}
+
+td.actions a:hover {
+  text-decoration: underline;
+}
+
 td.actions button:hover {
   background: rgba(173, 198, 255, 0.1);
+}
+
+td.actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ── Payment views ── */
+.view-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.view-tabs a {
+  border: 1px solid var(--outline-variant);
+  border-radius: 24px;
+  padding: 8px 18px;
+  color: var(--on-surface-variant);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.view-tabs a:hover {
+  background: var(--surface-container-high);
+}
+
+.view-tabs a[aria-current] {
+  border-color: var(--primary);
+  background: rgba(173, 198, 255, 0.1);
+  color: var(--primary);
 }
 
 /* ── Lists / table wrappers ── */
@@ -774,6 +799,10 @@ td.actions button:hover {
   text-align: center;
   padding: 48px 24px;
   color: var(--on-surface-variant);
+}
+
+.empty-state .form-actions {
+  justify-content: center;
 }
 
 .empty-icon {
@@ -832,81 +861,19 @@ td.actions button:hover {
   white-space: nowrap;
 }
 
-th.sortable {
-  cursor: pointer;
-  user-select: none;
-}
-
-th.sortable:hover {
-  color: var(--primary);
-}
-
-.sort-arrow {
-  font-size: 0.7rem;
-}
-
-th[aria-sort="ascending"] .sort-arrow,
-th[aria-sort="descending"] .sort-arrow {
-  color: var(--primary);
-}
-
-.overflow-menu {
-  position: relative;
-  display: inline-block;
-}
-
-.overflow-trigger {
+th button {
+  padding: 0;
+  border: 0;
   background: none;
-  border: none;
-  color: var(--outline);
+  color: inherit;
   cursor: pointer;
-  font-size: 1.2rem;
-  padding: 4px 8px;
-  border-radius: 4px;
-  letter-spacing: 2px;
+  letter-spacing: inherit;
+  text-transform: inherit;
 }
 
-.overflow-trigger:hover {
-  background: var(--surface-container-high);
-  color: var(--on-surface);
-}
-
-.overflow-items {
-  display: none;
-  position: absolute;
-  right: 0;
-  top: 100%;
-  background: var(--surface-container);
-  border: 1px solid var(--outline-variant);
-  border-radius: 8px;
-  padding: 4px;
-  z-index: 10;
-  min-width: 100px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-}
-
-.overflow-menu:hover .overflow-items,
-.overflow-menu:focus-within .overflow-items {
-  display: flex;
-  flex-direction: column;
-}
-
-.overflow-items a,
-.overflow-items button {
-  padding: 8px 12px;
-  color: var(--on-surface);
-  text-decoration: none;
-  font-size: 0.85rem;
-  border-radius: 4px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  text-align: left;
-}
-
-.overflow-items a:hover,
-.overflow-items button:hover {
-  background: rgba(173, 198, 255, 0.1);
+th button:hover,
+th[aria-sort="ascending"] button,
+th[aria-sort="descending"] button {
   color: var(--primary);
 }
 
@@ -914,34 +881,32 @@ th[aria-sort="descending"] .sort-arrow {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 4px;
+  gap: 12px;
   margin-top: 20px;
+  font-size: 0.85rem;
 }
 
-.pagination button {
-  padding: 6px 12px;
+.pagination button,
+.pagination a {
+  padding: 8px 14px;
   border: 1px solid var(--outline-variant);
   border-radius: 6px;
   background: var(--surface-container);
   color: var(--on-surface);
   cursor: pointer;
-  font-size: 0.85rem;
+  text-decoration: none;
   transition: background 0.15s;
 }
 
-.pagination button:hover:not(:disabled) {
+.pagination button:hover:not(:disabled),
+.pagination a[href]:hover {
   background: var(--surface-container-high);
 }
 
-.pagination button:disabled {
+.pagination button:disabled,
+.pagination a[aria-disabled] {
   opacity: 0.4;
   cursor: not-allowed;
-}
-
-.pagination .page-active {
-  background: var(--primary);
-  color: var(--on-primary);
-  border-color: var(--primary);
 }
 
 .empty-state a,
@@ -991,7 +956,7 @@ button.button-secondary:hover {
 /* ── Detail list (definition list) ── */
 .detail-list {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 12px 24px;
   margin: 20px 0;
   padding: 24px;
@@ -1019,11 +984,8 @@ form {
   max-width: 640px;
 }
 
-form h1 {
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: var(--on-background);
-  margin: 0 0 20px;
+.app-main form h1 {
+  margin-bottom: 20px;
 }
 
 form label {
@@ -1033,6 +995,22 @@ form label {
   color: var(--on-surface);
   font-weight: 600;
   font-size: 0.875rem;
+}
+
+.amount-field {
+  margin-bottom: 10px;
+}
+
+.amount-field label {
+  margin-bottom: 4px;
+}
+
+.field-hint {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--on-surface-variant);
+  font-size: 0.875rem;
+  line-height: 1.4;
 }
 
 form input,
@@ -1153,26 +1131,143 @@ section {
 }
 
 /* ── Responsive ── */
-@media (max-width: 760px) {
+@media (max-width: 900px) {
+  /* Not a grid here, because a sticky grid item cannot leave its own row. */
   .app-shell {
-    grid-template-columns: 1fr;
+    display: block;
   }
 
   .app-sidebar {
-    position: static;
-    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 4px 12px;
     height: auto;
     border-right: 0;
     border-bottom: 1px solid var(--outline-variant);
+    padding: 8px 16px;
+  }
+
+  .app-brand {
+    margin: 0;
+  }
+
+  .app-brand-sub {
+    display: none;
+  }
+
+  /* Runs to both edges of the screen, so that a link cut off there shows that the row scrolls. */
+  .app-sidebar nav {
+    grid-area: 2 / 1 / 3 / 3;
+    flex-direction: row;
+    margin: 0 -16px;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .app-sidebar nav a {
+    padding: 10px;
+    white-space: nowrap;
+  }
+
+  .app-sidebar nav a.active {
+    border-left: 0;
+    padding-left: 10px;
+  }
+
+  /* Only the last link can be out of view. On its own page the row starts scrolled to it, in browsers that know this. */
+  .app-sidebar nav a.active:last-child {
+    scroll-initial-target: nearest;
+  }
+
+  .sidebar-actions {
+    grid-area: 1 / 2;
+    margin: 0;
+    border: 0;
+    padding: 0;
   }
 
   .app-main {
-    margin-left: 0;
-    padding: 20px;
+    padding: 20px 16px;
+  }
+}
+
+/* On a phone every table row becomes a card with one "label: value" line per cell. */
+@media (max-width: 640px) {
+  .table-wrap {
+    overflow: visible;
+    border: 0;
+    background: none;
   }
 
-  .dashboard-stats {
-    grid-template-columns: 1fr;
+  table,
+  thead,
+  tbody,
+  tr,
+  th,
+  td {
+    display: block;
+  }
+
+  thead {
+    background: none;
+  }
+
+  thead tr {
+    display: flex;
+    gap: 24px;
+  }
+
+  /* Only the columns that sort something are still of use here. */
+  th:not([aria-sort]) {
+    display: none;
+  }
+
+  th,
+  th:first-child {
+    border: 0;
+    padding: 0 0 12px;
+  }
+
+  tbody tr {
+    margin-bottom: 12px;
+    border: 1px solid rgba(66, 71, 84, 0.4);
+    border-radius: 12px;
+    background: var(--surface-container);
+    padding: 10px 16px;
+  }
+
+  td,
+  td:first-child {
+    position: relative;
+    min-height: 1.5em;
+    border: 0;
+    padding: 5px 0 5px 7.5rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  td::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    color: var(--outline);
+    font-size: 0.8rem;
+  }
+
+  td.actions {
+    padding-left: 0;
+  }
+
+  /* A payment that is already paid has no action. */
+  td:empty {
+    display: none;
+  }
+
+  .search-wrapper {
+    flex-basis: 100%;
+    max-width: none;
   }
 }
 
@@ -1182,14 +1277,20 @@ section {
   top: 16px;
   right: 16px;
   z-index: 9999;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: 360px;
+  max-width: 400px;
+}
+
+@media (max-width: 640px) {
+  .toast-container {
+    top: auto;
+    bottom: 8px;
+    left: 16px;
+  }
 }
 
 .toast {
   display: flex;
+  margin-bottom: 8px;
   align-items: center;
   gap: 10px;
   padding: 12px 16px;
@@ -1198,7 +1299,6 @@ section {
   border: 1px solid var(--outline-variant);
   box-shadow: 0 4px 20px rgba(0,0,0,0.3);
   animation: toastIn 0.3s ease-out;
-  pointer-events: auto;
 }
 
 .toast-exit {
@@ -1226,6 +1326,22 @@ section {
   flex: 1;
   font-size: 0.9rem;
   color: var(--on-surface);
+  overflow-wrap: anywhere;
+}
+
+.toast-action {
+  border: 1px solid var(--outline);
+  border-radius: 6px;
+  background: none;
+  color: var(--primary);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 6px 12px;
+}
+
+.toast-action:hover {
+  background: var(--surface-container-high);
 }
 
 .toast-close {
@@ -1234,7 +1350,7 @@ section {
   color: var(--outline);
   cursor: pointer;
   font-size: 1.2rem;
-  padding: 0 2px;
+  padding: 4px;
   line-height: 1;
 }
 
