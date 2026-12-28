@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { formatDate } from "@/lib/dates";
+import { formatRupees } from "@/lib/money";
 import { PolicyWithDetails } from "./policy.types";
 
 export interface PolicyListProps {
   policies: PolicyWithDetails[];
+  /** Set on a client's own page, where naming the client in every row would only repeat the heading. */
   clientId?: string;
 }
 
@@ -31,35 +34,43 @@ export function PolicyList({ policies, clientId }: PolicyListProps) {
           </Link>
         </div>
       )}
-      <table>
-        <thead>
-          <tr>
-            <th>Policy #</th>
-            <th>Type</th>
-            <th>Premium</th>
-            <th>Due Date</th>
-            <th>Frequency</th>
-            <th>Status</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {policies.map((policy) => (
-            <tr key={policy.id}>
-              <td>{policy.policy_number || "-"}</td>
-              <td>{policy.insurance_types?.name || "-"}</td>
-              <td>{policy.premium_amount ? `$${policy.premium_amount}` : "-"}</td>
-              <td>{policy.due_date ? new Date(policy.due_date).toLocaleDateString() : "-"}</td>
-              <td>{policy.frequency || "-"}</td>
-              <td>{policy.status}</td>
-              <td className="actions">
-                <Link href={`/policies/${policy.id}`}>View</Link>
-                <Link href={`/policies/${policy.id}/edit`}>Edit</Link>
-              </td>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              {!clientId && <th>Client</th>}
+              <th>Policy #</th>
+              <th>Type</th>
+              <th>Premium</th>
+              <th>Due Date</th>
+              <th>Frequency</th>
+              <th>Status</th>
+              <th>Actions</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {policies.map((policy) => (
+              <tr key={policy.id}>
+                {!clientId && (
+                  <td className="long-text" data-label="Client">
+                    <Link href={`/clients/${policy.clients.id}`}>{policy.clients.name}</Link>
+                  </td>
+                )}
+                <td className="long-text" data-label="Policy #">{policy.policy_number || "—"}</td>
+                <td className="long-text" data-label="Type">{policy.insurance_types.name}</td>
+                <td data-label="Premium">{formatRupees(policy.premium_amount)}</td>
+                <td data-label="Due Date">{formatDate(policy.due_date)}</td>
+                <td data-label="Frequency">{policy.frequency || "—"}</td>
+                <td data-label="Status">{policy.status}</td>
+                <td className="actions">
+                  <Link href={`/policies/${policy.id}`}>View</Link>
+                  <Link href={`/policies/${policy.id}/edit`}>Edit</Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
