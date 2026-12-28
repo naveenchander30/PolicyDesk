@@ -39,6 +39,8 @@ type Failure = { on: string; status: number; body: Row };
 export let tables: Record<string, Row[]>;
 /** Every request that was sent, oldest first. */
 export let sent: Sent[];
+/** What the functions of the database answer, by name. */
+export let functions: Record<string, (input: Row) => unknown>;
 let failures: Failure[];
 let lost: string[];
 
@@ -156,7 +158,8 @@ async function answerTo(input: RequestInfo | URL, init: RequestInit): Promise<Re
   const reply = (status: number, body: unknown, headers = {}) =>
     new Response(JSON.stringify(body), { status, headers });
 
-  const method = init.method ?? "GET";
+  const isFunction = url.pathname.includes("/rpc/");
+  const method = isFunction ? "RPC" : (init.method ?? "GET");
   const table = url.pathname.split("/").pop() ?? "";
   const { select = "*", order, limit = "1000", offset = "0", ...params } = Object.fromEntries(url.searchParams);
   const body = init.body ? JSON.parse(String(init.body)) : undefined;
@@ -164,6 +167,8 @@ async function answerTo(input: RequestInfo | URL, init: RequestInit): Promise<Re
 
   const failure = failures.find(({ on }) => on === `${method} ${table}`);
   if (failure) return reply(failure.status, failure.body);
+
+  if (isFunction) return reply(200, functions[table](body ?? {}));
 
   if (method === "POST") {
     if (tables[table].some((row) => row.id === body.id)) {
@@ -191,6 +196,11 @@ async function answerTo(input: RequestInfo | URL, init: RequestInit): Promise<Re
   }
 
   if (table === "clients") for (const row of found) row.policies ??= [];
+
+  if (method === "DELETE") {
+    tables[table] = tables[table].filter((row) => !found.includes(row));
+    return reply(200, found);
+  }
 
   if (method === "PATCH") {
     found.forEach((row) => Object.assign(row, body));
@@ -222,7 +232,8 @@ export function useTestApp() {
     await AsyncStorage.setItem("sb-project-auth-token", JSON.stringify(SESSION));
     jest.useFakeTimers({ now: new Date("2026-12-22T20:00:00Z") });
     globalThis.fetch = fakeServer;
-    tables = { clients: [], policies: [], payments: [], insurance_types: [] };
+    tables = { clients: [], policies: [], payments: [], insurance_types: [], payment_history: [] };
+    functions = { ensure_instalments: () => 0, open_renewals: () => [] };
     sent = [];
     failures = [];
     lost = [];

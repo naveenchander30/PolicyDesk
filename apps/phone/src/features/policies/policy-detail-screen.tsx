@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 import { Button } from "@/components/button";
 import { Fact } from "@/components/fact";
@@ -7,18 +7,23 @@ import { Loaded, useLoad } from "@/components/load";
 import { Text } from "@/components/text";
 import { formatDate } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
+import { PaymentCorrectionForm } from "@/features/payments/payment-correction-form";
+import { PaymentHistory } from "@/features/payments/payment-history";
 import { PaymentRow } from "@/features/payments/payment-row";
-import { useMarkPaid } from "@/features/payments/use-mark-paid";
+import type { Payment } from "@/features/payments/payment.types";
+import { usePaymentChanges } from "@/features/payments/use-payment-changes";
 import { useAppNavigation, useAppRoute } from "@/navigation/routes";
 import { COLUMN, EDGE } from "@/theme";
 import { PolicyDrawing } from "./policy-drawing";
+import { policyLabel } from "./policy-label";
 import { fetchPolicy } from "./policy.queries";
 import type { PolicyWithPayments } from "./policy.types";
 
 export default function PolicyDetailScreen() {
   const { id } = useAppRoute<"PolicyDetail">().params;
   const load = useLoad(useCallback((signal: AbortSignal) => fetchPolicy(id, signal), [id]));
-  const marking = useMarkPaid(load.reload);
+  const changes = usePaymentChanges(load.reload);
+  const [edited, setEdited] = useState<Payment | null>(null);
 
   return (
     <View style={styles.container}>
@@ -30,11 +35,30 @@ export default function PolicyDetailScreen() {
             contentContainerStyle={styles.content}
             ListHeaderComponent={<PolicyFacts policy={policy} />}
             ListEmptyComponent={<Text color="dim" style={styles.empty}>No payments yet</Text>}
-            renderItem={({ item }) => <PaymentRow payment={item} client={policy.clients.name} marking={marking} />}
+            ListFooterComponent={
+              <PaymentHistory policyId={id} payments={policy.payments} onBringBack={changes.bringBack} />
+            }
+            renderItem={({ item }) => (
+              <PaymentRow
+                payment={item}
+                client={policy.clients.name}
+                marking={changes}
+                opens="payment"
+                onOpen={() => setEdited(item)}
+              />
+            )}
           />
         )}
       </Loaded>
-      {marking.notice}
+      {edited && load.data ? (
+        <PaymentCorrectionForm
+          payment={edited}
+          title={`${load.data.clients.name}, ${policyLabel(load.data)}`}
+          changes={changes}
+          onClose={() => setEdited(null)}
+        />
+      ) : null}
+      {changes.notice}
     </View>
   );
 }

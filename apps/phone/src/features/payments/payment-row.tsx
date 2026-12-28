@@ -8,9 +8,9 @@ import { paymentState } from "@policydesk/shared/payment-status";
 import { dueInWords } from "@policydesk/shared/rosette";
 import { useColors } from "@/theme";
 import { Payment } from "./payment.types";
-import type { useMarkPaid } from "./use-mark-paid";
+import type { usePaymentChanges } from "./use-payment-changes";
 
-export type Marking = Pick<ReturnType<typeof useMarkPaid>, "savingId" | "markPaid">;
+export type Marking = Pick<ReturnType<typeof usePaymentChanges>, "savingId" | "markPaid">;
 
 function dateLine({ status, paid_on, due_date }: Payment): string {
   if (status === "paid") return paid_on ? `Paid ${formatDate(paid_on)}` : "Paid, date not recorded";
@@ -23,11 +23,12 @@ type Props = {
   marking: Marking;
   /** Whose payment it is and for what, where the screen does not say so already. */
   children?: ReactNode;
-  /** Opens the policy, where the screen is not already about it. */
-  onOpen?: () => void;
+  /** Opens the policy, or on the policy's own page the payment, to correct it. */
+  onOpen: () => void;
+  opens: "policy" | "payment";
 };
 
-export function PaymentRow({ payment, client, marking, children, onOpen }: Props) {
+export function PaymentRow({ payment, client, marking, children, onOpen, opens }: Props) {
   const colors = useColors();
   const today = dayInIndia();
   const isLate = paymentState(payment, today) === "overdue";
@@ -37,9 +38,8 @@ export function PaymentRow({ payment, client, marking, children, onOpen }: Props
   return (
     <View style={[styles.row, { borderBottomColor: colors.rule }]}>
       <Pressable
-        accessibilityRole={onOpen && "button"}
-        accessibilityHint={onOpen && "Opens the policy"}
-        disabled={!onOpen}
+        accessibilityRole="button"
+        accessibilityHint={opens === "policy" ? "Opens the policy" : "Corrects or deletes this payment"}
         onPress={onOpen}
         style={({ pressed }) => [styles.facts, pressed && styles.pressed]}
       >
@@ -48,6 +48,7 @@ export function PaymentRow({ payment, client, marking, children, onOpen }: Props
           <Text variant="quiet" color="dim">{dateLine(payment)}</Text>
           {isLate ? <Text variant="quiet" color="lateText">{dueInWords(payment.due_date, today)}</Text> : null}
         </View>
+        {opens === "payment" ? <Text variant="strong" style={styles.edit}>Edit</Text> : null}
       </Pressable>
       <View style={styles.side}>
         <Text variant="amount">{formatRupees(amount)}</Text>
@@ -76,7 +77,8 @@ export function MarkPaidButton({ payment, client, marking, isQuiet }: ButtonProp
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 13, borderBottomWidth: 1 },
-  facts: { flex: 1, gap: 1 },
+  facts: { flex: 1, minHeight: 44, justifyContent: "center", gap: 1 },
+  edit: { textDecorationLine: "underline" },
   pressed: { opacity: 0.6 },
   dates: { flexDirection: "row", flexWrap: "wrap", columnGap: 10 },
   side: { alignItems: "flex-end", gap: 6 },

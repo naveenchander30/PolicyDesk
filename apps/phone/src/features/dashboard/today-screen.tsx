@@ -15,7 +15,7 @@ import { Rosette } from "@/components/rosette";
 import { Sheet, SheetRow } from "@/components/sheet";
 import { Text } from "@/components/text";
 import { MarkPaidButton, type Marking } from "@/features/payments/payment-row";
-import { useMarkPaid } from "@/features/payments/use-mark-paid";
+import { usePaymentChanges } from "@/features/payments/use-payment-changes";
 import { useInsets } from "@/lib/insets";
 import { signOut } from "@/lib/supabase";
 import { useAppNavigation } from "@/navigation/routes";
@@ -30,7 +30,7 @@ const TITLES: Record<Group["key"], string> = { late: "Late", week: "This week", 
 
 export default function TodayScreen() {
   const load = useLoad(fetchToday);
-  const marking = useMarkPaid(load.reload);
+  const marking = usePaymentChanges(load.reload);
   const colors = useColors();
   const isFocused = useIsFocused();
   const { data } = load;

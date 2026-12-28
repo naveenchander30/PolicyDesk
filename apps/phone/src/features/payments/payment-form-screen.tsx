@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { StyleSheet, Switch, View } from "react-native";
 import { AmountField } from "@/components/amount-field";
 import { ChoiceField } from "@/components/choice-field";
 import { DateField, isDay } from "@/components/date-field";
 import { Form } from "@/components/form";
 import { Loaded, useLoad } from "@/components/load";
-import { Text } from "@/components/text";
+import { SwitchField } from "@/components/switch-field";
 import { dayInIndia } from "@policydesk/shared/dates";
 import { AMOUNT_HELP, parseRupees } from "@policydesk/shared/money";
 import { newId } from "@/lib/new-id";
@@ -13,7 +12,6 @@ import { fetchPolicies } from "@/features/policies/policy.queries";
 import { policyDetail, policyLabel } from "@/features/policies/policy-label";
 import { PolicyWithDetails } from "@/features/policies/policy.types";
 import { useAppRoute } from "@/navigation/routes";
-import { useColors } from "@/theme";
 import { createPayment } from "./payment.queries";
 import { PaymentInput } from "./payment.types";
 
@@ -31,7 +29,6 @@ function PaymentForm({ policies, forPolicyId = "" }: { policies: PolicyWithDetai
   const [dueDate, setDueDate] = useState("");
   const [alreadyPaid, setAlreadyPaid] = useState(false);
   const [paidOn, setPaidOn] = useState(dayInIndia());
-  const colors = useColors();
 
   async function save(signal: AbortSignal) {
     const amountDue = parseRupees(amount);
@@ -64,24 +61,8 @@ function PaymentForm({ policies, forPolicyId = "" }: { policies: PolicyWithDetai
       />
       <AmountField label="Amount due (₹)" value={amount} onChange={setAmount} />
       <DateField label="Due date" value={dueDate} onChange={setDueDate} />
-      <View style={styles.switchRow}>
-        <Text variant="strong">Already paid</Text>
-        <Switch
-          accessibilityLabel="Already paid"
-          value={alreadyPaid}
-          onValueChange={setAlreadyPaid}
-          trackColor={{ false: colors.rule, true: colors.dim }}
-          thumbColor={alreadyPaid ? colors.text : colors.dim}
-          // In a browser the thumb of a switch that is on has a colour of its own.
-          {...{ activeThumbColor: colors.text }}
-          ios_backgroundColor={colors.rule}
-        />
-      </View>
+      <SwitchField label="Already paid" value={alreadyPaid} onChange={setAlreadyPaid} />
       {alreadyPaid ? <DateField label="Paid on" value={paidOn} onChange={setPaidOn} /> : null}
     </Form>
   );
 }
-
-const styles = StyleSheet.create({
-  switchRow: { minHeight: 44, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-});

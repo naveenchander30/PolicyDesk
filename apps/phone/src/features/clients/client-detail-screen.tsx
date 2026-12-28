@@ -10,7 +10,7 @@ import { formatRupees } from "@policydesk/shared/money";
 import { amountOwed, paymentState } from "@policydesk/shared/payment-status";
 import { MarkPaidButton, type Marking } from "@/features/payments/payment-row";
 import type { Payment } from "@/features/payments/payment.types";
-import { useMarkPaid } from "@/features/payments/use-mark-paid";
+import { usePaymentChanges } from "@/features/payments/use-payment-changes";
 import { PolicyDrawing } from "@/features/policies/policy-drawing";
 import { policyLabel } from "@/features/policies/policy-label";
 import { useAppNavigation, useAppRoute } from "@/navigation/routes";
@@ -28,7 +28,7 @@ const MOST_ROWS = 5;
 export default function ClientDetailScreen() {
   const { id } = useAppRoute<"ClientDetail">().params;
   const load = useLoad(useCallback((signal: AbortSignal) => fetchClient(id, signal), [id]));
-  const marking = useMarkPaid(load.reload);
+  const marking = usePaymentChanges(load.reload);
 
   return (
     <View style={styles.container}>

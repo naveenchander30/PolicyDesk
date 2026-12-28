@@ -1,22 +1,27 @@
 import { useCallback, useState } from "react";
 import { ALREADY_PAID, errorMessage } from "@policydesk/shared/errors";
 import { formatRupees } from "@policydesk/shared/money";
+import type { PaymentFacts } from "@policydesk/shared/payment-correction";
 import { withinLimit } from "@/lib/within-limit";
 import { markPaymentAsPaid, undoMarkAsPaid } from "./payment.queries";
+import { correctPayment, deletePayment, factsOf, restorePayment } from "./payment-corrections";
+import { paymentInWords } from "./payment-words";
 import { NoticeBar } from "./notice-bar";
 import { PaidScreen, type PaidMoment } from "./paid-screen";
 import { Payment } from "./payment.types";
 
-type Notice = { text: string; undo?: () => void; moment?: PaidMoment };
+type Notice = { text: string; undo?: () => void; retry?: () => void; moment?: PaidMoment };
+
+const CHANGED_MEANWHILE = "This payment was changed in the meantime. Nothing was saved.";
 
 /** Without an answer from the database, a change may have been saved all the same. */
 const wasRefused = (error: unknown) => Boolean((error as { code?: string }).code);
 
 /**
- * Marks payments as paid, one at a time, and offers to undo it. `reload` brings the screen up to date;
+ * Marks payments as paid, corrects and deletes them, one at a time, and offers to undo it. `reload` brings the screen up to date;
  * `notice` says how it went and belongs at the end of the screen.
  */
-export function useMarkPaid(reload: () => Promise<void>) {
+export function usePaymentChanges(reload: () => Promise<void>) {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [current, setCurrent] = useState<Notice | null>(null);
 
@@ -66,17 +71,57 @@ export function useMarkPaid(reload: () => Promise<void>) {
     });
   }
 
+  /** For the form, which shows a failure itself and can then save again. */
+  async function correct(seen: Payment, input: PaymentFacts, signal: AbortSignal) {
+    const isSaved = await correctPayment(seen, input, signal);
+    save(seen.id, async () => (isSaved ? { text: "Payment corrected.", undo: () => undoCorrection(seen, input) } : { text: CHANGED_MEANWHILE }));
+  }
+
+  /** Everything below can be done twice without harm, so a failure only offers another try. */
+  function saveOrRetry(payment: Payment, failed: string, change: (signal: AbortSignal) => Promise<Notice>) {
+    save(payment.id, () =>
+      withinLimit(change).catch((error) => ({
+        text: `${failed} ${errorMessage(error)}`,
+        retry: () => saveOrRetry(payment, failed, change),
+      })),
+    );
+  }
+
+  function undoCorrection(seen: Payment, input: PaymentFacts) {
+    saveOrRetry(seen, "Not undone.", async (signal) => ({
+      text: (await correctPayment({ ...seen, ...input }, factsOf(seen), signal))
+        ? "Undone. The payment is as before."
+        : "Not undone, because this payment was changed in the meantime.",
+    }));
+  }
+
+  function remove(seen: Payment) {
+    const what = paymentInWords(seen);
+    saveOrRetry(seen, `${what} was not deleted.`, async (signal) =>
+      (await deletePayment(seen, signal))
+        ? { text: `Deleted ${what}.`, undo: () => bringBack(seen) }
+        : { text: CHANGED_MEANWHILE },
+    );
+  }
+
+  function bringBack(payment: Payment) {
+    const what = paymentInWords(payment);
+    saveOrRetry(payment, `${what} was not brought back.`, async (signal) => ({
+      text: (await restorePayment(payment.id, signal)) ? `${what} is back.` : "This payment is there already.",
+    }));
+  }
+
   const close = useCallback(() => setCurrent(null), []);
   const endMoment = useCallback(() => setCurrent((notice) => notice && { ...notice, moment: undefined }), []);
 
   const notice = current ? (
     <>
-      <NoticeBar text={current.text} undo={current.undo} isCovered={Boolean(current.moment)} onClose={close} />
+      <NoticeBar text={current.text} undo={current.undo} retry={current.retry} isCovered={Boolean(current.moment)} onClose={close} />
       {current.moment && current.undo ? (
         <PaidScreen {...current.moment} onUndo={current.undo} onDone={endMoment} />
       ) : null}
     </>
   ) : null;
 
-  return { savingId, markPaid, notice };
+  return { savingId, markPaid, correct, remove, bringBack, notice };
 }

@@ -1,0 +1,175 @@
+import { fireEvent, screen } from "@testing-library/react-native";
+import {
+  breakDown, functions, loseAnswers, openApp, openTab, press, repair, sentWith, tables, type, useTestApp,
+} from "../test-app";
+
+type Row = Record<string, unknown>;
+
+let payment: Row;
+
+/** The payments are in the list of all payments and in their policy, as the database would answer. */
+function book(...payments: Row[]) {
+  tables.payments = payments;
+  tables.policies = [
+    {
+      id: "p1", client_id: "c1", insurance_type_id: "t1", policy_number: "POL-1", premium_amount: 12000, status: "active",
+      insurance_types: { name: "Motor" }, clients: { name: "Asha" },
+      get payments() {
+        return tables.payments;
+      },
+    },
+  ];
+}
+
+async function openPolicy() {
+  await openApp();
+  await openTab("Policies");
+  await press(/^Asha/);
+}
+
+const fireSwitch = (value: boolean) => fireEvent(screen.getByLabelText("Paid"), "valueChange", value);
+
+const editPayment = () => press(/^(Due|Paid) \d/);
+
+describe("correcting payments", () => {
+  useTestApp();
+
+  beforeEach(() => {
+    payment = {
+      id: "a", policy_id: "p1", amount_due: 12000, due_date: "2026-12-15", status: "pending", amount_paid: 0, paid_on: null,
+    };
+    book(payment);
+  });
+
+  it("corrects a payment only as it was seen, and puts everything back with Undo", async () => {
+    await openPolicy();
+    await editPayment();
+    type("Amount due (₹)", "12,500");
+    await press("Save changes");
+
+    expect(sentWith("PATCH")[0]).toMatchObject({
+      params: { id: "eq.a", amount_due: "eq.12000", due_date: "eq.2026-12-15", status: "eq.pending", paid_on: "is.null" },
+      body: { amount_due: 12500, due_date: "2026-12-15", status: "pending", amount_paid: 0, paid_on: null },
+    });
+    expect(screen.queryByText("Edit payment")).toBeNull();
+    expect(screen.getByText("Payment corrected.")).toBeTruthy();
+    expect(screen.getByText("₹12,500")).toBeTruthy();
+
+    await press("Undo");
+    expect(screen.getByText("Undone. The payment is as before.")).toBeTruthy();
+    expect(payment).toMatchObject({ amount_due: 12000 });
+  });
+
+  it("says first that a received amount goes when a payment is set to unpaid", async () => {
+    Object.assign(payment, { status: "paid", amount_paid: 11000, paid_on: "2026-12-05" });
+    await openPolicy();
+    await editPayment();
+    expect(screen.getByLabelText("Amount received (₹)")).toHaveProp("value", "11000");
+    fireSwitch(false);
+    expect(screen.getByText(/₹11,000 received on 5 Dec 2026 will be\s+removed\./)).toBeTruthy();
+    await press("Save changes");
+    expect(payment).toMatchObject({ status: "pending", amount_paid: 0, paid_on: null });
+  });
+
+  it("refuses a day of payment after today, in the words of the shared rules", async () => {
+    Object.assign(payment, { status: "paid", amount_paid: 12000, paid_on: "2026-12-24" });
+    await openPolicy();
+    await editPayment();
+    await press("Save changes");
+    expect(screen.getByText("The day it was paid cannot be after today.")).toBeTruthy();
+    expect(sentWith("PATCH")).toEqual([]);
+  });
+
+  it("keeps what somebody else has changed in the meantime", async () => {
+    await openPolicy();
+    await editPayment();
+    Object.assign(payment, { amount_due: 9000 });
+    type("Amount due (₹)", "12,500");
+    await press("Save changes");
+    expect(screen.getByText("This payment was changed in the meantime. Nothing was saved.")).toBeTruthy();
+    expect(payment.amount_due).toBe(9000);
+    expect(screen.queryByText("Undo")).toBeNull();
+  });
+
+  it("counts as saved when only the answer was lost", async () => {
+    await openPolicy();
+    await editPayment();
+    type("Amount due (₹)", "12,500");
+    loseAnswers("PATCH payments");
+    await press("Save changes");
+    expect(screen.getByText("Could not reach the server. Check your connection and try again.")).toBeTruthy();
+    repair();
+    await press("Save changes");
+    expect(screen.getByText("Payment corrected.")).toBeTruthy();
+    expect(payment.amount_due).toBe(12500);
+  });
+
+  it("deletes a payment at once and brings it back with Undo", async () => {
+    await openPolicy();
+    await editPayment();
+    await press("Delete payment");
+    expect(screen.getByText("Deleted ₹12,000 due 15 Dec 2026.")).toBeTruthy();
+    expect(screen.getByText("No payments yet")).toBeTruthy();
+
+    functions.restore_payment = ({ p_payment_id }) => {
+      expect(p_payment_id).toBe("a");
+      tables.payments.push(payment);
+      return true;
+    };
+    await press("Undo");
+    expect(screen.getByText("₹12,000 due 15 Dec 2026 is back.")).toBeTruthy();
+    expect(screen.queryByText("No payments yet")).toBeNull();
+  });
+
+  it("does not delete a payment that was paid in the meantime", async () => {
+    await openPolicy();
+    await editPayment();
+    Object.assign(payment, { status: "paid", amount_paid: 12000, paid_on: "2026-12-20" });
+    await press("Delete payment");
+    expect(screen.getByText("This payment was changed in the meantime. Nothing was saved.")).toBeTruthy();
+    expect(tables.payments).toHaveLength(1);
+  });
+
+  it("offers another try when deleting fails", async () => {
+    await openPolicy();
+    await editPayment();
+    breakDown("DELETE payments");
+    await press("Delete payment");
+    expect(screen.getByText("₹12,000 due 15 Dec 2026 was not deleted. The database is being repaired.")).toBeTruthy();
+    repair();
+    await press("Try again");
+    expect(tables.payments).toEqual([]);
+  });
+
+  it("shows what was changed and deleted, and brings back only what is gone", async () => {
+    const event = (id: string, payment_id: string, action: string, before: Row | null, after: Row | null) =>
+      ({ id, policy_id: "p1", payment_id, action, before, after, happened_at: "2026-12-22T19:00:00Z" });
+    const gone = { ...payment, id: "b", amount_due: 500 };
+    tables.payment_history = [
+      event("1", "b", "deleted", gone, null),
+      event("2", "a", "changed", { ...payment, amount_due: 11000 }, payment),
+      event("3", "a", "deleted", payment, null),
+    ];
+    await openPolicy();
+    expect(screen.queryByText(/^Deleted/)).toBeNull();
+    await press("Changes to payments");
+    expect(screen.getByText("Deleted: ₹500 due 15 Dec 2026")).toBeTruthy();
+    expect(screen.getByText("Due 15 Dec 2026: amount due ₹11,000 → ₹12,000")).toBeTruthy();
+    expect(screen.getAllByText("23 Dec 2026")).toHaveLength(3);
+    expect(screen.getAllByText("Bring back")).toHaveLength(1);
+
+    functions.restore_payment = () => Boolean(tables.payments.push(gone));
+    await press(/^Bring back/);
+    expect(screen.queryByText("Bring back")).toBeNull();
+  });
+
+  it("does not pretend that nothing was changed when the history cannot be loaded", async () => {
+    await openPolicy();
+    breakDown("GET payment_history");
+    await press("Changes to payments");
+    expect(screen.queryByText("No payment was changed or deleted.")).toBeNull();
+    repair();
+    await press("Try again");
+    expect(screen.getByText("No payment was changed or deleted.")).toBeTruthy();
+  });
+});

@@ -13,7 +13,7 @@ import { COLUMN, EDGE, useColors } from "@/theme";
 import { type Marking, PaymentRow } from "./payment-row";
 import { fetchPayments, PaymentView } from "./payment.queries";
 import type { PaymentWithPolicy } from "./payment.types";
-import { useMarkPaid } from "./use-mark-paid";
+import { usePaymentChanges } from "./use-payment-changes";
 
 const VIEWS: { value: PaymentView; label: string }[] = [
   { value: "unpaid", label: "Unpaid" },
@@ -79,7 +79,7 @@ export default function PaymentListScreen() {
     return () => run.abort();
   }, [canLoadMore, first, data, view]);
 
-  const marking = useMarkPaid(load.reload);
+  const marking = usePaymentChanges(load.reload);
   const record = { title: "Record payment", onPress: () => navigation.navigate("PaymentCreate") };
 
   function show(newView: PaymentView) {
@@ -130,6 +130,7 @@ const Row = memo(
         payment={payment}
         client={policy.clients.name}
         marking={marking}
+        opens="policy"
         onOpen={() => navigation.navigate("PolicyDetail", { id: policy_id })}
       >
         <Text variant="name">{policy.clients.name}</Text>

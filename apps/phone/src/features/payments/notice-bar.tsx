@@ -11,13 +11,14 @@ const SHOWN_FOR_MS = 8000;
 type Props = {
   text: string;
   undo?: () => void;
+  retry?: () => void;
   /** Waits while something covers it, so that Undo can be used for the full time afterwards. */
   isCovered: boolean;
   onClose: () => void;
 };
 
 /** Says how it went, above the tabs, with Undo when there is something to undo. */
-export function NoticeBar({ text, undo, isCovered, onClose }: Props) {
+export function NoticeBar({ text, undo, retry, isCovered, onClose }: Props) {
   const colors = useColors();
 
   useEffect(() => {
@@ -34,6 +35,7 @@ export function NoticeBar({ text, undo, isCovered, onClose }: Props) {
     <View accessibilityLiveRegion="polite" style={[styles.bar, { backgroundColor: colors.text }]}>
       <Text variant="strong" color="ground" style={styles.text}>{text}</Text>
       {undo ? <Button title="Undo" onPress={undo} on="bar" /> : null}
+      {retry ? <Button title="Try again" onPress={retry} on="bar" /> : null}
       <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.close}>
         <Icon name="close" size={18} color={colors.ground} />
       </Pressable>
