@@ -22,7 +22,9 @@ export function monthsOf(from: unknown, until: unknown, months: string[]): { fro
 }
 
 /** What a change of a policy does to commission that is noted, with the first premium as the example. Null when nothing. */
-export function commissionChangesInWords(changes: CommissionChange[]): string | null {
+export function commissionChangesInWords(all: CommissionChange[]): string | null {
+  // With one rate for every year, a premium can move to another year and still bring the same.
+  const changes = all.filter(({ before, after }) => before?.amount !== after?.amount);
   if (changes.length === 0) return null;
   const [{ before, after, amount_paid, paid_on }] = changes;
   const amount = (noted: CommissionChange["before"]) => (noted ? formatRupees(noted.amount) : "not known");

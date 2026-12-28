@@ -90,7 +90,8 @@ describe("PolicyForm", () => {
     const paid = { payment_id: uuid(5), due_date: "2026-12-05", paid_on: "2026-12-05", amount_paid: 1000 };
     const ask = vi.fn(() => [
       { ...paid, before: { rate: 15, is_first_year: true, amount: 150 }, after: { rate: 7.5, is_first_year: false, amount: 75 } },
-      { ...paid, before: null, after: null }
+      { ...paid, before: { rate: 7.5, is_first_year: false, amount: 75 }, after: null },
+      { ...paid, before: { rate: 7.5, is_first_year: true, amount: 75 }, after: { rate: 7.5, is_first_year: false, amount: 75 } }
     ]);
     api.functions.preview_commission = ask;
     render(<PolicyForm client={client} insuranceTypes={[life]} insurers={[insurer]} policy={policy} />);
