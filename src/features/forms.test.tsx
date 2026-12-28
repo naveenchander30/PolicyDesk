@@ -104,6 +104,15 @@ describe("forms", () => {
       expect(api.tables.policies[0]).toMatchObject({ id: policy.id, premium_amount: 30000, due_date: "2027-03-04" });
     });
 
+    it("leaves a missing frequency missing", async () => {
+      api.tables.policies[0].frequency = null;
+      render(<PolicyForm client={client} insuranceTypes={[motor]} policy={{ ...policy, frequency: null }} />);
+      type("Policy Number", "POL-2");
+      await press("Save Changes");
+
+      expect(api.tables.policies).toMatchObject([{ policy_number: "POL-2", frequency: null }]);
+    });
+
     it("leads to adding an insurance type when there are none", () => {
       render(<PolicyForm client={client} insuranceTypes={[]} />);
       expect(screen.getByRole("link", { name: "Add an insurance type" })).toHaveAttribute("href", "/insurance-types/new");

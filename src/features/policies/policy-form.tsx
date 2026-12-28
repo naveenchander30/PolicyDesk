@@ -23,7 +23,7 @@ export function PolicyForm({ client, insuranceTypes, policy }: PolicyFormProps) 
   const [policyNumber, setPolicyNumber] = useState(policy?.policy_number || "");
   const [premium, setPremium] = useState(policy?.premium_amount?.toString() || "");
   const [dueDate, setDueDate] = useState(policy?.due_date || "");
-  const [frequency, setFrequency] = useState(policy?.frequency || "monthly");
+  const [frequency, setFrequency] = useState(policy ? policy.frequency || "" : "monthly");
   const [status, setStatus] = useState(policy?.status || "active");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function PolicyForm({ client, insuranceTypes, policy }: PolicyFormProps) 
       policy_number: policyNumber.trim() || null,
       premium_amount: premiumAmount,
       due_date: dueDate || null,
-      frequency,
+      frequency: frequency || null,
       status
     };
 
@@ -68,7 +68,7 @@ export function PolicyForm({ client, insuranceTypes, policy }: PolicyFormProps) 
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <form method="post" onSubmit={handleSubmit} noValidate>
       <h1>{policy ? "Edit Policy" : "Add Policy"}</h1>
       <p>Client: {client.name}</p>
 
@@ -135,6 +135,7 @@ export function PolicyForm({ client, insuranceTypes, policy }: PolicyFormProps) 
           value={frequency}
           disabled={isSaving}
         >
+          <option value="">Not set</option>
           <option value="monthly">Monthly</option>
           <option value="quarterly">Quarterly</option>
           <option value="yearly">Yearly</option>
