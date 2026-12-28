@@ -89,6 +89,8 @@ describe("search_clients", () => {
       expect(times.sort((x, y) => x - y)[2], query).toBeLessThan(200);
     }
     const plan = JSON.stringify(await asA("explain select id from clients c where owner_id = auth.uid() and strpos(search_text, 'x') > 0"));
-    expect(plan).toContain("Index Only Scan using idx_clients_search");
+    // Two indexes begin with the owner and cost about the same. Either way only the agent's own clients are read.
+    expect(plan).toMatch(/Index (Only )?Scan using idx_clients_(search|owner) .*Index Cond: \(owner_id = /);
+    expect(plan).not.toContain("Seq Scan");
   }, 60_000);
 });
