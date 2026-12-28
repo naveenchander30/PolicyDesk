@@ -1,16 +1,20 @@
 import { useRef, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { useTheme } from "react-native-paper";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
 import { errorMessage } from "@policydesk/shared/errors";
+import type { PolicyFacts } from "@policydesk/shared/rosette";
+import { Brand } from "@/components/brand";
+import { Button } from "@/components/button";
+import { Problem } from "@/components/problem";
+import { Rosette } from "@/components/rosette";
+import { Text } from "@/components/text";
+import { TextField } from "@/components/text-field";
+import { useInsets } from "@/lib/insets";
 import { supabase } from "@/lib/supabase";
+import { COLUMN, EDGE, useColors } from "@/theme";
+
+// Eleven years of one health policy, all paid.
+const PAID_UP: PolicyFacts = { years: 11, ring: "paid", daysLate: 0 };
 
 type FormErrors = {
   email?: string;
@@ -19,7 +23,9 @@ type FormErrors = {
 };
 
 export function AuthScreen() {
-  const theme = useTheme();
+  const colors = useColors();
+  const { top, bottom } = useInsets();
+  const { width } = useWindowDimensions();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
@@ -58,18 +64,28 @@ export function AuthScreen() {
   }
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={[styles.panel, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
-          <Text style={[styles.eyebrow, { color: theme.colors.primary }]}>PolicyDesk</Text>
-          <Text accessibilityRole="header" style={[styles.title, { color: theme.colors.onSurface }]}>
-            Log in
-          </Text>
-          <Text style={[styles.body, { color: theme.colors.onSurfaceVariant }]}>Access your client book and payment dashboard.</Text>
+    <KeyboardAvoidingView behavior="padding" style={[styles.screen, { backgroundColor: colors.ground }]}>
+      <StatusBar style="light" />
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: bottom + 24 }}
+        keyboardShouldPersistTaps="handled"
+        bounces={false}
+      >
+        <View style={[styles.stage, { height: top + 170, paddingTop: top + 18, backgroundColor: colors.stage }]}>
+          <View style={[styles.drawing, { left: Math.max(width * 0.3, width - 330), top: top - 80 }]}>
+            <Rosette facts={PAID_UP} typeName="Health" size={400} ink={colors.stageText} draws />
+          </View>
+          <Brand />
+        </View>
 
-          <Text style={[styles.label, { color: theme.colors.onSurface }]}>Email</Text>
-          <TextInput
-            accessibilityLabel="Email"
+        <View style={styles.form}>
+          <View>
+            <Text variant="title" accessibilityRole="header" style={styles.title}>Log in</Text>
+            <Text color="dim">Access your client book and payment dashboard.</Text>
+          </View>
+
+          <TextField
+            label="Email"
             autoCapitalize="none"
             autoComplete="username"
             autoCorrect={false}
@@ -77,51 +93,29 @@ export function AuthScreen() {
             onChangeText={setEmail}
             onSubmitEditing={() => passwordInput.current?.focus()}
             returnKeyType="next"
-            style={[styles.input, { borderColor: theme.colors.outlineVariant, color: theme.colors.onSurface, backgroundColor: theme.colors.background }]}
             submitBehavior="submit"
             textContentType="username"
             value={email}
+            error={errors.email}
           />
-          {errors.email ? <Text style={[styles.error, { color: theme.colors.error }]}>{errors.email}</Text> : null}
-
-          <Text style={[styles.label, { color: theme.colors.onSurface }]}>Password</Text>
-          <TextInput
+          <TextField
             ref={passwordInput}
-            accessibilityLabel="Password"
+            label="Password"
             autoCapitalize="none"
             autoComplete="current-password"
             onChangeText={setPassword}
             onSubmitEditing={handleSubmit}
             returnKeyType="go"
             secureTextEntry
-            style={[styles.input, { borderColor: theme.colors.outlineVariant, color: theme.colors.onSurface, backgroundColor: theme.colors.background }]}
             textContentType="password"
             value={password}
+            error={errors.password}
           />
-          {errors.password ? (
-            <Text style={[styles.error, { color: theme.colors.error }]}>{errors.password}</Text>
-          ) : null}
 
-          {errors.submit ? (
-            <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={[styles.error, { color: theme.colors.error }]}>
-              {errors.submit}
-            </Text>
-          ) : null}
+          {errors.submit ? <Problem message={errors.submit} /> : null}
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={handleSubmit}
-            disabled={submitting}
-            style={[styles.button, { backgroundColor: theme.colors.primary }, submitting && styles.buttonDisabled]}
-          >
-            <Text style={[styles.buttonText, { color: theme.colors.onPrimary }]}>
-              {submitting ? "Please wait…" : "Log in"}
-            </Text>
-          </Pressable>
-
-          <Text style={[styles.help, { color: theme.colors.onSurfaceVariant }]}>
-            Forgot your password? Choose a new one in the web app, on its log-in page.
-          </Text>
+          <Button title="Log in" onPress={handleSubmit} isBusy={submitting} />
+          <Text color="dim">No account, or forgot your password? Contact your agency admin.</Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -129,63 +123,9 @@ export function AuthScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  content: {
-    flexGrow: 1,
-    justifyContent: "center",
-    padding: 20,
-  },
-  panel: {
-    gap: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 28,
-  },
-  eyebrow: {
-    fontSize: 12,
-    fontWeight: "800",
-    textTransform: "uppercase",
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: "700",
-  },
-  body: {
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  input: {
-    minHeight: 44,
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    fontSize: 15,
-  },
-  error: {
-    fontSize: 13,
-  },
-  button: {
-    alignItems: "center",
-    minHeight: 44,
-    justifyContent: "center",
-    borderRadius: 8,
-    paddingHorizontal: 16,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  buttonText: {
-    fontWeight: "700",
-    fontSize: 15,
-  },
-  help: {
-    fontSize: 13,
-    lineHeight: 18,
-  },
+  screen: { flex: 1 },
+  stage: { overflow: "hidden", paddingHorizontal: EDGE },
+  drawing: { position: "absolute" },
+  form: { ...COLUMN, paddingHorizontal: EDGE, paddingTop: 26, gap: 20 },
+  title: { fontSize: 46, lineHeight: 54, letterSpacing: -1.8 },
 });

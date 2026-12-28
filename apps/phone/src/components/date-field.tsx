@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
-import { Button, HelperText, TextInput } from "react-native-paper";
+import { Platform, StyleSheet, useColorScheme, View } from "react-native";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { dayInIndia, formatDate } from "@policydesk/shared/dates";
+import { Button } from "./button";
 import { FieldButton } from "./field-button";
+import { TextField } from "./text-field";
 
 type Props = {
   label: string;
@@ -33,23 +34,18 @@ export function isDay(text: string): boolean {
 
 export function DateField({ label, value, onChange, optional = false }: Props) {
   const [wheelOpen, setWheelOpen] = useState(false);
+  const scheme = useColorScheme();
 
   if (Platform.OS === "web") {
     return (
-      <View>
-        <TextInput
-          accessibilityLabel={label}
-          label={label}
-          value={value}
-          onChangeText={onChange}
-          placeholder="YYYY-MM-DD"
-          maxLength={10}
-          mode="outlined"
-        />
-        <HelperText type="info" visible={value !== ""}>
-          {isDay(value) ? formatDate(value) : "Write the date as YYYY-MM-DD, like 2026-12-31."}
-        </HelperText>
-      </View>
+      <TextField
+        label={label}
+        value={value}
+        onChangeText={onChange}
+        placeholder="YYYY-MM-DD"
+        maxLength={10}
+        hint={value && (isDay(value) ? formatDate(value) : "Write the date as YYYY-MM-DD, like 2026-12-31.")}
+      />
     );
   }
 
@@ -82,18 +78,20 @@ export function DateField({ label, value, onChange, optional = false }: Props) {
           value={toMoment(value)}
           mode="date"
           display="spinner"
-          themeVariant="dark"
+          themeVariant={scheme === "dark" ? "dark" : "light"}
           onValueChange={(_event, moment) => onChange(toDay(moment))}
         />
       ) : null}
-      <View style={styles.actions}>
-        {optional && value ? <Button onPress={clear}>Clear</Button> : null}
-        {wheelOpen ? <Button onPress={() => setWheelOpen(false)}>Done</Button> : null}
-      </View>
+      {(optional && value) || wheelOpen ? (
+        <View style={styles.actions}>
+          {optional && value ? <Button title="Clear" onPress={clear} isQuiet /> : null}
+          {wheelOpen ? <Button title="Done" onPress={() => setWheelOpen(false)} /> : null}
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: "row", justifyContent: "flex-end" },
+  actions: { flexDirection: "row", justifyContent: "flex-end", gap: 12, marginTop: 8 },
 });

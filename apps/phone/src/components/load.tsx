@@ -1,13 +1,14 @@
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
-import { ActivityIndicator, ProgressBar } from "react-native-paper";
 import { useFocusEffect } from "@react-navigation/native";
 import { errorMessage } from "@policydesk/shared/errors";
 import { withinLimit } from "@/lib/within-limit";
+import { COLUMN, EDGE } from "@/theme";
+import { Loading, LoadingLine } from "./loading";
 import { Problem } from "./problem";
 
+export type Load<T> = State<T> & { reload: () => Promise<void> };
 type State<T> = { data?: T; error?: unknown; loading: boolean };
-type Load<T> = State<T> & { reload: () => Promise<void> };
 
 /**
  * Runs `load` when the screen opens, when the agent comes back to it or to the app, and when `load` itself changes.
@@ -60,22 +61,20 @@ export function Loaded<T>({ load, children }: { load: Load<T>; children: (data: 
 
   return (
     <>
-      <View style={styles.bar}>{loading && hasData ? <ProgressBar indeterminate /> : null}</View>
+      <View style={styles.line}>{loading && hasData ? <LoadingLine /> : null}</View>
       {error !== undefined ? (
         <View style={styles.problem}>
           <Problem message={errorMessage(error)} onRetry={reload} />
         </View>
       ) : null}
       {hasData ? children(data) : null}
-      {loading && !hasData ? <ActivityIndicator accessibilityLabel="Loading" style={styles.spinner} /> : null}
+      {loading && !hasData ? <Loading /> : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  // Always there, so that nothing moves when the bar comes and goes. In a browser the bar would also
-  // take the height of the whole screen if this did not limit it.
-  bar: { height: 4 },
-  problem: { padding: 16 },
-  spinner: { margin: 32 },
+  // Always there, so that nothing moves when the line comes and goes.
+  line: { height: 2 },
+  problem: { ...COLUMN, padding: EDGE },
 });

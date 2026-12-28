@@ -1,21 +1,33 @@
-import { PaperProvider } from "react-native-paper";
 import { StatusBar } from "expo-status-bar";
+import { useFonts } from "expo-font";
+import { StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthGate } from "@/components/auth-gate";
-import { policyDeskDarkTheme } from "@/theme";
-import { Appearance, Platform, StyleSheet } from "react-native";
-
-// The theme is always dark, so Android's own dialogs, such as the date picker, have
-// to be dark on every phone too. On iPhones app.json takes care of it.
-if (Platform.OS === "android") Appearance.setColorScheme("dark");
+import { FONTS, useColors } from "@/theme";
+import medium from "./assets/fonts/HankenGrotesk-Medium.ttf";
+import bold from "./assets/fonts/HankenGrotesk-Bold.ttf";
+import heavy from "./assets/fonts/HankenGrotesk-ExtraBold.ttf";
+import serif from "./assets/fonts/Newsreader-Italic.ttf";
 
 export default function App() {
+  const colors = useColors();
+  const [hasFonts, fontProblem] = useFonts({
+    [FONTS.medium]: medium,
+    [FONTS.bold]: bold,
+    [FONTS.heavy]: heavy,
+    [FONTS.serif]: serif,
+  });
+
   return (
     <GestureHandlerRootView style={styles.root}>
-      <PaperProvider theme={policyDeskDarkTheme}>
-        <AuthGate />
-        <StatusBar style="light" />
-      </PaperProvider>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <View style={[styles.root, { backgroundColor: colors.ground }]}>
+          {/* Without its fonts the app is less pretty, but works. */}
+          {hasFonts || fontProblem ? <AuthGate /> : null}
+        </View>
+        <StatusBar style="auto" />
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }

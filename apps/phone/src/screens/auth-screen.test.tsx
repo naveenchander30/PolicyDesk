@@ -4,6 +4,13 @@ import { AuthScreen } from "./auth-screen";
 jest.mock("@/lib/supabase", () => ({ supabase: {} }));
 
 describe("AuthScreen", () => {
+  // Stops the drawing above the form, which nothing here waits for.
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    screen.unmount();
+    jest.useRealTimers();
+  });
+
   it("renders login controls", () => {
     render(<AuthScreen />);
 

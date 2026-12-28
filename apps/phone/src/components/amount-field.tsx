@@ -1,6 +1,5 @@
-import { View } from "react-native";
-import { HelperText, TextInput } from "react-native-paper";
 import { AMOUNT_HELP, formatRupees, parseRupees } from "@policydesk/shared/money";
+import { TextField } from "./text-field";
 
 type Props = {
   label: string;
@@ -11,20 +10,15 @@ type Props = {
 /** A text field for rupees that shows how the amount was understood while it is typed. */
 export function AmountField({ label, value, onChange }: Props) {
   const amount = parseRupees(value);
+  const hint = amount === null ? AMOUNT_HELP : formatRupees(amount);
 
   return (
-    <View>
-      <TextInput
-        accessibilityLabel={label}
-        label={label}
-        value={value}
-        onChangeText={onChange}
-        mode="outlined"
-        keyboardType="decimal-pad"
-      />
-      <HelperText type="info" visible={value.trim() !== ""}>
-        {amount === null ? AMOUNT_HELP : formatRupees(amount)}
-      </HelperText>
-    </View>
+    <TextField
+      label={label}
+      value={value}
+      onChangeText={onChange}
+      keyboardType="decimal-pad"
+      hint={value.trim() === "" ? undefined : hint}
+    />
   );
 }

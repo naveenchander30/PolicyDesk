@@ -1,39 +1,52 @@
-import { StyleSheet, View } from "react-native";
-import { Icon, Text, TouchableRipple, useTheme } from "react-native-paper";
+import type { ComponentProps } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { useColors } from "@/theme";
+import { Icon } from "./icon";
+import { Text } from "./text";
 
 type Props = {
   label: string;
   value: string;
   detail?: string;
-  icon: string;
+  icon: ComponentProps<typeof Icon>["name"];
   onPress: () => void;
 };
 
 /** Looks like a text field, and opens something to choose from. */
 export function FieldButton({ label, value, detail, icon, onPress }: Props) {
-  const { colors, roundness } = useTheme();
+  const colors = useColors();
 
   return (
-    <TouchableRipple
-      accessibilityRole="button"
-      accessibilityLabel={`${label}: ${value || "not chosen"}`}
-      onPress={onPress}
-      style={[styles.field, { borderColor: colors.outline, borderRadius: roundness }]}
-    >
-      <View style={styles.row}>
+    <View style={styles.field}>
+      <Text variant="strong" aria-hidden>{label}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${value || "not chosen"}`}
+        onPress={onPress}
+        style={({ pressed }) => [styles.box, { borderColor: colors.dim }, pressed && { backgroundColor: colors.panel }]}
+      >
         <View style={styles.text}>
-          <Text variant="bodySmall" style={{ color: colors.onSurfaceVariant }}>{label}</Text>
-          <Text variant="bodyLarge" style={{ color: colors.onSurface }}>{value || "Choose"}</Text>
-          {detail ? <Text variant="bodySmall" style={{ color: colors.onSurfaceVariant }}>{detail}</Text> : null}
+          <Text color={value ? "text" : "dim"} style={styles.value}>{value || "Choose"}</Text>
+          {detail ? <Text variant="small" color="dim">{detail}</Text> : null}
         </View>
-        <Icon source={icon} size={24} color={colors.onSurfaceVariant} />
-      </View>
-    </TouchableRipple>
+        <Icon name={icon} color={colors.text} />
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  field: { borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
-  row: { flexDirection: "row", alignItems: "center", gap: 8 },
+  field: { gap: 6 },
+  box: {
+    minHeight: 50,
+    margin: 1,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
   text: { flex: 1 },
+  value: { fontSize: 17 },
 });

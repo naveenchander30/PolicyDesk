@@ -2,7 +2,6 @@ import { runInThisContext } from "node:vm";
 import { useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Platform } from "react-native";
-import { PaperProvider } from "react-native-paper";
 import { DateField, isDay } from "./date-field";
 
 // The date picker library is the real one, for both kinds of phone. Only the system's own dialog and
@@ -35,11 +34,7 @@ const ownTimeZone = env.TZ;
 
 function Field({ start = "", optional = false }: { start?: string; optional?: boolean }) {
   const [day, setDay] = useState(start);
-  return (
-    <PaperProvider>
-      <DateField label="Due date" value={day} onChange={setDay} optional={optional} />
-    </PaperProvider>
-  );
+  return <DateField label="Due date" value={day} onChange={setDay} optional={optional} />;
 }
 
 const field = () => screen.getByRole("button", { name: /^Due date: / });

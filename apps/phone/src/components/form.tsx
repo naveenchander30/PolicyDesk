@@ -1,9 +1,11 @@
 import { type ReactNode, useState } from "react";
 import { ScrollView, StyleSheet } from "react-native";
-import { Button } from "react-native-paper";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { errorMessage } from "@policydesk/shared/errors";
 import { withinLimit } from "@/lib/within-limit";
+import { COLUMN, EDGE } from "@/theme";
+import { Button } from "./button";
+import { KeyboardSpace } from "./keyboard-space";
 import { Problem } from "./problem";
 
 type Props = {
@@ -35,20 +37,21 @@ export function Form({ saveLabel, onSave, children }: Props) {
   }
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets
-    >
-      {children}
-      {problem ? <Problem message={problem} /> : null}
-      <Button mode="contained" onPress={handleSave} loading={saving} disabled={saving}>
-        {saveLabel}
-      </Button>
-    </ScrollView>
+    <KeyboardSpace>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
+        {children}
+        {problem ? <Problem message={problem} /> : null}
+        <Button title={saveLabel} onPress={handleSave} isBusy={saving} style={styles.save} />
+      </ScrollView>
+    </KeyboardSpace>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 12 },
+  content: { ...COLUMN, padding: EDGE, paddingBottom: 40, gap: 20 },
+  save: { marginTop: 4 },
 });

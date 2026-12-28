@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { View, ActivityIndicator, StyleSheet } from "react-native";
-import { Button, Text, useTheme } from "react-native-paper";
+import { View, StyleSheet } from "react-native";
 import { supabase } from "@/lib/supabase";
 import { AuthScreen } from "@/screens/auth-screen";
 import AppNavigator from "@/navigation/app-navigator";
+import { EDGE, useColors } from "@/theme";
+import { Loading } from "./loading";
+import { Problem } from "./problem";
 
 // Without a connection the library needs almost a minute to report that it could
 // not renew an expired session.
@@ -13,7 +15,7 @@ type GateState = "checking" | "unreachable" | "signed-in" | "signed-out";
 
 export function AuthGate() {
   const [state, setState] = useState<GateState>("checking");
-  const theme = useTheme();
+  const colors = useColors();
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
@@ -48,24 +50,19 @@ export function AuthGate() {
   if (state === "signed-out") return <AuthScreen />;
 
   return (
-    <View style={[styles.center, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.center, { backgroundColor: colors.ground }]}>
       {state === "checking" ? (
-        <ActivityIndicator accessibilityLabel="Loading" color={theme.colors.primary} />
+        <Loading />
       ) : (
-        <>
-          <Text variant="bodyLarge" accessibilityRole="alert" style={styles.message}>
-            Could not reach PolicyDesk. Check your connection.
-          </Text>
-          <Button mode="contained" onPress={() => setState("checking")}>
-            Try again
-          </Button>
-        </>
+        <Problem
+          message="Could not reach PolicyDesk. Check your connection."
+          onRetry={() => setState("checking")}
+        />
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: "center", alignItems: "center", gap: 16, padding: 24 },
-  message: { textAlign: "center" },
+  center: { flex: 1, justifyContent: "center", padding: EDGE },
 });

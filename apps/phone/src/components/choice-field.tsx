@@ -1,7 +1,12 @@
 import { useMemo, useState } from "react";
-import { FlatList, Modal, StyleSheet, View } from "react-native";
-import { Appbar, List, Searchbar, Text, useTheme } from "react-native-paper";
+import { FlatList, Modal, Pressable, StyleSheet, View } from "react-native";
+import { useInsets } from "@/lib/insets";
+import { COLUMN, EDGE, useColors } from "@/theme";
+import { Button } from "./button";
 import { FieldButton } from "./field-button";
+import { KeyboardSpace } from "./keyboard-space";
+import { SearchField } from "./search-field";
+import { Text } from "./text";
 
 type Choice = {
   id: string;
@@ -22,11 +27,10 @@ type Props = {
 /** Chooses one record from a list that can be hundreds long. */
 export function ChoiceField({ label, choices, emptyText, value, onChange }: Props) {
   const [open, setOpen] = useState(false);
-  const { colors } = useTheme();
   const chosen = choices.find((choice) => choice.id === value);
 
   if (choices.length === 0) {
-    return <Text style={{ color: colors.onSurfaceVariant }}>{emptyText}</Text>;
+    return <Text color="dim">{emptyText}</Text>;
   }
 
   function choose(id: string) {
@@ -40,10 +44,16 @@ export function ChoiceField({ label, choices, emptyText, value, onChange }: Prop
         label={label}
         value={chosen?.label ?? ""}
         detail={chosen?.detail}
-        icon="menu-down"
+        icon="down"
         onPress={() => setOpen(true)}
       />
-      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Modal
+        visible={open}
+        animationType="slide"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setOpen(false)}
+      >
         <ChoiceList title={label} choices={choices} onChoose={choose} onClose={() => setOpen(false)} />
       </Modal>
     </>
@@ -59,7 +69,8 @@ type ListProps = {
 
 function ChoiceList({ title, choices, onChoose, onClose }: ListProps) {
   const [search, setSearch] = useState("");
-  const { colors } = useTheme();
+  const colors = useColors();
+  const insets = useInsets();
   const sorted = useMemo(() => [...choices].sort((a, b) => a.label.localeCompare(b.label)), [choices]);
 
   const words = search.toLowerCase().split(/\s+/);
@@ -69,36 +80,45 @@ function ChoiceList({ title, choices, onChoose, onClose }: ListProps) {
   });
 
   return (
-    <View style={[styles.sheet, { backgroundColor: colors.background }]}>
-      <Appbar.Header>
-        <Appbar.BackAction onPress={onClose} />
-        <Appbar.Content title={title} />
-      </Appbar.Header>
-      <Searchbar placeholder="Search" value={search} onChangeText={setSearch} style={styles.search} />
-      <FlatList
-        data={matches}
-        keyExtractor={(choice) => choice.id}
-        contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        ListEmptyComponent={<Text style={styles.empty}>Nothing matches your search</Text>}
-        renderItem={({ item }) => (
-          <List.Item
-            title={item.label}
-            titleNumberOfLines={3}
-            description={item.detail}
-            onPress={() => onChoose(item.id)}
-          />
-        )}
-      />
+    <View style={[styles.sheet, { backgroundColor: colors.ground, paddingTop: insets.top }]}>
+      <KeyboardSpace>
+        <View style={styles.head}>
+          <Text variant="heading" accessibilityRole="header" style={styles.title}>{title}</Text>
+          <Button title="Close" onPress={onClose} isQuiet />
+        </View>
+        <SearchField placeholder="Search" value={search} onChange={setSearch} />
+        <FlatList
+          data={matches}
+          keyExtractor={(choice) => choice.id}
+          contentContainerStyle={{ paddingBottom: insets.bottom + EDGE }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets
+          ListEmptyComponent={<Text color="dim" style={styles.empty}>Nothing matches your search</Text>}
+          renderItem={({ item }) => (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => onChoose(item.id)}
+              style={({ pressed }) => [
+                styles.choice,
+                { borderBottomColor: colors.rule },
+                pressed && { backgroundColor: colors.panel },
+              ]}
+            >
+              <Text variant="name">{item.label}</Text>
+              {item.detail ? <Text variant="quiet" color="dim">{item.detail}</Text> : null}
+            </Pressable>
+          )}
+        />
+      </KeyboardSpace>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   sheet: { flex: 1 },
-  search: { margin: 16 },
-  // Room at the end for the bar at the bottom of the phone's screen.
-  list: { paddingBottom: 48 },
-  empty: { padding: 24, textAlign: "center" },
+  head: { ...COLUMN, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: EDGE, paddingTop: 12 },
+  title: { flex: 1 },
+  choice: { ...COLUMN, minHeight: 56, justifyContent: "center", paddingHorizontal: EDGE, paddingVertical: 12, borderBottomWidth: 1 },
+  empty: { padding: 32, textAlign: "center" },
 });

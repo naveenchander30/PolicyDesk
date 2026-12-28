@@ -211,7 +211,7 @@ describe("signing in and staying signed in", () => {
       network = trouble;
       if (wait) fireEvent.press(screen.getAllByText("Clients").at(-1)!);
       await pass(wait);
-      if (wait) fireEvent.press(screen.getAllByText("Dashboard").at(-1)!);
+      if (wait) fireEvent.press(screen.getAllByText("Today").at(-1)!);
       await pass(1);
       fireEvent.press(screen.getByRole("button", { name: "Sign Out" }));
       await pass(6);
