@@ -3,15 +3,16 @@ import { type Columns, findHeadingRow, guessKind, type ImportKind, matchColumns 
 import { type Book, type ImportPlan, type ImportSheet, planImport } from "./import-plan";
 import type { Cell } from "./import-values";
 
-const emptyBook: Book = { clients: [], insuranceTypes: [], policies: [], payments: [] };
+const emptyBook: Book = { clients: [], insuranceTypes: [], insurers: [], policies: [], payments: [] };
 const book: Book = {
   clients: [
     { id: "c-asha", name: "Asha Rao", phone: "98765 43210", email: null },
     { id: "c-bela", name: "Bela Shah", phone: "+91 91234 56789", email: null }
   ],
   insuranceTypes: [{ id: "t-motor", name: "Motor" }],
+  insurers: [{ id: "i-acme", name: "Acme General" }],
   policies: [
-    { id: "p-1", client_id: "c-asha", insurance_type_id: "t-motor", policy_number: "KA/123-4", signed_on: null, expires_on: null, premium_amount: 12000, frequency: "yearly", due_date: "2027-01-15" }
+    { id: "p-1", client_id: "c-asha", insurance_type_id: "t-motor", policy_number: "KA/123-4", vehicle_number: null, insurer_id: null, signed_on: null, starts_on: null, last_premium_on: null, expires_on: null, premium_amount: 12000, frequency: "yearly", due_date: "2027-01-15" }
   ],
   payments: [{ id: "a-1", policy_id: "p-1", due_date: "2026-01-15", amount_due: 12000, paid_on: "2026-01-10" }]
 };
@@ -32,7 +33,7 @@ describe("matchColumns", () => {
 
   it("knows the headings that agents use", () => {
     expect(match(["Sr No", "Party Name", "Mobile No.", "POLICY NO", "Type of Insurance", "Prem. Amt (Rs.)", "Mode", "DOC", "FUP"]).columns).toEqual({
-      clientName: 1, phone: 2, policyNumber: 3, insuranceType: 4, premium: 5, frequency: 6, signedOn: 7, dueDate: 8
+      clientName: 1, phone: 2, policyNumber: 3, insuranceType: 4, premium: 5, frequency: 6, startsOn: 7, dueDate: 8
     });
     expect(match(["नाम", "मोबाइल नंबर", "प्रीमियम"]).columns).toEqual({ clientName: 0, phone: 1, premium: 2 });
   });
@@ -45,6 +46,30 @@ describe("matchColumns", () => {
     expect(guessKind("Sheet1", ["Name", "Mobile", "Policy No", "Type", "Premium"])).toBe("policies");
     expect(guessKind("Payments", ["Policy No", "Due date", "Amount", "Paid on"])).toBe("payments");
     expect(guessKind("Sheet1", ["Colour", "Size"])).toBeNull();
+  });
+});
+
+describe("insurers, vehicles and dates of a policy", () => {
+  const policies = (...rows: Cell[][]) =>
+    sheet("policies", [["Name", "Mobile", "Type", "Company", "Policy No", "Reg. No.", "Start date", "End date", "Last premium on"], ...rows]);
+
+  it("uses an insurer that is there, and adds a new one once", () => {
+    const result = plan([policies(
+      ["Asha Rao", "9876543210", "Motor", "ACME general", "A-1", "ka 01 ab 1234", "01/04/2026", "31/03/2027", "01/01/2027"],
+      ["Asha Rao", "9876543210", "Motor", "Bharat", "A-2"], ["Asha Rao", "9876543210", "Motor", "bharat ", "A-3"]
+    )]);
+    expect(states(result)).toEqual(["new", "new", "new"]);
+    expect(result.records.insurers).toHaveLength(1);
+    const [first, second, third] = result.records.policies;
+    expect(first).toMatchObject({ insurer_id: "i-acme", vehicle_number: "ka 01 ab 1234", starts_on: "2026-04-01", expires_on: "2027-03-31", last_premium_on: "2027-01-01" });
+    expect([second.insurer_id, third.insurer_id]).toEqual([result.records.insurers[0].ref, result.records.insurers[0].ref]);
+    expect(texts(result, 1)).toContain('New insurer "Bharat".');
+  });
+
+  it("adds no insurer for a row that is not imported", () => {
+    const result = plan([policies(["Asha Rao", "9876543210", "Motor", "Bharat", "A-2", null, "01/04/2027", "31/03/2027"])]);
+    expect(states(result)).toEqual(["problem"]);
+    expect(result.records.insurers).toEqual([]);
   });
 });
 

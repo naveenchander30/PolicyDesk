@@ -11,9 +11,9 @@ import { writeXlsx } from "@/lib/tables/xlsx";
 type Text = string | null;
 type ClientRow = { id: string; name: string; phone: string; email: Text; notes: Text };
 type PolicyRow = {
-  id: string; policy_number: Text; signed_on: Text; expires_on: Text; premium_amount: number | null;
+  id: string; policy_number: Text; vehicle_number: Text; signed_on: Text; starts_on: Text; expires_on: Text; last_premium_on: Text; premium_amount: number | null;
   frequency: keyof typeof TEXTS.frequency | null; due_date: Text; status: keyof typeof TEXTS.policyStatus | null;
-  clients: ClientRow; insurance_types: { name: string };
+  clients: ClientRow; insurance_types: { name: string }; insurers: { name: string } | null;
 };
 type PaymentRow = {
   id: string; amount_due: number | null; amount_paid: number | null; due_date: Text; paid_on: Text;
@@ -33,11 +33,15 @@ const CELLS = {
     ...clientCells(policy.clients),
     insuranceType: policy.insurance_types.name,
     policyNumber: policy.policy_number,
+    insurer: policy.insurers?.name,
+    vehicleNumber: policy.vehicle_number,
     signedOn: day(policy.signed_on),
+    startsOn: day(policy.starts_on),
     expiresOn: day(policy.expires_on),
     premium: policy.premium_amount,
     frequency: policy.frequency && TEXTS.frequency[policy.frequency],
     dueDate: day(policy.due_date),
+    lastPremiumOn: day(policy.last_premium_on),
     policyStatus: TEXTS.policyStatus[policy.status ?? "active"],
     policyId: policy.id
   }),
@@ -82,7 +86,7 @@ export async function exportTables(
       }), CELLS.clients),
     policies: async () =>
       table("policies", await fetchAllRows<PolicyRow>((from, to) => {
-        const query = supabase.from("policies").select(`*, clients(${CLIENT}), insurance_types(name)`, { count: "exact" });
+        const query = supabase.from("policies").select(`*, clients(${CLIENT}), insurance_types(name), insurers(name)`, { count: "exact" });
         return (clientId ? query.eq("client_id", clientId) : query).order("created_at").order("id").range(from, to);
       }), CELLS.policies),
     payments: async () =>

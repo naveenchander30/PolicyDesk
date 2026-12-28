@@ -26,16 +26,20 @@ type Policy = {
   client_id: string;
   insurance_type_id: string;
   policy_number: string | null;
+  vehicle_number: string | null;
+  insurer_id: string | null;
   signed_on: string | null;
+  starts_on: string | null;
   expires_on: string | null;
   premium_amount: number | null;
   frequency: string | null;
   due_date: string | null;
+  last_premium_on: string | null;
 };
 type Payment = { id: string; policy_id: string; due_date: string | null; amount_due: number | null; paid_on: string | null };
 
 /** What PolicyDesk has already. */
-export type Book = { clients: Client[]; insuranceTypes: { id: string; name: string }[]; policies: Policy[]; payments: Payment[] };
+export type Book = { clients: Client[]; insuranceTypes: { id: string; name: string }[]; insurers: { id: string; name: string }[]; policies: Policy[]; payments: Payment[] };
 
 export type RowStatus = "new" | "exists" | "problem" | "left-out";
 
@@ -54,6 +58,7 @@ export type PlannedRow = {
 
 /** New records. They point at each other and at existing ones through "new:12" or an id. */
 export type NewRecords = {
+  insurers: { ref: string; name: string }[];
   insurance_types: { ref: string; name: string }[];
   clients: { ref: string; name: string; phone: string; email: string | null; notes: string | null }[];
   policies: ({ ref: string; frequency: Frequency | null; status: "active" | "inactive" } & Omit<Policy, "id" | "frequency">)[];
@@ -99,7 +104,7 @@ class Lists<T> {
   }
 }
 
-const DATE_FIELDS = ["signedOn", "expiresOn", "dueDate", "paidOn"] as const;
+const DATE_FIELDS = ["signedOn", "startsOn", "expiresOn", "dueDate", "lastPremiumOn", "paidOn"] as const;
 type DateField = (typeof DATE_FIELDS)[number];
 
 export function planImport(
@@ -108,7 +113,7 @@ export function planImport(
   { leftOut = new Set<string>(), today = dayInIndia() }: { leftOut?: Set<string>; today?: string } = {}
 ): ImportPlan {
   const rows: PlannedRow[] = [];
-  const records: NewRecords = { insurance_types: [], clients: [], policies: [], payments: [] };
+  const records: NewRecords = { insurers: [], insurance_types: [], clients: [], policies: [], payments: [] };
   const policiesUsed = new Set<string>();
   let count = 0;
   const nextRef = () => `new:${++count}`;
@@ -118,6 +123,7 @@ export function planImport(
   const clientsByName = new Lists<Known<Client>>();
   const clientsByPhone = new Lists<Known<Client>>();
   const types = new Map(book.insuranceTypes.map((type) => [keyOf(type.name), type]));
+  const insurers = new Map(book.insurers.map((insurer) => [keyOf(insurer.name), insurer]));
   const policiesById = new Map<string, Known<Policy>>();
   const policiesByNumber = new Lists<Known<Policy>>();
   const policiesByClient = new Lists<Known<Policy>>();
@@ -220,18 +226,25 @@ export function planImport(
     function planPolicy() {
       const client = findOrAddClient();
       const typeName = text("insuranceType", 100);
+      const insurerName = text("insurer", 100);
       const policyNumber = code("policyNumber");
+      const insurer = insurerName ? insurers.get(keyOf(insurerName)) : undefined;
       const facts = {
         policy_number: policyNumber,
+        vehicle_number: code("vehicleNumber"),
+        insurer_id: insurer?.id ?? (insurerName ? nextRef() : null),
         signed_on: date("signedOn"),
+        starts_on: date("startsOn"),
         expires_on: date("expiresOn"),
         premium_amount: take("premium", readAmount(cell("premium")), formatRupees),
         frequency: take("frequency", readFrequency(cell("frequency")), (value) => TEXTS.frequency[value]),
-        due_date: date("dueDate")
+        due_date: date("dueDate"),
+        last_premium_on: date("lastPremiumOn")
       };
       const status = take("policyStatus", readPolicyStatus(cell("policyStatus")), (value) => TEXTS.policyStatus[value]) ?? "active";
       need("insuranceType", typeName);
-      if (facts.signed_on && facts.expires_on && facts.expires_on < facts.signed_on) problem(texts.endBeforeStart, "expiresOn");
+      const startsOn = facts.starts_on ?? facts.signed_on;
+      if (startsOn && facts.expires_on && facts.expires_on < startsOn) problem(texts.endBeforeStart, "expiresOn");
       if (!client || !typeName) return;
 
       const type = types.get(keyOf(typeName));
@@ -249,7 +262,8 @@ export function planImport(
       if (known?.row) return problem(fill(texts.policyInFile, { row: known.row.number }));
       if (known) {
         const compared: [Field, keyof typeof facts][] = [
-          ["premium", "premium_amount"], ["frequency", "frequency"], ["dueDate", "due_date"], ["signedOn", "signed_on"], ["expiresOn", "expires_on"]
+          ["premium", "premium_amount"], ["frequency", "frequency"], ["dueDate", "due_date"], ["signedOn", "signed_on"], ["startsOn", "starts_on"],
+          ["expiresOn", "expires_on"], ["lastPremiumOn", "last_premium_on"], ["vehicleNumber", "vehicle_number"], ["insurer", "insurer_id"]
         ];
         const different = compared.filter(([, column]) => facts[column] !== null && facts[column] !== known[column]);
         planned.status = "exists";
@@ -275,6 +289,16 @@ export function planImport(
           write: () => {
             types.set(keyOf(typeName), { id: typeId, name: typeName });
             records.insurance_types.push({ ref: typeId, name: typeName });
+          }
+        });
+      }
+      if (insurerName && !insurer) {
+        notes.push(fill(texts.insurerNew, { name: insurerName }));
+        adds.push({
+          record: {},
+          write: () => {
+            insurers.set(keyOf(insurerName), { id: facts.insurer_id!, name: insurerName });
+            records.insurers.push({ ref: facts.insurer_id!, name: insurerName });
           }
         });
       }

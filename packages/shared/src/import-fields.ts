@@ -16,9 +16,14 @@ const HEADINGS: Record<Field, string> = {
   notes: "notes note remark remarks comment comments टिप्पणी",
   insuranceType:
     "insurancetype type policytype typeofinsurance typeofpolicy category lineofbusiness lob class segment producttype बीमाप्रकार प्रकार",
+  insurer: "insurer insurername insurancecompany insurancecompanyname company companyname insuranceco बीमाकंपनी कंपनी",
+  vehicleNumber:
+    "vehiclenumber vehicleno vehicleregno vehicleregistrationno vehicleregistrationnumber registrationnumber registrationno regno regnno rcno गाड़ीनंबर वाहननंबर",
   policyNumber: "policynumber policyno polno policy policynum policycertificateno certificateno policyid पॉलिसीनंबर पॉलिसीसंख्या",
   signedOn:
-    "signedon doc dateofcommencement commencementdate startdate policystartdate riskstartdate issuedate issuedon policydate riskdate inceptiondate dateofissue startson from fromdate validfrom प्रारंभतिथि",
+    "signedon signingdate datesigned issuedate issuedon policydate dateofissue proposaldate",
+  startsOn:
+    "startson startdate doc dateofcommencement commencementdate policystartdate riskstartdate riskdate inceptiondate from fromdate validfrom प्रारंभतिथि",
   expiresOn:
     "enddate expirydate expiry policyenddate riskenddate expireson maturitydate dom dateofmaturity dateofexpiry renewaldate to todate validto validupto validtill policyexpirydate अंतिमतिथि समाप्तितिथि",
   premium:
@@ -26,6 +31,7 @@ const HEADINGS: Record<Field, string> = {
   frequency: "frequency mode paymentmode modeofpayment premiummode paymentfrequency premiumfrequency paymentterm मोड आवृत्ति",
   dueDate:
     "duedate due nextdue nextduedate premiumduedate premiumdue dueon fup nextpremiumdue installmentdate instalmentdate installmentduedate instalmentduedate देयतिथि",
+  lastPremiumOn: "lastpremiumon lastpremiumdate lastpremium premiumenddate",
   policyStatus: "policystatus status स्थिति",
   amountDue: "amountdue amount dueamount amt premium premiumamount installmentamount instalmentamount amountpayable amountrs राशि",
   paymentStatus: "paymentstatus status paid paidunpaid स्थिति",
@@ -39,8 +45,8 @@ const HEADINGS: Record<Field, string> = {
 export const FIELDS: Record<ImportKind, Field[]> = {
   clients: ["clientName", "phone", "email", "notes", "clientId"],
   policies: [
-    "clientName", "phone", "email", "insuranceType", "policyNumber", "signedOn", "expiresOn", "premium", "frequency", "dueDate",
-    "policyStatus", "clientId", "policyId"
+    "clientName", "phone", "email", "insuranceType", "insurer", "policyNumber", "vehicleNumber", "signedOn", "startsOn",
+    "expiresOn", "premium", "frequency", "dueDate", "lastPremiumOn", "policyStatus", "clientId", "policyId"
   ],
   payments: [
     "clientName", "phone", "policyNumber", "insuranceType", "dueDate", "amountDue", "paymentStatus", "amountPaid", "paidOn",

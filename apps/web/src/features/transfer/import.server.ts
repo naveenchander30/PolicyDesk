@@ -47,7 +47,7 @@ export type ImportPreview = {
   rows: PlannedRow[];
   counts: Record<ImportKind, Record<RowStatus, number>>;
   /** What would be added. One row can add a client, a type and a policy. */
-  adds: { insurance_types: string[]; clients: number; policies: number; payments: number };
+  adds: { insurers: string[]; insurance_types: string[]; clients: number; policies: number; payments: number };
   /** True when nothing is open and there is something to add. */
   isReady: boolean;
   /** Stands for exactly this preview. It goes back with the confirmation. */
@@ -114,15 +114,17 @@ async function fetchBook(supabase: SupabaseClient): Promise<Omit<Book, "payments
     fetchAllRows<Row>((from, to) =>
       supabase.from(table).select(columns, { count: "exact" }).order("id").range(from, to).overrideTypes<Row[], { merge: false }>()
     );
-  const [clients, insuranceTypes, policies] = await Promise.all([
+  const [clients, insuranceTypes, insurers, policies] = await Promise.all([
     all<Book["clients"][number]>("clients", "id, name, phone, email"),
     all<Book["insuranceTypes"][number]>("insurance_types", "id, name"),
+    all<Book["insurers"][number]>("insurers", "id, name"),
     all<Book["policies"][number]>(
       "policies",
-      "id, client_id, insurance_type_id, policy_number, signed_on, expires_on, premium_amount, frequency, due_date"
+      "id, client_id, insurance_type_id, policy_number, vehicle_number, insurer_id, signed_on, starts_on, expires_on, " +
+        "premium_amount, frequency, due_date, last_premium_on"
     )
   ]);
-  return { clients, insuranceTypes, policies };
+  return { clients, insuranceTypes, insurers, policies };
 }
 
 async function fetchPaymentsOf(supabase: SupabaseClient, policyIds: string[]): Promise<Book["payments"]> {
@@ -175,6 +177,7 @@ async function prepare(supabase: SupabaseClient, file: Uint8Array, choices: Impo
   plan.rows.forEach(({ kind, status }) => counts[kind][status]++);
   const { records } = plan;
   const adds = {
+    insurers: records.insurers.map(({ name }) => name),
     insurance_types: records.insurance_types.map(({ name }) => name),
     clients: records.clients.length,
     policies: records.policies.length,
@@ -209,10 +212,11 @@ function withIds(records: NewRecords): Record<keyof NewRecords, object[]> {
   const real = (id: string) => ids.get(id) ?? id;
   const rename = <Row extends { ref: string }>({ ref, ...row }: Row) => ({ id: real(ref), ...row });
   return {
+    insurers: records.insurers.map(rename),
     insurance_types: records.insurance_types.map(rename),
     clients: records.clients.map(rename),
     policies: records.policies.map((policy) =>
-      rename({ ...policy, client_id: real(policy.client_id), insurance_type_id: real(policy.insurance_type_id) })
+      rename({ ...policy, client_id: real(policy.client_id), insurance_type_id: real(policy.insurance_type_id), insurer_id: policy.insurer_id && real(policy.insurer_id) })
     ),
     payments: records.payments.map((payment) => rename({ ...payment, policy_id: real(payment.policy_id) }))
   };

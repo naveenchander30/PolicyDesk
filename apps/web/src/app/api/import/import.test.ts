@@ -44,7 +44,7 @@ describe("importing", () => {
   it("shows everything first, writes on confirmation, and finds it all again the second time", async () => {
     const preview = await look();
     expect(preview.sheets[0]).toMatchObject({ kind: "policies", headingRow: 2, unsure: [], missing: [], ignored: [], rowCount: 3 });
-    expect(preview.adds).toEqual({ insurance_types: ["Motor", "Life"], clients: 2, policies: 3, payments: 0 });
+    expect(preview.adds).toEqual({ insurers: [], insurance_types: ["Motor", "Life"], clients: 2, policies: 3, payments: 0 });
     expect(preview.isReady).toBe(true);
     expect(await count("policies")).toBe(0);
 
@@ -52,7 +52,7 @@ describe("importing", () => {
     const answers = [await confirm(preview.fingerprint, FLAT, {}, id), await confirm(preview.fingerprint, FLAT, {}, id)];
     for (const answer of answers) {
       expect(answer.status).toBe(200);
-      expect(await answer.json()).toEqual({ added: { insurance_types: 2, clients: 2, policies: 3, payments: 0 } });
+      expect(await answer.json()).toEqual({ added: { insurers: 0, insurance_types: 2, clients: 2, policies: 3, payments: 0 } });
     }
     expect(await app.asA("select premium_amount::float, frequency, due_date::text from policies where policy_number = 'L-1'")).toEqual([
       { premium_amount: 150000, frequency: "half_yearly", due_date: "2027-03-31" }
@@ -151,14 +151,19 @@ describe("exporting", () => {
   async function fill() {
     await confirm((await look()).fingerprint);
     await app.asA("update clients set notes = E'Line 1\\nLine 2', email = '-1@x.in' where name = 'Bela'");
+    await app.asA("insert into insurers (name) values ('Acme')");
+    await app.asA(`update policies set insurer_id = (select id from insurers), vehicle_number = 'KA 01 AB 1234', starts_on = '2026-01-15',
+      expires_on = '2027-12-31', last_premium_on = '2027-01-15' where policy_number = 'M-1'`);
     await app.asA(`insert into payments (policy_id, amount_due, amount_paid, due_date, paid_on, status)
       select id, 1200.50, 1200, date '2026-12-01', date '2026-12-05', 'paid' from policies where policy_number = 'M-1' union all
       select id, 500, 100, date '2027-01-05', null, 'pending' from policies where policy_number = 'L-2'`);
   }
   const everything = () => app.asA(`
     select k.name, k.phone, k.email, k.notes, t.name as type, p.policy_number, p.premium_amount, p.frequency, p.due_date::text, p.status,
+      p.vehicle_number, p.starts_on::text, p.expires_on::text, p.last_premium_on::text, i.name as insurer,
       a.amount_due, a.amount_paid, a.due_date::text as due, a.paid_on::text, a.status as paid
     from clients k left join policies p on p.client_id = k.id left join insurance_types t on t.id = p.insurance_type_id
+    left join insurers i on i.id = p.insurer_id
     left join payments a on a.policy_id = p.id order by k.name, p.policy_number`);
 
   it("gives a workbook that brings everything back into an empty PolicyDesk", async () => {
@@ -170,6 +175,7 @@ describe("exporting", () => {
 
     await app.asA("delete from clients");
     await app.asA("delete from insurance_types");
+    await app.asA("delete from insurers");
     const preview = await look(bytes);
     expect(preview.rows.filter(({ problems }) => problems.length)).toEqual([]);
     expect((await confirm(preview.fingerprint, bytes)).status).toBe(200);
