@@ -61,7 +61,7 @@ tables as (
       'clients', 'insurance_types', 'policies', 'payments', 'reminder_logs',
       'channel_connections', 'channel_secrets', 'conversations', 'messages', 'message_permissions',
       'conversation_overview', 'client_permissions', 'conversation_permissions',
-      'payment_history'
+      'payment_history', 'imports'
     )
 ),
 -- Who may call each function of the migrations, and which one creates it.
@@ -83,7 +83,13 @@ expected_functions (migration, name, anon_expected, users_expected) as (
     ('005', 'restore_payment', false, true),
     ('005', 'keep_stop_of_deleted_client', false, false),
     ('005', 'client_contents', false, true),
-    ('005', 'delete_client', false, true)
+    ('005', 'delete_client', false, true),
+    ('006', 'note_change', false, false),
+    ('006', 'book_state', false, true),
+    ('006', 'insert_imported', false, true),
+    ('006', 'run_import', false, true),
+    ('006', 'work_since_import', false, true),
+    ('006', 'undo_import', false, true)
 ),
 functions as (
   select
