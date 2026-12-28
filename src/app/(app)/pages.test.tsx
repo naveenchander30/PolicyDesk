@@ -1,0 +1,127 @@
+import { render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "@/components/toast-context";
+import { fetchClients } from "@/features/clients/client.queries.server";
+import { fetchAllPolicies } from "@/features/policies/policy.queries.server";
+import { fakeDataApi, uuid } from "@/test/fake-data-api";
+import EditClientPage from "./clients/[id]/edit/page";
+import ClientPage from "./clients/[id]/page";
+import NewPolicyPage from "./clients/[id]/policies/new/page";
+import EditInsuranceTypePage from "./insurance-types/[id]/edit/page";
+import EditPolicyPage from "./policies/[id]/edit/page";
+import PolicyPage from "./policies/[id]/page";
+import NewPaymentPage from "./policies/[id]/payments/new/page";
+
+vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() })
+}));
+
+const asha = {
+  id: uuid(1),
+  name: "Asha",
+  phone: "98765 43210",
+  email: null,
+  notes: null,
+  created_at: "2026-12-14T19:00:00Z"
+};
+
+const motor = {
+  id: uuid(10),
+  client_id: asha.id,
+  insurance_type_id: uuid(20),
+  policy_number: "POL-1",
+  premium_amount: 150000,
+  due_date: "2027-03-04",
+  signed_on: "2026-03-05",
+  expires_on: null,
+  frequency: "yearly",
+  status: "active",
+  created_at: "2026-03-05T06:00:00Z",
+  clients: { id: asha.id, name: "Asha" },
+  insurance_types: { name: "Motor" },
+  payments: []
+};
+
+const book = () => ({
+  clients: [asha],
+  policies: [motor],
+  payments: [] as Record<string, unknown>[],
+  insurance_types: [{ id: uuid(20), name: "Motor" }]
+});
+
+const of = (id: string) => ({ params: Promise.resolve({ id }) });
+const show = (page: React.ReactNode) => render(<ToastProvider>{page}</ToastProvider>);
+
+describe("pages", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  describe.each([
+    ["client", ClientPage],
+    ["edit client", EditClientPage],
+    ["add policy", NewPolicyPage],
+    ["policy", PolicyPage],
+    ["edit policy", EditPolicyPage],
+    ["add payment", NewPaymentPage],
+    ["edit insurance type", EditInsuranceTypePage]
+  ])("%s", (_name, Page) => {
+    it.each([uuid(404), "not-a-uuid"])("is not found when there is no record %s", async (id) => {
+      fakeDataApi(book());
+      await expect(Page(of(id))).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
+    });
+
+    it("fails, instead of claiming that the record is missing, when the database cannot be read", async () => {
+      const failure = { code: "57014", message: "canceling statement due to statement timeout" };
+      fakeDataApi(book()).failure = { status: 500, body: JSON.stringify(failure) };
+      await expect(Page(of(uuid(1)))).rejects.toMatchObject(failure);
+    });
+  });
+
+  it("shows on a client's page what is owed, and never a payment that is marked as paid", async () => {
+    const payments = [
+      { status: "paid", amount_due: 15000, amount_paid: 0 },
+      { status: "pending", amount_due: 15000, amount_paid: 5000 },
+      { status: "pending", amount_due: 2500.5, amount_paid: null }
+    ];
+    const home = { ...motor, id: uuid(11), policy_number: null, premium_amount: null, insurance_types: { name: "Home" } };
+    const api = fakeDataApi({ ...book(), policies: [{ ...motor, payments }, { ...home, payments: [] }] });
+    show(await ClientPage(of(asha.id)));
+
+    const summary = screen.getAllByRole("table")[1];
+    expect(within(summary).getAllByRole("columnheader").map((th) => th.textContent)).toEqual([
+      "Policy #", "Type", "Premium", "Total Due", "Paid", "Remaining"
+    ]);
+    expect(within(summary).getAllByRole("row").slice(1).map((row) => row.textContent)).toEqual([
+      "POL-1Motor₹1,50,000₹32,500.50₹5,000₹12,500.50",
+      "—Home—₹0₹0₹0"
+    ]);
+    expect(screen.getByText("Total Remaining: ₹12,500.50")).toBeInTheDocument();
+    // Half past midnight on the 15th in India.
+    expect(screen.getByText("15 Dec 2026")).toBeInTheDocument();
+    // One request for the client and one for all policies with their payments.
+    expect(api.requests.map((request) => request.table)).toEqual(["clients", "policies"]);
+  });
+
+  it("shows the dates of a policy that are known", async () => {
+    fakeDataApi(book());
+    show(await PolicyPage(of(motor.id)));
+
+    expect(screen.getByText("Due Date").nextSibling).toHaveTextContent("4 Mar 2027");
+    expect(screen.getByText("Signed").nextSibling).toHaveTextContent("5 Mar 2026");
+    expect(screen.queryByText("Expires")).not.toBeInTheDocument();
+  });
+
+  it("reads every client and policy when there are more than 1,000", async () => {
+    const many = Array.from({ length: 2345 }, (_, i) => ({ id: uuid(i), created_at: "2026-01-01T00:00:00Z" }));
+    fakeDataApi({ clients: many, policies: many });
+
+    for (const fetchAll of [fetchClients, fetchAllPolicies]) {
+      const ids = (await fetchAll()).map((row) => row.id);
+      expect(new Set(ids).size).toBe(2345);
+      expect(ids).toHaveLength(2345);
+    }
+  });
+});
