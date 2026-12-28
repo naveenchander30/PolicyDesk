@@ -28,8 +28,6 @@ export type Ribbon = {
   today: number;
   hasLate: boolean;
   labels: RibbonLabel[];
-  /** Late money from before the first day that is drawn. */
-  older: number;
 };
 
 export type RibbonDays = { from: number; to: number };
@@ -39,7 +37,7 @@ const UNITS_PER_DAY = 30;
 const HEIGHT = 200;
 // The thin band that is left where nothing is due, and the largest swelling, both from the middle outwards.
 const THREAD = 3;
-const LARGEST = 86;
+const LARGEST = 92;
 const STEPS_PER_DAY = 3;
 
 /**
@@ -63,8 +61,8 @@ export function swelling(amounts: number[]): (amount: number) => number {
 
   return (amount) => {
     if (amount <= 0) return 0;
-    if (amount <= bend) return Math.max(0.08, (amount / bend) * 0.65);
-    return Math.min(1, 0.65 + (0.35 * Math.log(amount / bend)) / Math.log(10));
+    if (amount <= bend) return Math.max(0.08, (amount / bend) * 0.75);
+    return Math.min(1, 0.75 + (0.25 * Math.log(amount / bend)) / Math.log(10));
   };
 }
 
@@ -88,9 +86,13 @@ export function ribbon(days: DayTotal[], range: RibbonDays, today: string = dayI
     upcoming: band(upcoming, 0, range.to, range.from),
     today: share(0),
     hasLate: placed.some(({ offset }) => offset < 0),
-    labels: labels(visible, range).map((label) => ({ ...label, at: share(label.offset + 0.5) })),
-    older: placed.filter(({ offset }) => offset < range.from).reduce((sum, { amount }) => sum + amount, 0)
+    labels: labels(visible, range).map((label) => ({ ...label, at: share(label.offset + 0.5) }))
   };
+}
+
+/** Money from before the first day that a ribbon shows. */
+export function olderThan(days: DayTotal[], { from }: Pick<RibbonDays, "from">, today: string): number {
+  return days.reduce((sum, { day, amount }) => (daysBetween(today, day) < from ? sum + amount : sum), 0);
 }
 
 type Swell = { offset: number; size: number };
@@ -132,7 +134,7 @@ function labels(visible: { day: string; amount: number; offset: number }[], { fr
   const chosen: { day: string; text: string; offset: number; isLate: boolean; needsRoom: boolean }[] = [];
   const byAmount = [...visible].sort((a, b) => b.amount - a.amount || a.offset - b.offset);
 
-  for (const [daysApart, needsRoom] of [[6, false], [3, true]] as const) {
+  for (const [daysApart, needsRoom] of [[5, false], [3, true]] as const) {
     for (const { day, offset } of byAmount) {
       const isFree = [...chosen.map((label) => label.offset), -0.5].every((other) => Math.abs(other - offset) >= daysApart);
       const isAtEdge = offset < from + 2 || offset > to - 3;

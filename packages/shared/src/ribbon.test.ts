@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ribbon, ribbonDays, ribbonInWords, swelling, totalsByDay } from "./ribbon";
+import { olderThan, ribbon, ribbonDays, ribbonInWords, swelling, totalsByDay } from "./ribbon";
 import { points } from "./test/path-points";
 
 const TODAY = "2026-12-28";
@@ -76,7 +76,8 @@ describe("ribbon", () => {
 
   it("adds up late money from before the days it shows", () => {
     const days = [{ day: "2025-01-01", amount: 700 }, { day: "2026-12-10", amount: 300 }, { day: "2026-12-20", amount: 5 }];
-    expect(ribbon(days, range, TODAY)).toMatchObject({ older: 1000, hasLate: true });
+    expect(olderThan(days, range, TODAY)).toBe(1000);
+    expect(ribbon(days, range, TODAY).hasLate).toBe(true);
   });
 
   it("names the largest days and keeps names apart", () => {
