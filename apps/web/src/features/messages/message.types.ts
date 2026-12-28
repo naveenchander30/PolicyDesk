@@ -1,4 +1,5 @@
 import type { MessageStatus, Permission } from "@/lib/messages/message-rules";
+import type { PolicyFacts } from "@policydesk/shared/rosette";
 import type { PaymentToMention } from "@/lib/messages/own-message";
 
 /** One row of conversation_overview. */
@@ -39,6 +40,6 @@ export type ClientOption = { id: string; name: string; phone: string };
 /** The client beside a chat. */
 export type ChatClient = ClientOption & {
   permission: Permission | null;
-  policies: { id: string; name: string }[];
+  policies: { id: string; name: string; typeName: string; facts: PolicyFacts }[];
   payments: (PaymentToMention & { policyId: string; isOverdue: boolean })[];
 };

@@ -70,9 +70,9 @@ export async function proxy(request: NextRequest) {
 }
 
 // Every page except the public start page goes through here, so a new page is
-// private by default.
+// private by default. The icon and the preview card are for visitors who are not signed in.
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/).+)"
+    "/((?!_next/static|_next/image|favicon.ico|(?:icon\\.svg|apple-icon\\.png|opengraph-image\\.png)$|api/).+)"
   ]
 };

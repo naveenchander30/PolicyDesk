@@ -8,7 +8,7 @@ import { useMessageStates } from "./use-message-states";
 /** The messages of one conversation, with a line for each new day in India. */
 export function ChatMessages({ conversationId, messages: loaded }: { conversationId: string; messages: Message[] }) {
   const messages = useMessageStates(conversationId, loaded);
-  if (messages.length === 0) return <p>No messages yet.</p>;
+  if (messages.length === 0) return <p className="quiet">No messages yet.</p>;
 
   return (
     <ol className="chat-messages" aria-label="Messages">
@@ -17,7 +17,7 @@ export function ChatMessages({ conversationId, messages: loaded }: { conversatio
         const isNewDay = i === 0 || day !== dayLabel(messages[i - 1].sent_at);
         return (
           <li key={message.id} className={`message message-${message.direction}`}>
-            {isNewDay && <p className="day-separator">{day}</p>}
+            {isNewDay && <p className="day-separator"><i>{day}</i></p>}
             <div className="bubble">
               <span className="visually-hidden">{message.direction === "out" ? "You:" : "Client:"}</span>
               {message.media_id && <ReceivedFile message={message} />}

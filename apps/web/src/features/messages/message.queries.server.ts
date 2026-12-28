@@ -1,5 +1,7 @@
 import { fetchClient } from "@/features/clients/client.queries.server";
+import { dayInIndia } from "@policydesk/shared/dates";
 import { paymentState } from "@policydesk/shared/payment-status";
+import { currentPayment, policyFacts } from "@policydesk/shared/rosette";
 import { fetchPoliciesByClient } from "@/features/policies/policy.queries.server";
 import { fetchOne } from "@/lib/database";
 import type { Permission } from "@/lib/messages/message-rules";
@@ -94,6 +96,7 @@ export async function fetchChatClient(id: string, conversationId: string): Promi
     fetchChatPermission(conversationId)
   ]);
   if (!client) return null;
+  const today = dayInIndia();
 
   return {
     id,
@@ -102,7 +105,9 @@ export async function fetchChatClient(id: string, conversationId: string): Promi
     permission,
     policies: policies.map((policy) => ({
       id: policy.id,
-      name: `${policy.insurance_types.name} ${policy.policy_number ?? ""}`.trim()
+      name: `${policy.insurance_types.name} ${policy.policy_number ?? ""}`.trim(),
+      typeName: policy.insurance_types.name,
+      facts: policyFacts(policy.payments, policy.frequency, today, currentPayment(policy.payments))
     })),
     payments: policies
       .flatMap((policy) =>

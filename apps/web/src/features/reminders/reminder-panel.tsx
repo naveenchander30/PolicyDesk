@@ -85,7 +85,7 @@ export function ReminderPanel({ due, needPermission, others, loadError, isConnec
           <p className="reminder-error" role="alert">
             Could not work out who needs a reminder. {loadError}
           </p>
-          <button type="button" onClick={reload} disabled={isReloading}>
+          <button type="button" className="button button-secondary" onClick={reload} disabled={isReloading}>
             {isReloading ? "Trying again..." : "Try again"}
           </button>
         </>
@@ -105,7 +105,7 @@ export function ReminderPanel({ due, needPermission, others, loadError, isConnec
             <h2>Ready to send</h2>
             <i>{due.total.toLocaleString("en-IN")}</i>
             {isConnected && (
-              <button type="button" onClick={handleSend} disabled={isSending || isReloading}>
+              <button type="button" className="button" onClick={handleSend} disabled={isSending || isReloading}>
                 {isSending ? "Sending..." : `Send ${count(due.rows.length, "reminder")}`}
               </button>
             )}

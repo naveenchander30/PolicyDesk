@@ -5,6 +5,8 @@ import { LONGEST_TEXT, timeLeft } from "@/lib/messages/message-rules";
 import { TemplateForm } from "./template-form";
 import { useSendMessage } from "./use-send-message";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export type ComposerProps = {
   conversationId: string;
   /** Until when WhatsApp accepts a free text, or null when it does not. */
@@ -36,7 +38,10 @@ export function Composer({ conversationId, freeUntil, now, noTemplateReason, pro
             <span>Message</span>
             <textarea rows={3} maxLength={LONGEST_TEXT} value={text} onChange={(e) => setText(e.target.value)} disabled={isSending} />
           </label>
-          <p className="field-hint">You can write freely for another {timeLeft(new Date(freeUntil), time)}. A new message from the client starts 24 hours again.</p>
+          <p className="field-hint free-time">
+            <TimeRing left={(new Date(freeUntil).getTime() - time.getTime()) / DAY_MS} />
+            <span>You can write freely for another {timeLeft(new Date(freeUntil), time)}. A new message from the client starts 24 hours again.</span>
+          </p>
           {error && <p className="field-error" role="alert">{error}</p>}
           <div className="form-actions">
             <button type="submit" disabled={isSending || !text.trim()}>{isSending ? "Sending..." : "Send"}</button>
@@ -56,6 +61,15 @@ export function Composer({ conversationId, freeUntil, now, noTemplateReason, pro
         </>
       )}
     </div>
+  );
+}
+
+/** A ring for the 24 hours. It opens as they run out. What it says is also written next to it. */
+function TimeRing({ left }: { left: number }) {
+  return (
+    <svg className="time-ring" viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M10 2a8 8 0 1 1 0 16a8 8 0 1 1 0-16z" pathLength={1} strokeDasharray={`${Math.min(Math.max(left, 0), 1)} 1`} />
+    </svg>
   );
 }
 

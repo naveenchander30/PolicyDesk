@@ -1,14 +1,18 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Loading } from "@/components/loading";
 import { PaymentResults } from "@/features/payments/payment-results";
 import { PaymentView } from "@/features/payments/payment.types";
+import { pageNumber } from "@/lib/page-number";
 
 const VIEWS: { view: PaymentView; label: string }[] = [
   { view: "unpaid", label: "Unpaid" },
   { view: "overdue", label: "Overdue" },
   { view: "paid", label: "Paid" }
 ];
+
+export const metadata: Metadata = { title: "Payments" };
 
 export default async function PaymentsPage({
   searchParams
@@ -17,13 +21,12 @@ export default async function PaymentsPage({
 }) {
   const params = await searchParams;
   const { view } = VIEWS.find((v) => v.view === params.view) ?? VIEWS[0];
-  const page = Math.max(1, Math.trunc(Number(params.page)) || 1);
+  const page = pageNumber(params.page);
 
   return (
     <div>
       <div className="page-header">
         <h1>Payments</h1>
-        <p>Track all premium payments across your book of business.</p>
       </div>
 
       <nav className="view-tabs" aria-label="Payment views">

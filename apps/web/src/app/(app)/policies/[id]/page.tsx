@@ -1,12 +1,17 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { fetchPolicy } from "@/features/policies/policy.queries.server";
+import { dayInIndia, formatDate } from "@policydesk/shared/dates";
+import { formatRupees } from "@policydesk/shared/money";
+import { currentPayment, policyFacts, rosetteInWords } from "@policydesk/shared/rosette";
+import { Rosette } from "@/components/rosette";
+import { OwnMessageButton } from "@/features/messages/own-message-button";
 import { fetchPaymentsByPolicy } from "@/features/payments/payment.queries.server";
 import { PaymentList } from "@/features/payments/payment-list";
-import { OwnMessageButton } from "@/features/messages/own-message-button";
+import { fetchPolicy } from "@/features/policies/policy.queries.server";
 import { paymentsToMention } from "@/lib/messages/own-message";
-import { formatDate } from "@policydesk/shared/dates";
-import { formatRupees } from "@policydesk/shared/money";
+
+export const metadata: Metadata = { title: "Policy" };
 
 export default async function PolicyDetailPage({
   params
@@ -18,54 +23,78 @@ export default async function PolicyDetailPage({
   if (!policy) notFound();
 
   const payments = await fetchPaymentsByPolicy(id);
+  const today = dayInIndia();
+  const current = currentPayment(payments);
+  const facts = policyFacts(payments, policy.frequency, today, current);
+  const words = rosetteInWords(facts, current, today);
 
   return (
-    <div>
+    <div className="policy-page">
       <Link href={`/clients/${policy.client_id}`} className="back-link">
         &larr; Back to client
       </Link>
-      <h1>Policy {policy.policy_number || "Details"}</h1>
 
-      <dl className="detail-list">
-        <dt>Client</dt>
-        <dd>{policy.clients.name}</dd>
+      <div className="policy-head">
+        <Rosette facts={facts} typeName={policy.insurance_types.name} size={300} draws />
 
-        <dt>Type</dt>
-        <dd>{policy.insurance_types.name}</dd>
+        <div>
+          <h1>Policy {policy.policy_number || "details"}</h1>
+          <p className="rosette-words">
+            <b>{words.years}</b> {words.ring}
+          </p>
+          <div className="panel-actions">
+            <OwnMessageButton client={policy.clients} payments={paymentsToMention(policy, payments)} />
+            <Link href={`/policies/${id}/edit`} className="button button-secondary">Edit policy</Link>
+          </div>
 
-        <dt>Premium</dt>
-        <dd>{formatRupees(policy.premium_amount)}</dd>
-
-        <dt>Due date</dt>
-        <dd>{formatDate(policy.due_date)}</dd>
-
-        <dt>Frequency</dt>
-        <dd>{policy.frequency || "—"}</dd>
-
-        {policy.signed_on && (
-          <>
-            <dt>Signed</dt>
-            <dd>{formatDate(policy.signed_on)}</dd>
-          </>
-        )}
-
-        {policy.expires_on && (
-          <>
-            <dt>Expires</dt>
-            <dd>{formatDate(policy.expires_on)}</dd>
-          </>
-        )}
-
-        <dt>Status</dt>
-        <dd>{policy.status}</dd>
-      </dl>
-
-      <div className="form-actions">
-        <OwnMessageButton client={policy.clients} payments={paymentsToMention(policy, payments)} />
+          <dl className="client-facts">
+            <div>
+              <dt>Client</dt>
+              <dd><Link href={`/clients/${policy.client_id}`}>{policy.clients.name}</Link></dd>
+            </div>
+            <div>
+              <dt>Type</dt>
+              <dd>{policy.insurance_types.name}</dd>
+            </div>
+            <div>
+              <dt>Premium</dt>
+              <dd>{formatRupees(policy.premium_amount)}</dd>
+            </div>
+            <div>
+              <dt>Due date</dt>
+              <dd>{formatDate(policy.due_date)}</dd>
+            </div>
+            <div>
+              <dt>Frequency</dt>
+              <dd>{policy.frequency || "—"}</dd>
+            </div>
+            {policy.signed_on && (
+              <div>
+                <dt>Signed</dt>
+                <dd>{formatDate(policy.signed_on)}</dd>
+              </div>
+            )}
+            {policy.expires_on && (
+              <div>
+                <dt>Expires</dt>
+                <dd>{formatDate(policy.expires_on)}</dd>
+              </div>
+            )}
+            <div>
+              <dt>Status</dt>
+              <dd>{policy.status}</dd>
+            </div>
+          </dl>
+        </div>
       </div>
 
-      <h2>Payments</h2>
-      <PaymentList payments={payments} policy={policy} />
+      <section>
+        <div className="section-heading">
+          <h2>Payments</h2>
+          <Link href={`/policies/${id}/payments/new`} className="button button-secondary">Add payment</Link>
+        </div>
+        <PaymentList payments={payments} policy={policy} />
+      </section>
     </div>
   );
 }

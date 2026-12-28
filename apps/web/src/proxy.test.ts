@@ -40,8 +40,8 @@ describe("proxy", () => {
   it("guards every page except the start page", () => {
     const guarded = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path);
 
-    expect(["/today", "/insurance-types", "/a-page-added-later"].filter(guarded)).toHaveLength(3);
-    expect(["/", "/_next/static/chunks/main.js", "/favicon.ico"].filter(guarded)).toHaveLength(0);
+    expect(["/today", "/insurance-types", "/a-page-added-later", "/icon.svg/clients"].filter(guarded)).toHaveLength(4);
+    expect(["/", "/_next/static/chunks/main.js", "/favicon.ico", "/icon.svg", "/apple-icon.png", "/opengraph-image.png"].filter(guarded)).toHaveLength(0);
   });
 
   it("asks a signed-out visitor to sign in and remembers the page", async () => {

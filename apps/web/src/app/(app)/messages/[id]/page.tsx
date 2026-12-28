@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { fetchClients } from "@/features/clients/client.queries.server";
 import { Chat } from "@/features/messages/chat";
@@ -17,6 +18,8 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { type Connection, fetchCheckedConnection } from "@/lib/whatsapp/connection";
 
 const MESSAGES_AT_ONCE = 100;
+
+export const metadata: Metadata = { title: "Messages" };
 
 export default async function ConversationPage({
   params,
@@ -46,10 +49,8 @@ export default async function ConversationPage({
   earlier.set("messages", String(messageLimit + MESSAGES_AT_ONCE));
 
   return (
-    <div>
-      <div className="page-header messages-header">
-        <h1>Messages</h1>
-      </div>
+    <div className="messages-page">
+      <h1 className="visually-hidden">Messages</h1>
       <ConnectionNotice connection={connection} />
       <div className="messages-layout has-chat">
         <ConversationList {...list} filter={filter} currentId={id} />

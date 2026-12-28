@@ -6,7 +6,7 @@ const Outside = ({ href, children }: { href: string; children: string }) => (
 
 export function WhatsAppHelp() {
   return (
-    <details className="help">
+    <details className="fold help">
       <summary>How to connect, step by step</summary>
       <ol>
         <li>

@@ -1,259 +1,709 @@
-/* ── Messages and Settings: layout only ── */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.count {
-  padding: 0 7px;
-  background: var(--text);
-  color: var(--ground);
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 20px;
-}
-
-.app-main textarea,
-.app-main select {
-  max-width: 100%;
-}
-
-.own-message {
-  width: min(560px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
-  border: 1px solid var(--rule);
-  padding: 20px;
-  background: var(--ground);
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-
-.own-message::backdrop {
-  background: rgba(0, 0, 0, 0.6);
-}
-
-.own-message h2 {
-  margin-top: 0;
-}
-
-.own-message label {
-  display: grid;
-  gap: 6px;
-}
-
-.own-message textarea {
-  width: 100%;
-  border: 1px solid var(--rule);
-  padding: 10px 12px;
-  background: var(--ground);
-  color: var(--text);
-  resize: vertical;
-}
-
-.own-message .form-actions,
-.composer .form-actions {
-  flex-wrap: wrap;
-  margin-top: 12px;
-}
-
-.open-questions {
-  margin: 0 0 24px;
-  border: 1px solid var(--rule);
-  padding: 16px;
-}
-
-.open-questions ul,
-.conversations ul,
-.chat-messages {
-  margin: 0;
+/* ── Messages: the list, the chat and the client each scroll on their own ── */
+.app-main:has(.messages-page) {
+  display: flex;
+  height: calc(100dvh - var(--bar));
+  min-height: 560px;
+  flex-direction: column;
   padding: 0;
-  list-style: none;
 }
 
-.open-question-text {
-  display: block;
-  max-height: 3em;
-  overflow: hidden;
+.messages-page {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
 }
 
-/* The parts scroll on their own, so that the text field stays in view. */
+.messages-page > .notice {
+  max-width: none;
+  border-width: 0 0 1.5px;
+  padding-inline: var(--gutter);
+}
+
 .messages-layout {
   display: grid;
-  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
-  gap: 24px;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: 340px minmax(0, 1fr);
 }
 
 .messages-layout.has-chat {
-  grid-template-columns: minmax(0, 260px) minmax(0, 1fr) minmax(0, 260px);
+  grid-template-columns: 340px minmax(0, 1fr) 340px;
 }
 
+/* The list */
 .conversations {
-  min-width: 0;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow-y: auto;
+  border-right: 1px solid var(--rule);
+}
+
+.conversations > :not(ul) {
+  margin-inline: var(--gutter) 20px;
 }
 
 .conversation-search {
   display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
+  max-width: none;
+  flex: none;
+  gap: 10px;
+  margin-top: 24px;
 }
 
 .conversation-search input {
   min-width: 0;
 }
 
+.conversations .view-tabs {
+  flex: none;
+  margin-block: 8px 12px;
+}
+
+.conversations > .button {
+  flex: none;
+  margin-block: 20px 28px;
+}
+
 .conversation {
   display: grid;
+  min-height: 72px;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 8px;
-  padding: 12px 8px;
+  align-content: center;
+  align-items: baseline;
+  gap: 2px 12px;
   border-bottom: 1px solid var(--rule);
+  padding: 10px 20px 10px var(--gutter);
   text-decoration: none;
+}
+
+.conversation:hover .conversation-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+.conversation:focus-visible {
+  outline-offset: -3px;
 }
 
 .conversation[aria-current] {
   background: var(--panel);
 }
 
-.conversation-name {
-  font-weight: 600;
-}
-
+.conversation-name,
 .conversation-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.chat {
-  min-width: 0;
-  margin: 0;
+.conversation-name {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 
-.chat h2,
-.chat-side h2 {
-  margin-top: 0;
+.conversation-time {
+  color: var(--dim);
+  font: italic 400 1rem/1.3 var(--serif);
+}
+
+.conversation-text {
+  color: var(--dim);
+}
+
+.conversation:has(.count) .conversation-text {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.conversation .count {
+  justify-self: end;
+}
+
+/* The chat */
+.chat-empty {
+  align-self: center;
+  justify-self: center;
+  color: var(--dim);
+}
+
+.chat {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.chat-head {
+  display: flex;
+  min-height: 68px;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1.5px solid var(--text);
+  padding: 8px 28px;
+}
+
+.chat-head h2 {
+  font-size: 1.5rem;
+}
+
+.chat-head h2 a {
+  text-decoration: none;
+}
+
+.chat-head h2 a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+.chat-back,
+.chat-jump {
+  display: none;
 }
 
 .chat-scroll {
-  height: 55vh;
-  min-height: 240px;
+  min-height: 0;
+  flex: 1;
   overflow-y: auto;
-  border-block: 1px solid var(--rule);
-  padding: 12px 4px;
+  overscroll-behavior: contain;
+  padding: 12px 28px;
+}
+
+.chat-scroll:focus-visible {
+  outline-offset: -3px;
+}
+
+.chat-earlier {
+  display: block;
+  padding: 11px 0;
+  font-weight: 700;
+  text-align: center;
 }
 
 .message {
   display: grid;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .day-separator {
+  margin: 16px 0 12px;
+  color: var(--dim);
+  font-size: 1.0625rem;
   text-align: center;
 }
 
 .bubble {
-  max-width: 85%;
+  max-width: min(85%, 60ch);
   justify-self: start;
-  border: 1px solid var(--rule);
-  padding: 8px 12px;
+  background: var(--panel);
+  padding: 9px 14px 8px;
   overflow-wrap: anywhere;
 }
 
+/* What the agent wrote. Everything in it uses the colours of the page the other way round. */
 .message-out .bubble {
   justify-self: end;
-  background: var(--panel);
+  background: var(--text);
+  color: var(--ground);
+}
+
+/* A note about the conversation, written by nobody. */
+.message-note .bubble {
+  max-width: 100%;
+  justify-self: center;
+  background: none;
+  color: var(--dim);
+  text-align: center;
 }
 
 .bubble p {
-  margin: 0;
   white-space: pre-wrap;
 }
 
-.bubble img,
-.bubble audio {
+.bubble img {
   display: block;
   max-width: 100%;
   max-height: 320px;
+  margin: 2px 0 6px;
+}
+
+.bubble audio {
+  display: block;
+  width: 300px;
+  max-width: 100%;
 }
 
 .message-facts {
-  color: var(--dim);
-  font-size: 0.8rem;
+  opacity: 0.8;
+  font: italic 400 0.9375rem/1.4 var(--serif);
+}
+
+.message-out .message-facts {
+  text-align: right;
+}
+
+.bubble .field-error {
+  margin: 4px 0 2px;
+}
+
+.message-out .field-error {
+  border-top: 1px solid color-mix(in srgb, var(--ground) 40%, transparent);
+  padding-top: 4px;
+  color: inherit;
 }
 
 .composer {
+  max-height: 60%;
+  overflow-y: auto;
+  border-top: 1px solid var(--rule);
+  padding: 16px 28px 20px;
+}
+
+.composer form {
+  max-width: none;
+}
+
+.composer label {
+  margin-bottom: 8px;
+}
+
+.composer textarea {
+  min-height: 72px;
+}
+
+.composer .field-hint {
+  margin-bottom: 0;
+  min-height: 0;
+}
+
+.composer .form-actions {
   margin-top: 12px;
 }
 
+.composer > p {
+  color: var(--dim);
+}
+
+.composer > * + form,
+.composer > p + p {
+  margin-top: 14px;
+}
+
+.free-time {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.time-ring {
+  width: 20px;
+  flex: none;
+  margin-top: 2px;
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+
 .template-preview {
-  margin: 0;
-  border-left: 3px solid var(--rule);
-  padding-left: 12px;
+  margin: 8px 0 0;
+  background: var(--panel);
+  padding: 10px 14px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
-.chat-back {
-  display: none;
+#template-preview {
+  margin-top: 14px;
 }
 
-.chat-side,
-.permission-status {
+/* The client beside the chat */
+.chat-side {
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--panel);
+  padding: 24px 26px 40px;
   overflow-wrap: anywhere;
 }
 
-.chat-side > *,
-.permission-status > button {
+/* Fields and buttons on the second paper keep the first one behind their text. */
+.chat-side h2 {
+  margin-bottom: 14px;
+}
+
+.chat-client p {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+.chat-client a {
+  text-decoration: none;
+}
+
+.chat-client a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+.chat-client i {
+  display: block;
+  margin-top: 6px;
+  color: var(--dim);
+  font-size: 1.0625rem;
+}
+
+.chat-side section {
+  margin-top: 28px;
+}
+
+.chat-side h3 {
+  border-bottom: 1.5px solid var(--text);
+  padding-bottom: 8px;
+  font-size: 1.125rem;
+}
+
+.chat-side section > p,
+.chat-side form,
+.chat-side .permission-status {
   margin-top: 12px;
 }
 
-.help code,
-.detail-list code {
+.chat-side > .quiet-button,
+.chat-side > .confirm {
+  margin-top: 20px;
+}
+
+.chat-payments li,
+.chat-policies li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--dim) 30%, transparent);
+  padding: 10px 0;
+}
+
+.chat-policies li {
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+}
+
+.chat-policies .rosette {
+  grid-row: span 2;
+}
+
+.chat-payments a,
+.chat-policies a {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.chat-payments a:hover,
+.chat-policies a:hover {
+  text-decoration: underline;
+}
+
+.chat-payments i,
+.chat-policies i {
+  color: var(--dim);
+  font-size: 1.0625rem;
+}
+
+.chat-payments i.is-late {
+  color: var(--late-text);
+}
+
+/* ── Questions that only the agent can answer, at the top of every page ── */
+.open-questions {
+  margin: -36px calc(var(--gutter) * -1) 36px;
+  border-bottom: 1.5px solid var(--text);
+  background: var(--panel);
+  padding: 4px var(--gutter);
+}
+
+.app-main:has(.messages-page) .open-questions {
+  max-height: 40%;
+  flex: none;
+  margin: 0;
+  overflow-y: auto;
+}
+
+.open-questions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 32px;
+  padding: 14px 0;
+}
+
+.open-questions li + li {
+  border-top: 1px solid color-mix(in srgb, var(--dim) 30%, transparent);
+}
+
+.open-questions li > p {
+  max-width: 76ch;
+  flex: 1 1 320px;
+}
+
+.open-question-text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.open-questions .form-actions {
+  margin: 0;
+}
+
+.open-questions .form-actions button:first-child {
+  background: var(--text);
+  color: var(--ground);
+}
+
+/* ── Permission ── */
+.permission-status {
+  max-width: 600px;
+}
+
+.permission-status > form {
+  margin-top: 16px;
+}
+
+/* ── Message in the agent's own WhatsApp ── */
+.own-message {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+}
+
+.own-message label {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+
+.own-message textarea {
+  font-weight: 500;
+}
+
+/* ── Settings ── */
+.settings-page {
+  max-width: 860px;
+}
+
+.settings-page h2 + p,
+.settings-page h3 + p {
+  max-width: 68ch;
+  margin-top: 8px;
+}
+
+.settings-page h3 {
+  margin: 44px 0 16px;
+  border-bottom: 1.5px solid var(--text);
+  padding-bottom: 10px;
+  font-size: 1.375rem;
+}
+
+.settings-page h3 + .notice {
+  margin-bottom: 24px;
+}
+
+.settings-page .notice {
+  margin-top: 20px;
+}
+
+.settings-page .detail-list {
+  max-width: none;
+  margin: 24px 0 0;
+}
+
+.settings-page h3 + p + .detail-list {
+  margin-top: 16px;
+  border-top-color: var(--rule);
+  border-top-width: 1px;
+}
+
+.settings-page .field-hint {
+  margin-top: -12px;
+}
+
+.settings-page code {
+  font: 500 0.9375rem/1.5 ui-monospace, monospace;
   overflow-wrap: anywhere;
 }
 
-.help li {
-  margin-bottom: 8px;
+.help {
+  margin-top: 44px;
+  border-top: 1.5px solid var(--text);
+  padding-top: 8px;
 }
 
-@media (max-width: 1100px) {
+.help ol {
+  max-width: 72ch;
+  padding-left: 1.6em;
+  list-style: decimal;
+}
+
+.help li {
+  padding: 8px 0 8px 6px;
+}
+
+.help li::marker {
+  font-weight: 800;
+}
+
+.help blockquote {
+  margin: 8px 0;
+  background: var(--panel);
+  padding: 10px 14px;
+}
+
+/* ── Narrower screens ── */
+
+/* What is beside the chat comes below it. */
+@media (max-width: 1200px) {
+  .messages-layout,
   .messages-layout.has-chat {
-    grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+    grid-template-columns: 300px minmax(0, 1fr);
   }
 
-  .messages-layout.has-chat .chat-side {
+  .app-main:has(.has-chat) {
+    height: auto;
+  }
+
+  .has-chat .conversations {
+    position: sticky;
+    top: var(--bar);
+    height: calc(100dvh - var(--bar));
+    grid-row: 1 / 3;
+  }
+
+  .has-chat .chat {
+    height: calc(100dvh - var(--bar));
+    min-height: 480px;
+  }
+
+  .has-chat .chat-side {
     grid-column: 2;
+    overflow: visible;
+  }
+
+  .chat-jump {
+    display: block;
+    margin-left: auto;
+    padding: 11px 0;
+    font-weight: 700;
+    white-space: nowrap;
   }
 }
 
 /* On a phone: first the list, then the chat, then the client. */
 @media (max-width: 760px) {
+  .app-main:has(.messages-page) {
+    height: auto;
+    min-height: 0;
+    padding: 0 0 var(--tabs);
+  }
+
   .messages-layout,
   .messages-layout.has-chat {
     display: block;
   }
 
   .has-chat .conversations,
-  .messages-header,
   .chat-empty {
     display: none;
   }
 
+  .conversations {
+    border: 0;
+    padding-bottom: 32px;
+  }
+
+  .conversations > :not(ul) {
+    margin-inline: var(--gutter);
+  }
+
+  .conversation {
+    padding-inline: var(--gutter);
+  }
+
+  .has-chat .chat {
+    height: calc(100dvh - var(--bar) - var(--tabs));
+    min-height: 420px;
+  }
+
+  .chat-head {
+    min-height: 56px;
+    padding: 0 var(--gutter);
+  }
+
+  .chat-head h2 {
+    font-size: 1.25rem;
+  }
+
   .chat-back {
-    display: inline-flex;
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: none;
+    place-items: center;
+    margin-left: -14px;
+    font-size: 1.375rem;
+    text-decoration: none;
   }
 
-  .settings-facts {
+  .chat-scroll,
+  .composer {
+    padding-inline: var(--gutter);
+  }
+
+  .composer {
+    padding-block: 10px 12px;
+  }
+
+  .composer label {
+    margin-bottom: 6px;
+  }
+
+  .composer textarea {
+    min-height: 48px;
+    height: 52px;
+  }
+
+  .composer .form-actions {
+    margin-top: 10px;
+  }
+
+  .chat-side {
+    padding: 28px var(--gutter) 40px;
+  }
+
+  .open-questions {
+    margin-top: -24px;
+    margin-bottom: 24px;
+  }
+
+  .settings-page .detail-list {
     grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
   }
 
-  .settings-facts dd {
-    margin-bottom: 12px;
+  .settings-page .detail-list dt {
+    border: 0;
+    padding-bottom: 0;
+  }
+
+  .settings-page .detail-list dd {
+    padding-top: 2px;
   }
 }

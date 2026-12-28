@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { formatDate } from "@policydesk/shared/dates";
+import { SearchField } from "@/components/search-field";
 import { Client } from "./client.types";
 
 type SortKey = "name" | "created_at";
@@ -67,6 +68,11 @@ export function ClientList({ clients, startsWithSearch }: ClientListProps) {
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paged = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
+  function handleSearch(text: string) {
+    setSearch(text);
+    setPage(0);
+  }
+
   function sortableHeader(key: SortKey, label: string) {
     const isSorted = sortKey === key;
     return (
@@ -82,26 +88,7 @@ export function ClientList({ clients, startsWithSearch }: ClientListProps) {
   return (
     <div>
       <div className="list-toolbar">
-        <div className="search-wrapper">
-          <input
-            ref={searchRef}
-            type="search"
-            placeholder="Search clients..."
-            aria-label="Search clients"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-            className="search-input"
-          />
-          {search && (
-            <button
-              className="search-clear"
-              aria-label="Clear search"
-              onClick={() => { setSearch(""); setPage(0); }}
-            >
-              &times;
-            </button>
-          )}
-        </div>
+        <SearchField ref={searchRef} label="Search clients" value={search} onChange={handleSearch} />
         <span className="result-count">
           Showing {filtered.length} of {clients.length} clients
         </span>

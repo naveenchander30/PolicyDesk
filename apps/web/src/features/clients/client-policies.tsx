@@ -25,7 +25,7 @@ export function ClientPolicies({ policies, clientId }: ClientPoliciesProps) {
         <h2>Policies</h2>
         <Link href={`/clients/${clientId}/policies/new`} className="button button-secondary">Add policy</Link>
       </div>
-      {policies.length === 0 && <p>No policies yet.</p>}
+      {policies.length === 0 && <p className="quiet">No policies yet.</p>}
       {policies.map((policy) => (
         <ClientPolicy key={policy.id} policy={policy} today={today} />
       ))}

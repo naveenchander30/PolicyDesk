@@ -11,7 +11,7 @@ const sum = (amounts: (number | null | undefined)[]) =>
 
 export function ClientPaymentSummary({ policies }: Props) {
   if (policies.length === 0) {
-    return <p>No payments recorded yet.</p>;
+    return <p className="quiet">No payments recorded yet.</p>;
   }
 
   return (
@@ -23,10 +23,10 @@ export function ClientPaymentSummary({ policies }: Props) {
             <tr>
               <th>Policy #</th>
               <th>Type</th>
-              <th>Premium</th>
-              <th>Total due</th>
-              <th>Paid</th>
-              <th>Remaining</th>
+              <th className="amount">Premium</th>
+              <th className="amount">Total due</th>
+              <th className="amount">Paid</th>
+              <th className="amount">Remaining</th>
             </tr>
           </thead>
           <tbody>
@@ -34,10 +34,10 @@ export function ClientPaymentSummary({ policies }: Props) {
               <tr key={policy.id}>
                 <td className="long-text" data-label="Policy #">{policy.policy_number || "—"}</td>
                 <td className="long-text" data-label="Type">{policy.insurance_types.name}</td>
-                <td data-label="Premium">{formatRupees(policy.premium_amount)}</td>
-                <td data-label="Total due">{formatRupees(sum(policy.payments.map((p) => p.amount_due)))}</td>
-                <td data-label="Paid">{formatRupees(sum(policy.payments.map((p) => p.amount_paid)))}</td>
-                <td data-label="Remaining">{formatRupees(sum(policy.payments.map(amountOwed)))}</td>
+                <td className="amount" data-label="Premium">{formatRupees(policy.premium_amount)}</td>
+                <td className="amount" data-label="Total due">{formatRupees(sum(policy.payments.map((p) => p.amount_due)))}</td>
+                <td className="amount" data-label="Paid">{formatRupees(sum(policy.payments.map((p) => p.amount_paid)))}</td>
+                <td className="amount" data-label="Remaining">{formatRupees(sum(policy.payments.map(amountOwed)))}</td>
               </tr>
             ))}
           </tbody>

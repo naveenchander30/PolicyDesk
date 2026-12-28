@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { ClientList } from "@/features/clients/client-list";
 import { fetchClients } from "@/features/clients/client.queries.server";
+
+export const metadata: Metadata = { title: "Clients" };
 
 export default async function ClientsPage({
   searchParams
@@ -13,7 +16,6 @@ export default async function ClientsPage({
     <div>
       <div className="page-header">
         <h1>Clients</h1>
-        <p>Manage your agency&apos;s client database and relationships.</p>
       </div>
       <ClientList clients={clients} startsWithSearch={find !== undefined} />
     </div>

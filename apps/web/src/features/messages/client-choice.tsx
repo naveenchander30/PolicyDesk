@@ -48,7 +48,7 @@ export function ClientChoice({ conversationId, options, canUnlink }: ClientChoic
         </form>
       )}
       {canUnlink && (
-        <button type="button" className="button-secondary" onClick={() => link(null)} disabled={isSaving}>
+        <button type="button" className="quiet-button" onClick={() => link(null)} disabled={isSaving}>
           Undo this link
         </button>
       )}

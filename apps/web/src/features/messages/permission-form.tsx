@@ -76,7 +76,7 @@ export function PermissionStatus({ clientId, permission }: { clientId: string; p
       )}
       {!permission?.allowed && <PermissionForm clientIds={[clientId]} label="Record permission" />}
       {permission?.allowed !== false && (
-        <button type="button" className="button-secondary" disabled={isSaving} onClick={() => record(false, "other", "Switched off by the agent")}>
+        <button type="button" className="quiet-button" disabled={isSaving} onClick={() => record(false, "other", "Switched off by the agent")}>
           Stop messages to this client
         </button>
       )}

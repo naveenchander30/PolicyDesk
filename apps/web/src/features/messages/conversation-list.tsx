@@ -53,7 +53,7 @@ export function ConversationList({ conversations, total, filter, currentId }: Co
       </div>
 
       {conversations.length === 0 && (
-        <p>
+        <p className="quiet">
           {filter.search
             ? "No conversation matches your search."
             : filter.needsReply
@@ -71,7 +71,7 @@ export function ConversationList({ conversations, total, filter, currentId }: Co
               aria-current={talk.id === currentId ? "page" : undefined}
             >
               <span className="conversation-name">{contactName(talk)}</span>
-              <time dateTime={talk.last_message_at!}>{when(talk.last_message_at!)}</time>
+              <time className="conversation-time" dateTime={talk.last_message_at!}>{when(talk.last_message_at!)}</time>
               <span className="conversation-text">
                 {talk.last_message_direction === "out" && "You: "}
                 {talk.last_message_text || "File"}

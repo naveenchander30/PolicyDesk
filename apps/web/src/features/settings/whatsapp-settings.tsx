@@ -27,11 +27,11 @@ export function WhatsAppSettings({ connection, webhook, notPossible, isDemo }: W
     save(facts, () => form.reset());
   }
 
-  if (notPossible) return <p role="alert">{notPossible}</p>;
+  if (notPossible) return <p className="notice is-late" role="alert">{notPossible}</p>;
 
   return (
     <>
-      {isDemo && <p role="note">Demo mode: PolicyDesk talks to a stand-in on this computer. Nothing reaches WhatsApp.</p>}
+      {isDemo && <p className="notice" role="note">Demo mode: PolicyDesk talks to a stand-in on this computer. Nothing reaches WhatsApp.</p>}
 
       {connection && <ConnectionState connection={connection} />}
 
@@ -53,7 +53,7 @@ export function WhatsAppSettings({ connection, webhook, notPossible, isDemo }: W
 
       <h3>{connection ? "Change the connection" : "Connect a number"}</h3>
       {!connection && (
-        <p>
+        <p className="notice">
           <strong>Before you connect:</strong> a number that is connected this way stops working in the normal WhatsApp and
           WhatsApp Business apps. Use a separate number, not the one you chat with today.
         </p>
@@ -109,7 +109,7 @@ export function WhatsAppSettings({ connection, webhook, notPossible, isDemo }: W
       </form>
 
       {connection && (
-        <div role="group" aria-label="Disconnect">
+        <div className="confirm" role="group" aria-label="Disconnect">
           <h3>Disconnect</h3>
           {isAsking ? (
             <>
@@ -122,7 +122,7 @@ export function WhatsAppSettings({ connection, webhook, notPossible, isDemo }: W
               </div>
             </>
           ) : (
-            <button type="button" className="button-secondary" onClick={() => setIsAsking(true)}>Disconnect</button>
+            <button type="button" className="quiet-button" onClick={() => setIsAsking(true)}>Disconnect</button>
           )}
         </div>
       )}

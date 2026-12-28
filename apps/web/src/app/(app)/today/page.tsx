@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type CSSProperties } from "react";
 import { formatDay } from "@policydesk/shared/dates";
@@ -8,6 +9,8 @@ import { RibbonChart } from "@/features/today/ribbon-chart";
 import { TodayBoard } from "@/features/today/today-board";
 import { getToday, type Today } from "@/features/today/today-queries.server";
 import { ReminderLine, ReminderLineLoading } from "@/features/reminders/reminder-line";
+
+export const metadata: Metadata = { title: "Today" };
 
 export default async function TodayPage() {
   const [stats, today] = await Promise.all([getFigures(), getToday()]);

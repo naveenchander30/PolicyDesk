@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatDate } from "@policydesk/shared/dates";
@@ -14,6 +15,8 @@ import { fetchPoliciesByClient } from "@/features/policies/policy.queries.server
 import { byDueDate, paymentsToMention } from "@/lib/messages/own-message";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchConnection } from "@/lib/whatsapp/connection";
+
+export const metadata: Metadata = { title: "Client" };
 
 export default async function ClientDetailPage({
   params
@@ -75,7 +78,9 @@ export default async function ClientDetailPage({
       <ClientPaymentSummary policies={policies} />
 
       <section>
-        <h2>WhatsApp messages</h2>
+        <div className="section-heading">
+          <h2>WhatsApp messages</h2>
+        </div>
         <PermissionStatus clientId={id} permission={permission} />
       </section>
     </div>

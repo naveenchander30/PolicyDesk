@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatDate } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
+import { Pager } from "@/components/pager";
 import { OwnMessageButton } from "@/features/messages/own-message-button";
 import { paymentsToMention } from "@/lib/messages/own-message";
 import { MarkPaidButton } from "./mark-paid-button";
@@ -26,8 +27,6 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
     );
   }
 
-  const pageHref = (number: number) => `/payments?view=${view}&page=${number}`;
-
   return (
     <>
       <p className="result-count">
@@ -41,7 +40,7 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
               <th>Client</th>
               <th>Policy</th>
               <th>Due date</th>
-              <th>Amount</th>
+              <th className="amount">Amount</th>
               <th>Status</th>
               <th>{view === "paid" ? "Paid on" : "Actions"}</th>
             </tr>
@@ -61,7 +60,7 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
                     </Link>
                   </td>
                   <td data-label="Due date">{formatDate(payment.due_date)}</td>
-                  <td data-label="Amount">{formatRupees(payment.amount_due)}</td>
+                  <td className="amount" data-label="Amount">{formatRupees(payment.amount_due)}</td>
                   <td data-label="Status">
                     <span className={`payment-status status-${state}`}>{state}</span>
                   </td>
@@ -70,7 +69,7 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
                   ) : (
                     <td className="actions">
                       <MarkPaidButton payment={payment} clientName={client.name} isQuiet={state !== "overdue"} />
-                      <OwnMessageButton client={client} payments={paymentsToMention(policy, [payment])} />
+                      <OwnMessageButton client={client} payments={paymentsToMention(policy, [payment])} isShort />
                     </td>
                   )}
                 </tr>
@@ -80,13 +79,7 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
         </table>
       </div>
 
-      {lastPage > 1 && (
-        <div className="pagination">
-          {page > 1 ? <Link href={pageHref(page - 1)}>‹ Prev</Link> : <a aria-disabled="true">‹ Prev</a>}
-          <span>Page {page} of {lastPage}</span>
-          {page < lastPage ? <Link href={pageHref(page + 1)}>Next ›</Link> : <a aria-disabled="true">Next ›</a>}
-        </div>
-      )}
+      <Pager page={page} lastPage={lastPage} hrefOf={(number) => `/payments?view=${view}&page=${number}`} />
     </>
   );
 }

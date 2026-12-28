@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { WhatsAppHelp } from "@/features/settings/whatsapp-help";
 import { WhatsAppSettings } from "@/features/settings/whatsapp-settings";
@@ -7,12 +8,14 @@ import { fetchCheckedConnection } from "@/lib/whatsapp/connection";
 import { demoUrl } from "@/lib/whatsapp/graph";
 import { hasServerSecret, SECRET_KEY_HELP, verifyToken } from "@/lib/whatsapp/secrets";
 
+export const metadata: Metadata = { title: "Settings" };
+
 export default async function SettingsPage() {
   const saved = await fetchCheckedConnection(await createServerSupabaseClient());
   const isPossible = hasServerSecret();
 
   return (
-    <div>
+    <div className="settings-page">
       <div className="page-header">
         <h1>Settings</h1>
       </div>

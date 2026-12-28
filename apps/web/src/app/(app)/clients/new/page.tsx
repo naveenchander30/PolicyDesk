@@ -1,4 +1,7 @@
+import type { Metadata } from "next";
 import { ClientForm } from "@/features/clients/client-form";
+
+export const metadata: Metadata = { title: "Add client" };
 
 export default async function NewClientPage({
   searchParams

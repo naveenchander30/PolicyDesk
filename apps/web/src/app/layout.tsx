@@ -6,9 +6,14 @@ import { fontVariables } from "./fonts/fonts";
 import { ToastProvider } from "@/components/toast-context";
 import { THEME_CSS } from "@/lib/theme";
 
+const DESCRIPTION = "Clients, policies and premium payments for independent insurance agents";
+
 export const metadata: Metadata = {
-  title: "PolicyDesk",
-  description: "Insurance payment tracking for independent agents"
+  title: { default: "PolicyDesk", template: "%s - PolicyDesk" },
+  description: DESCRIPTION,
+  openGraph: { type: "website", siteName: "PolicyDesk", title: "PolicyDesk", description: DESCRIPTION },
+  // The preview card needs its full address, because other sites load it.
+  metadataBase: process.env.SITE_URL ? new URL(process.env.SITE_URL) : undefined
 };
 
 export const viewport: Viewport = {

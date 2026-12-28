@@ -43,10 +43,10 @@ export function DeleteConversation({ conversationId, name }: { conversationId: s
     });
 
   if (!isAsking) {
-    return <button type="button" className="button-secondary" onClick={() => setIsAsking(true)}>Delete conversation</button>;
+    return <button type="button" className="quiet-button" onClick={() => setIsAsking(true)}>Delete conversation</button>;
   }
   return (
-    <div role="group" aria-label="Delete conversation">
+    <div className="confirm" role="group" aria-label="Delete conversation">
       <p>
         Delete all messages and files with {name} from PolicyDesk? This cannot be undone. The client keeps their copy, and the
         record of permissions stays.
