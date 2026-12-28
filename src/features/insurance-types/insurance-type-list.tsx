@@ -26,24 +26,26 @@ export function InsuranceTypeList({ types }: InsuranceTypeListProps) {
           Add Insurance Type
         </Link>
       </div>
-      <table>
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {types.map((type) => (
-            <tr key={type.id}>
-              <td>{type.name}</td>
-              <td className="actions">
-                <Link href={`/insurance-types/${type.id}/edit`}>Edit</Link>
-              </td>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Actions</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {types.map((type) => (
+              <tr key={type.id}>
+                <td className="long-text" data-label="Name">{type.name}</td>
+                <td className="actions">
+                  <Link href={`/insurance-types/${type.id}/edit`}>Edit</Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

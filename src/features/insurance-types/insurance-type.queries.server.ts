@@ -1,4 +1,5 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { fetchOne } from "@/lib/database";
 import { InsuranceType } from "./insurance-type.types";
 
 export async function fetchInsuranceTypes(): Promise<InsuranceType[]> {
@@ -12,14 +13,7 @@ export async function fetchInsuranceTypes(): Promise<InsuranceType[]> {
   return data || [];
 }
 
-export async function fetchInsuranceType(id: string): Promise<InsuranceType> {
+export async function fetchInsuranceType(id: string): Promise<InsuranceType | null> {
   const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("insurance_types")
-    .select("*")
-    .eq("id", id)
-    .single();
-
-  if (error) throw error;
-  return data;
+  return fetchOne(supabase.from("insurance_types").select("*").eq("id", id).maybeSingle());
 }
