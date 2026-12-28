@@ -1,0 +1,140 @@
+import { generateKeyPairSync } from "node:crypto";
+import { type BrowserContext, expect, test } from "@playwright/test";
+import { AGENT, answerRenewals, CLIENT, createToken, POLICY } from "./fake-supabase";
+import { signIn } from "./sign-in";
+
+const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const decode = (text: string) => JSON.parse(Buffer.from(text, "base64url").toString());
+
+async function sessionCookie(context: BrowserContext) {
+  const cookies = await context.cookies();
+  return cookies.find(({ name }) => name.endsWith("-auth-token"))!;
+}
+
+async function readSession(context: BrowserContext) {
+  return decode((await sessionCookie(context)).value.replace("base64-", ""));
+}
+
+async function changeSession(context: BrowserContext, changes: object) {
+  const value = `base64-${encode({ ...(await readSession(context)), ...changes })}`;
+  await context.addCookies([{ ...(await sessionCookie(context)), value }]);
+}
+
+test("signing in shows the agent's records", async ({ page }) => {
+  await page.goto("/login");
+  await signIn(page);
+  await expect(page).toHaveURL("/dashboard");
+
+  await page.getByRole("link", { name: "Clients", exact: true }).click();
+  await expect(page.getByRole("main")).toContainText(CLIENT.name);
+});
+
+test("a wrong password shows the reason", async ({ page }) => {
+  await page.goto("/login");
+  await signIn(page, "wrong-password");
+
+  await expect(page.getByText("Invalid login credentials")).toBeVisible();
+  await expect(page).toHaveURL("/login");
+});
+
+test("a signed-out visitor returns to the page they asked for", async ({ page }) => {
+  await page.goto("/payments?view=overdue");
+  await expect(page).toHaveURL(/\/login\?/);
+
+  await signIn(page);
+  await expect(page).toHaveURL("/payments?view=overdue");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Payments");
+});
+
+test("nothing works without signing in", async ({ page }) => {
+  for (const path of [
+    "/dashboard",
+    "/clients",
+    `/clients/${CLIENT.id}`,
+    "/policies",
+    `/policies/${POLICY.id}`,
+    "/payments",
+    "/insurance-types",
+    "/insurance-types/new"
+  ]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(`/login?redirect=${encodeURIComponent(path)}`);
+  }
+
+  const reminders = await page.request.post("/api/reminders/send");
+  expect(reminders.status()).toBe(401);
+});
+
+test("an edited session cookie does not get in", async ({ page, context }) => {
+  await page.goto("/login");
+  await signIn(page);
+  await expect(page).toHaveURL("/dashboard");
+
+  const session = await readSession(context);
+
+  async function openWith(token: string) {
+    await changeSession(context, { access_token: token });
+    await page.goto("/clients");
+  }
+
+  // Taking the cookie apart and putting it together again changes nothing, so
+  // what keeps the others out is the edit.
+  await openWith(session.access_token);
+  await expect(page).toHaveURL("/clients");
+
+  const [header, claims, signature] = session.access_token.split(".");
+  const someoneElse = { ...decode(claims), sub: AGENT.id.replace("1", "2") };
+  for (const forged of [
+    `${header}.${encode(someoneElse)}.${signature}`,
+    `${encode({ alg: "none", typ: "JWT" })}.${encode(someoneElse)}.`,
+    createToken(someoneElse, generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey)
+  ]) {
+    await openWith(forged);
+    await expect(page).toHaveURL("/login?redirect=%2Fclients");
+
+    const reminders = await page.request.post("/api/reminders/send");
+    expect(reminders.status()).toBe(401);
+  }
+});
+
+test("signing out ends access, also with the Back button", async ({ page, context }) => {
+  await page.goto("/clients");
+  await signIn(page);
+  await expect(page.getByRole("main")).toContainText(CLIENT.name);
+  await page.getByRole("link", { name: "Policies", exact: true }).click();
+  await expect(page).toHaveURL("/policies");
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  expect(await context.cookies()).toEqual([]);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByText(POLICY.policy_number)).toHaveCount(0);
+
+  await page.goto("/clients");
+  await expect(page).toHaveURL(/\/login\?/);
+});
+
+test("a signed-in agent stays signed in while the server does not answer", async ({ page, context }) => {
+  await page.goto("/login");
+  await signIn(page);
+  await expect(page).toHaveURL("/dashboard");
+
+  // The session has to be renewed, which only the server can do.
+  await changeSession(context, { expires_at: Math.floor(Date.now() / 1000) - 60 });
+  await answerRenewals(false);
+  try {
+    const response = await page.goto("/clients");
+    expect(response!.status()).toBe(503);
+    await expect(page).toHaveURL("/clients");
+    await expect(page.getByRole("heading")).toHaveText("Could not reach the server");
+    await expect(page.getByText("You are still signed in.")).toBeVisible();
+  } finally {
+    await answerRenewals(true);
+  }
+
+  await page.getByRole("link", { name: "Try again" }).click();
+  await expect(page.getByRole("main")).toContainText(CLIENT.name);
+  await expect(page).toHaveURL("/clients");
+});
