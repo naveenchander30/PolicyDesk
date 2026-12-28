@@ -19,6 +19,9 @@ export const SUPABASE_URL = `http://localhost:${PORT}`;
 export const WHATSAPP_URL = `http://localhost:${FIRST_PORT + 2}`;
 export const PUBLIC_KEY = "public-key-of-the-stand-in";
 export const AGENT = { id: "a0000000-0000-4000-8000-000000000001", email: "agent@example.test", password: "right-password" };
+/** Starts without any records, and shares none with the other tests. */
+export const NEW_AGENT = { id: "a0000000-0000-4000-8000-000000000002", email: "new@example.test", password: "another-password" };
+const AGENTS = [AGENT, NEW_AGENT];
 
 const created_at = "2026-05-26T10:00:00+00:00";
 
@@ -61,6 +64,7 @@ async function startDatabase() {
   await project.createProject({ open: false });
   await project.db.query("insert into auth.users (id, email) values ($1, $2)", [AGENT.id, AGENT.email]);
   for (const file of MIGRATIONS.slice(1)) await project.runInSqlEditor(file);
+  await project.db.query("insert into auth.users (id, email) values ($1, $2)", [NEW_AGENT.id, NEW_AGENT.email]);
 
   const asAgent = project.requestsAs("authenticated", AGENT.id);
   for (const [table, rows] of Object.entries({
@@ -103,7 +107,8 @@ export default async function startFakeSupabase() {
   let renewalsAnswered = true;
   const { db, api } = await startDatabase();
   const whatsApp = await startStandIn(FIRST_PORT + 2, { delayMs: 200, isNew: true });
-  const user = { id: AGENT.id, aud: "authenticated", role: "authenticated", email: AGENT.email, created_at };
+  const userOf = ({ id, email }: { id: string; email: string }) => ({ id, aud: "authenticated", role: "authenticated", email, created_at });
+  const refreshTokenOf = ({ id }: { id: string }) => (id === AGENT.id ? REFRESH_TOKEN : `${REFRESH_TOKEN}-${id}`);
 
   const server = createServer(async (request, response) => {
     const { pathname, searchParams } = new URL(request.url!, SUPABASE_URL);
@@ -134,26 +139,28 @@ export default async function startFakeSupabase() {
 
     if (pathname === "/auth/v1/token") {
       const { email, password, refresh_token } = JSON.parse(body);
-      if (searchParams.get("grant_type") === "refresh_token") {
-        if (!renewalsAnswered) return; // The request stays open, as when a server is stuck.
-        if (refresh_token !== REFRESH_TOKEN) {
+      const isRenewal = searchParams.get("grant_type") === "refresh_token";
+      const agent = AGENTS.find((one) => (isRenewal ? refresh_token === refreshTokenOf(one) : email === one.email && password === one.password));
+      if (isRenewal && !renewalsAnswered) return; // The request stays open, as when a server is stuck.
+      if (!agent) {
+        if (isRenewal) {
           return answer(400, { code: 400, error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" });
         }
-      } else if (email !== AGENT.email || password !== AGENT.password) {
         return answer(400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
       }
       const expires_in = 3600;
       const expires_at = Math.floor(Date.now() / 1000) + expires_in;
-      const access_token = createToken({ sub: AGENT.id, role: "authenticated", exp: expires_at }, privateKey);
-      return answer(200, { access_token, token_type: "bearer", expires_in, expires_at, refresh_token: REFRESH_TOKEN, user });
+      const access_token = createToken({ sub: agent.id, role: "authenticated", exp: expires_at }, privateKey);
+      return answer(200, { access_token, token_type: "bearer", expires_in, expires_at, refresh_token: refreshTokenOf(agent), user: userOf(agent) });
     }
 
     const token = request.headers.authorization?.replace("Bearer ", "") ?? "";
     const isVisitor = token === PUBLIC_KEY;
     if (!isVisitor && !isGenuine(token, publicKey)) return answer(401, { message: "Not a token of this project" });
 
-    if (!isVisitor && pathname === "/auth/v1/user") return answer(200, user);
-    if (!isVisitor && pathname === "/auth/v1/logout") return answer(204);
+    const agent = isVisitor ? null : AGENTS.find(({ id }) => id === JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).sub)!;
+    if (agent && pathname === "/auth/v1/user") return answer(200, userOf(agent));
+    if (agent && pathname === "/auth/v1/logout") return answer(204);
     if (!pathname.startsWith("/rest/v1/")) return answer(404, { message: "Not part of the stand-in" });
 
     const reply = await api.handle(
@@ -162,7 +169,7 @@ export default async function startFakeSupabase() {
         headers: request.headers as Record<string, string>,
         body: body || undefined
       }),
-      isVisitor ? { role: "anon" } : { role: "authenticated", id: AGENT.id }
+      agent ? { role: "authenticated", id: agent.id } : { role: "anon" }
     );
     response.writeHead(reply.status, {
       ...Object.fromEntries(reply.headers),

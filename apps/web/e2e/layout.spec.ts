@@ -13,6 +13,11 @@ const OTHER_PAGES = [
   `/policies/${POLICY.id}/payments/new`,
   "/insurance-types/new",
   `/insurance-types/${INSURANCE_TYPE.id}/edit`,
+  `/policies/${POLICY.id}/payments/d0000000-0000-4000-8000-000000000000/edit`,
+  "/import",
+  "/due",
+  "/commission",
+  "/commission/rates",
   "/reminders",
   "/settings"
 ];
