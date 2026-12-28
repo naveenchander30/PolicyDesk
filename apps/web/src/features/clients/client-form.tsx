@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@policydesk/shared/errors";
 import { newId } from "@/lib/new-id";
 import { createClientFromBrowser, updateClientFromBrowser } from "./client.queries";
 import { Client } from "./client.types";

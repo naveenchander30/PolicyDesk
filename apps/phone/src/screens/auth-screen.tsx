@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { useTheme } from "react-native-paper";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@policydesk/shared/errors";
 import { supabase } from "@/lib/supabase";
 
 type FormErrors = {

@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { getAuthErrors, safeRedirectPath } from "@/lib/auth/auth";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@policydesk/shared/errors";
 
 type ValidationErrors = {
   email?: string;

@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useRef, useState } from "react";
 import { AppState, StyleSheet, View } from "react-native";
 import { ActivityIndicator, ProgressBar } from "react-native-paper";
 import { useFocusEffect } from "@react-navigation/native";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@policydesk/shared/errors";
 import { withinLimit } from "@/lib/within-limit";
 import { Problem } from "./problem";
 

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@policydesk/shared/errors";
 import { newId } from "@/lib/new-id";
 import { createInsuranceTypeFromBrowser, updateInsuranceTypeFromBrowser } from "./insurance-type.queries";
 import { InsuranceType } from "./insurance-type.types";

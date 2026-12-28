@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { AmountField } from "@/components/amount-field";
 import { PolicyWithDetails } from "@/features/policies/policy.types";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@policydesk/shared/errors";
 import { AMOUNT_HELP, parseRupees } from "@policydesk/shared/money";
 import { newId } from "@/lib/new-id";
 import { createPaymentFromBrowser } from "./payment.queries";

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { useToast } from "@/components/toast-context";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@policydesk/shared/errors";
 import { formatRupees } from "@policydesk/shared/money";
 import { markPaymentPaid, undoMarkPaid } from "./payment.queries";
 import { Payment } from "./payment.types";

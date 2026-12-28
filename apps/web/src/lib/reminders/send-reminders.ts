@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@policydesk/shared/errors";
 import { lastDueDay, planReminders, type Reminder, type ReminderPayment, type ReminderPlan } from "./reminder-rules";
 import { sendWhatsAppMessage, TEMPLATE_NAME } from "./whatsapp";
 

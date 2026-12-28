@@ -2,7 +2,7 @@ import { type ReactNode, useState } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 import { Button } from "react-native-paper";
 import { useNavigation, useRoute } from "@react-navigation/native";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@policydesk/shared/errors";
 import { withinLimit } from "@/lib/within-limit";
 import { Problem } from "./problem";
 

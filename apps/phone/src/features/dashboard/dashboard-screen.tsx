@@ -3,7 +3,7 @@ import { Animated, Pressable, RefreshControl, ScrollView, StyleSheet, View } fro
 import { Button, Card, Chip, Snackbar, Text, useTheme } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Loaded, useLoad } from "@/components/load";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@policydesk/shared/errors";
 import { signOut } from "@/lib/supabase";
 import { useAppNavigation } from "@/navigation/routes";
 import { fetchDashboardStats } from "./dashboard.queries";

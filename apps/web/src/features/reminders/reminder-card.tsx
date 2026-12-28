@@ -1,4 +1,4 @@
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@policydesk/shared/errors";
 import { fetchReminderPlan } from "@/lib/reminders/send-reminders";
 import { isWhatsAppConfigured, NOT_CONFIGURED } from "@/lib/reminders/whatsapp";
 import { createServerSupabaseClient } from "@/lib/supabase/server";

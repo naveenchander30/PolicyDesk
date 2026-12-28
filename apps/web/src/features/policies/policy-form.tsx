@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { AmountField } from "@/components/amount-field";
 import { InsuranceType } from "@/features/insurance-types/insurance-type.types";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@policydesk/shared/errors";
 import { AMOUNT_HELP, parseRupees } from "@policydesk/shared/money";
 import { newId } from "@/lib/new-id";
 import { createPolicyFromBrowser, updatePolicyFromBrowser } from "./policy.queries";
