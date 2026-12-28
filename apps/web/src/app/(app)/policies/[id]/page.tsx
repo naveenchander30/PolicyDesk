@@ -7,6 +7,7 @@ import { currentPayment, policyFacts, rosetteInWords } from "@policydesk/shared/
 import { Rosette } from "@/components/rosette";
 import { OwnMessageButton } from "@/features/messages/own-message-button";
 import { fetchPaymentsByPolicy } from "@/features/payments/payment.queries.server";
+import { PaymentHistory } from "@/features/payments/payment-history";
 import { PaymentList } from "@/features/payments/payment-list";
 import { fetchPolicy } from "@/features/policies/policy.queries.server";
 import { paymentsToMention } from "@/lib/messages/own-message";
@@ -94,6 +95,7 @@ export default async function PolicyDetailPage({
           <Link href={`/policies/${id}/payments/new`} className="button button-secondary">Add payment</Link>
         </div>
         <PaymentList payments={payments} policy={policy} />
+        <PaymentHistory policyId={id} payments={payments} />
       </section>
     </div>
   );

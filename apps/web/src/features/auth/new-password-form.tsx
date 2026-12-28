@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { PasswordField } from "@/components/field";
+import { answerOf } from "@/lib/api";
 import { FORGOT_PAGE, PASSWORD_HELP } from "@/lib/auth/recovery";
-import { newPasswordError, post } from "./auth-requests";
+import { newPasswordError } from "./new-password";
 
 type Changed = { email: string; othersSignedOut: boolean };
 
@@ -22,10 +23,10 @@ export function NewPasswordForm() {
 
     setFailure(null);
     setIsSaving(true);
-    const { status, answer } = await post<Changed>("/api/auth/password", { password });
+    const { status, answer, error } = await answerOf<Changed>("/api/auth/password", "POST", { password });
     setIsSaving(false);
-    if (status === 200) setChanged(answer);
-    else setFailure({ status, error: answer.error! });
+    if (error) setFailure({ status, error });
+    else setChanged(answer);
   }
 
   if (changed) {

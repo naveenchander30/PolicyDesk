@@ -17,6 +17,8 @@ export function fakeDataApi(tables: Record<string, Row[]>) {
   const api = {
     tables,
     requests: [] as { method: string; table: string; body?: Row }[],
+    /** Functions of the database, by name. Each gets the values it is called with. */
+    functions: {} as Record<string, (values: Row) => unknown>,
     /** While set, every request gets this answer instead. */
     failure: null as { status: number; body: string } | null,
     /** While true, a new row is saved but the answer never arrives. */
@@ -35,8 +37,13 @@ export function fakeDataApi(tables: Record<string, Row[]>) {
 
     if (api.failure) return new Response(method === "HEAD" ? null : api.failure.body, { status: api.failure.status });
 
+    if (pathname.includes("/rpc/")) {
+      if (!api.functions[table]) throw new Error(`The fake data API does not know the function "${table}".`);
+      return Response.json(api.functions[table](body ?? {}) ?? null);
+    }
+
     const filters = [...searchParams].filter(([name]) => !NOT_FILTERS.includes(name));
-    if (filters.some(([name, value]) => name === "id" && !/^eq\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value))) {
+    if (filters.some(([name, value]) => name === "id" && !/^(in\.\(|eq\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$)/.test(value))) {
       return Response.json({ code: "22P02", message: "invalid input syntax for type uuid" }, { status: 400 });
     }
 
@@ -52,6 +59,8 @@ export function fakeDataApi(tables: Record<string, Row[]>) {
 
     const found = api.tables[table].filter((row) => filters.every(([name, value]) => matches(row, name, value)));
     if (method === "PATCH") found.forEach((row) => Object.assign(row, body));
+
+    if (method === "DELETE") api.tables[table] = api.tables[table].filter((row) => !found.includes(row));
 
     const order = searchParams.get("order");
     if (order) found.sort((a, b) => compare(a, b, order));
@@ -82,7 +91,8 @@ function matches(row: Row, name: string, condition: string): boolean {
     });
   }
 
-  const [operator, wanted] = condition.split(".");
+  const dot = condition.indexOf(".");
+  const [operator, wanted] = [condition.slice(0, dot), condition.slice(dot + 1)];
   const value = row[name];
   if (operator === "is") return value == null;
   // As in the database, nothing is equal to, different from, before or after an empty value.
@@ -90,6 +100,8 @@ function matches(row: Row, name: string, condition: string): boolean {
   if (operator === "eq") return String(value) === wanted;
   if (operator === "neq") return String(value) !== wanted;
   if (operator === "lt") return String(value) < wanted;
+  if (operator === "in") return wanted.slice(1, -1).split(",").includes(String(value));
+  if (operator === "lte") return String(value) <= wanted;
   if (operator === "gte") return String(value) >= wanted;
   throw new Error(`The fake data API does not know the filter "${operator}".`);
 }

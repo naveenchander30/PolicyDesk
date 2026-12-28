@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { Field } from "@/components/field";
+import { answerOf } from "@/lib/api";
 import { validateEmail } from "@/lib/auth/auth";
 import { LINK_INVALID } from "@/lib/auth/recovery";
-import { post } from "./auth-requests";
 
 /** Asks for the emailed link. Whatever comes back never says whether the account exists. */
 export function ForgotPasswordForm({ isLinkInvalid }: { isLinkInvalid: boolean }) {
@@ -20,10 +20,10 @@ export function ForgotPasswordForm({ isLinkInvalid }: { isLinkInvalid: boolean }
 
     setError(null);
     setIsSending(true);
-    const { status, answer } = await post<{ message: string }>("/api/auth/forgot-password", { email: email.trim() });
+    const { answer, error } = await answerOf<{ message: string }>("/api/auth/forgot-password", "POST", { email: email.trim() });
     setIsSending(false);
-    if (status === 200) setSent(answer.message ?? null);
-    else setError(answer.error ?? null);
+    if (error) setError(error);
+    else setSent(answer.message ?? null);
   }
 
   return (

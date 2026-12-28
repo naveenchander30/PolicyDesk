@@ -1,5 +1,5 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { fetchCount } from "@/lib/database";
+import { fetchCount, fetchOne } from "@/lib/database";
 import { dayInIndia } from "@policydesk/shared/dates";
 import { Payment, PaymentView, PaymentWithPolicy } from "./payment.types";
 
@@ -25,6 +25,11 @@ export async function fetchPaymentsByPolicy(policyId: string): Promise<Payment[]
 
   if (error) throw error;
   return data || [];
+}
+
+export async function fetchPayment(id: string): Promise<Payment | null> {
+  const supabase = await createServerSupabaseClient();
+  return fetchOne(supabase.from("payments").select("*").eq("id", id).maybeSingle());
 }
 
 /** One page of a view. A page past the end, for example after its last payment was marked as paid, gives the last one. */

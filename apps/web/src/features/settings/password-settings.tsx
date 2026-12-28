@@ -4,7 +4,7 @@ import { type FormEvent, useState } from "react";
 import { errorMessage } from "@policydesk/shared/errors";
 import { PasswordField } from "@/components/field";
 import { useToast } from "@/components/toast-context";
-import { newPasswordError } from "@/features/auth/auth-requests";
+import { newPasswordError } from "@/features/auth/new-password";
 import { PASSWORD_HELP, refusedPassword } from "@/lib/auth/recovery";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 
