@@ -2,11 +2,9 @@ import { useEffect, useState, useRef } from "react";
 import { View, ScrollView, StyleSheet, Animated, RefreshControl } from "react-native";
 import { Card, Text, Button, ActivityIndicator, Snackbar, useTheme, Chip } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { createSupabaseClient } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 import { API_BASE_URL } from "@/lib/config";
 import { useDashboardStats } from "./use-dashboard-stats";
-
-const supabase = createSupabaseClient();
 
 export default function DashboardScreen() {
   const { totalClients, totalPolicies, pendingPayments, paidThisMonth, loading, refetch } = useDashboardStats();

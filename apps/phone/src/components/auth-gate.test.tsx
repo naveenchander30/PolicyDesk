@@ -2,14 +2,14 @@ import { render, screen, waitFor } from "@testing-library/react-native";
 import { AuthGate } from "./auth-gate";
 
 jest.mock("@/lib/supabase", () => ({
-  createSupabaseClient: () => ({
+  supabase: {
     auth: {
       getSession: jest.fn().mockResolvedValue({ data: { session: null } }),
       onAuthStateChange: jest.fn(() => ({
         data: { subscription: { unsubscribe: jest.fn() } },
       })),
     },
-  }),
+  },
 }));
 
 jest.mock("@/navigation/app-navigator", () => ({

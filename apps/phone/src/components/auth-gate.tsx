@@ -2,11 +2,9 @@ import { useEffect, useState } from "react";
 import { View, ActivityIndicator, StyleSheet } from "react-native";
 import { useTheme } from "react-native-paper";
 import { Session } from "@supabase/supabase-js";
-import { createSupabaseClient } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 import { AuthScreen } from "@/screens/auth-screen";
 import AppNavigator from "@/navigation/app-navigator";
-
-const supabase = createSupabaseClient();
 
 export function AuthGate() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);

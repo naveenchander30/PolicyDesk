@@ -1,8 +1,6 @@
-import { createSupabaseClient } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 import { Client, ClientInput } from "./client.types";
 import { ClientPaymentSummary, PolicyPaymentSummary } from "./client-payment.types";
-
-const supabase = createSupabaseClient();
 
 export async function fetchClientPaymentSummary(clientId: string): Promise<ClientPaymentSummary> {
   const { data: policies, error } = await supabase

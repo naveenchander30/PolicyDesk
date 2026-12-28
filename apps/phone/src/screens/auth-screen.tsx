@@ -8,9 +8,7 @@ import {
   View,
 } from "react-native";
 import { useTheme } from "react-native-paper";
-import { createSupabaseClient } from "@/lib/supabase";
-
-const supabase = createSupabaseClient();
+import { supabase } from "@/lib/supabase";
 
 type ValidationErrors = {
   email?: string;

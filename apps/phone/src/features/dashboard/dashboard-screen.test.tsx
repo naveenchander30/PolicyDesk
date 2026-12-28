@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react-native";
 import DashboardScreen from "./dashboard-screen";
 
 jest.mock("@/lib/supabase", () => ({
-  createSupabaseClient: () => ({
+  supabase: {
     from: () => ({
       select: () => ({
         eq: () => ({
@@ -13,7 +13,7 @@ jest.mock("@/lib/supabase", () => ({
       }),
     }),
     auth: { signOut: jest.fn() },
-  }),
+  },
 }));
 
 jest.mock("react-native-safe-area-context", () => ({

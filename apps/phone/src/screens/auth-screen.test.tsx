@@ -2,11 +2,11 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { AuthScreen } from "./auth-screen";
 
 jest.mock("@/lib/supabase", () => ({
-  createSupabaseClient: () => ({
+  supabase: {
     auth: {
       signInWithPassword: jest.fn().mockResolvedValue({ error: null }),
     },
-  }),
+  },
 }));
 
 describe("AuthScreen", () => {

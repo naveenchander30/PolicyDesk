@@ -1,7 +1,5 @@
 import { useState, useCallback } from "react";
-import { createSupabaseClient } from "@/lib/supabase";
-
-const supabase = createSupabaseClient();
+import { supabase } from "@/lib/supabase";
 
 export interface DashboardStats {
   totalClients: number;

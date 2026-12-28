@@ -1,7 +1,5 @@
-import { createSupabaseClient } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 import { Payment, PaymentInput } from "./payment.types";
-
-const supabase = createSupabaseClient();
 
 export async function fetchPayments(): Promise<Payment[]> {
   const { data, error } = await supabase.from("payments").select("*").order("due_date", { ascending: false });

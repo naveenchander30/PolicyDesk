@@ -4,7 +4,7 @@ import PolicyFormScreen from "./policy-form-screen";
 const mockGoBack = jest.fn();
 
 jest.mock("@/lib/supabase", () => ({
-  createSupabaseClient: () => ({
+  supabase: {
     from: () => ({
       select: () => ({
         order: () => Promise.resolve({ data: [], error: null }),
@@ -25,7 +25,7 @@ jest.mock("@/lib/supabase", () => ({
         }),
       }),
     }),
-  }),
+  },
 }));
 
 jest.mock("@react-navigation/native", () => {

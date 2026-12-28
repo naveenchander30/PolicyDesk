@@ -1,7 +1,5 @@
-import { createSupabaseClient } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 import { Policy, PolicyInput, PolicyWithDetails } from "./policy.types";
-
-const supabase = createSupabaseClient();
 
 export async function fetchPolicies(): Promise<PolicyWithDetails[]> {
   const { data, error } = await supabase
