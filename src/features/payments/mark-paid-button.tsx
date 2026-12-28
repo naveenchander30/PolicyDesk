@@ -27,27 +27,38 @@ export function MarkPaidButton({ payment, clientName }: MarkPaidButtonProps) {
   function handleMarkPaid() {
     startSaving(async () => {
       try {
-        if (await markPaymentPaid(payment)) {
-          addToast(`Marked ${what} as paid.`, "success", { label: "Undo", onClick: handleUndo });
+        const paidOn = await markPaymentPaid(payment);
+        if (paidOn) {
+          addToast(`Marked ${what} as paid.`, "success", { label: "Undo", onClick: () => handleUndo(paidOn) });
         } else {
           addToast("This payment was already marked as paid.", "info");
         }
         router.refresh();
       } catch (error) {
-        addToast(`Could not mark ${what} as paid. ${errorMessage(error)}`, "error");
+        // Without an answer from the database it may have been saved all the same.
+        const refused = Boolean((error as { code?: string }).code);
+        addToast(
+          refused
+            ? `Could not mark ${what} as paid. ${errorMessage(error)}`
+            : `Not sure whether ${what} was marked as paid. ${errorMessage(error)} Pressing "Mark paid" again is safe.`,
+          "error"
+        );
       }
     });
   }
 
-  async function handleUndo() {
+  async function handleUndo(paidOn: string) {
     try {
-      await undoMarkPaid(payment);
-      addToast(`Undone. ${what} is unpaid again.`, "success");
+      if (await undoMarkPaid(payment, paidOn)) {
+        addToast(`Undone. ${what} is unpaid again.`, "success");
+      } else {
+        addToast("Not undone, because this payment was changed in the meantime.", "info");
+      }
       router.refresh();
     } catch (error) {
       addToast(`Could not undo. ${what} is still marked as paid. ${errorMessage(error)}`, "error", {
         label: "Try again",
-        onClick: handleUndo
+        onClick: () => handleUndo(paidOn)
       });
     }
   }
