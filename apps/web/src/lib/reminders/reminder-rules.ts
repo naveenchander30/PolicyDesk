@@ -1,4 +1,4 @@
-import { amountOwed } from "@/features/payments/payment-status";
+import { amountOwed } from "@policydesk/shared/payment-status";
 import { addDays, dayInIndia, formatDate } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { formatDate } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
 import { MarkPaidButton } from "./mark-paid-button";
-import { paymentState } from "./payment-status";
+import { paymentState } from "@policydesk/shared/payment-status";
 import { fetchPaymentPage } from "./payment.queries.server";
 import { PaymentView } from "./payment.types";
 

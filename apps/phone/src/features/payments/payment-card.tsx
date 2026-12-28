@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { Button, Card, Text, useTheme } from "react-native-paper";
 import { formatDate } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
-import { paymentState } from "./payment-status";
+import { paymentState } from "@policydesk/shared/payment-status";
 import { Payment } from "./payment.types";
 import type { useMarkPaid } from "./use-mark-paid";
 

@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet } from "react-native";
 import { Button, Card, List, Text, useTheme } from "react-native-paper";
 import { Loaded, useLoad } from "@/components/load";
 import { formatRupees } from "@policydesk/shared/money";
-import { amountOwed } from "@/features/payments/payment-status";
+import { amountOwed } from "@policydesk/shared/payment-status";
 import { policyLabel } from "@/features/policies/policy-label";
 import { useAppNavigation, useAppRoute } from "@/navigation/routes";
 import { fetchClient } from "./client.queries";

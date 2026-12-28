@@ -1,4 +1,4 @@
-import { amountOwed } from "@/features/payments/payment-status";
+import { amountOwed } from "@policydesk/shared/payment-status";
 import { PolicyWithPayments } from "@/features/policies/policy.types";
 import { formatRupees } from "@policydesk/shared/money";
 
