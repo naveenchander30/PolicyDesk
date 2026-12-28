@@ -121,10 +121,11 @@ test("a signed-in agent stays signed in while the server does not answer", async
   await signIn(page);
   await expect(page).toHaveURL("/dashboard");
 
-  // The session has to be renewed, which only the server can do.
-  await changeSession(context, { expires_at: Math.floor(Date.now() / 1000) - 60 });
   await answerRenewals(false);
   try {
+    // The session has to be renewed, which only the server can do. It stops
+    // answering first, or a link loading in the background could still renew it.
+    await changeSession(context, { expires_at: Math.floor(Date.now() / 1000) - 60 });
     const response = await page.goto("/clients");
     expect(response!.status()).toBe(503);
     await expect(page).toHaveURL("/clients");
