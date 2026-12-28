@@ -222,7 +222,7 @@ describe("sending reminders", () => {
 
   it("skips clients who said stop or were never asked", async () => {
     await app.asA("insert into message_permissions (client_id, allowed, source) values ($1, false, 'phone_call')", [ids.asha]);
-    await app.asA("delete from message_permissions where client_id = $1", [ids.ravi]);
+    await app.admin("delete from message_permissions where client_id = $1", [ids.ravi]);
     expect(await press("asha", "ravi", "meena")).toEqual({ sent: 1, failed: [], skipped: 2 });
     expect(reached.map(({ to }) => to)).toEqual(["+919876501234"]);
   });

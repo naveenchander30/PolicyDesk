@@ -74,11 +74,24 @@ export async function fetchPermission(clientId: string): Promise<Permission | nu
   );
 }
 
-export async function fetchChatClient(id: string): Promise<ChatClient | null> {
+/** What counts for a chat, which can come from another number than the client's own. */
+async function fetchChatPermission(conversationId: string): Promise<Permission | null> {
+  const supabase = await createServerSupabaseClient();
+  return fetchOne<Permission>(
+    supabase
+      .from("conversation_permissions")
+      .select("allowed, source, note, recorded_at")
+      .eq("conversation_id", conversationId)
+      .maybeSingle()
+  );
+}
+
+/** The client of a conversation. */
+export async function fetchChatClient(id: string, conversationId: string): Promise<ChatClient | null> {
   const [client, policies, permission] = await Promise.all([
     fetchClient(id),
     fetchPoliciesByClient(id),
-    fetchPermission(id)
+    fetchChatPermission(conversationId)
   ]);
   if (!client) return null;
 

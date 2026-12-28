@@ -38,7 +38,7 @@ export default async function ConversationPage({
     fetchConnection(await createServerSupabaseClient()),
     fetchConversations(filter),
     fetchMessages(id, messageLimit),
-    talk.client_id ? fetchChatClient(talk.client_id) : null,
+    talk.client_id ? fetchChatClient(talk.client_id, talk.id) : null,
     talk.client_id ? [] : clientOptions(talk)
   ]);
 

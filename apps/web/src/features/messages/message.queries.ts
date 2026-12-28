@@ -39,25 +39,11 @@ export async function markRead(conversationId: string) {
 
 /** Records whose conversation this is. "null" goes back to finding the client by number. */
 export async function linkClient(conversationId: string, clientId: string | null) {
-  const supabase = createBrowserSupabaseClient();
-  const { data, error } = await supabase
+  const { error } = await createBrowserSupabaseClient()
     .from("conversations")
     .update({ client_id: clientId })
-    .eq("id", conversationId)
-    .select("contact_user_id")
-    .single();
+    .eq("id", conversationId);
   if (error) throw error;
-
-  // Someone who hides their number may have said "stop" before anybody knew
-  // which client it was.
-  if (clientId && data.contact_user_id) {
-    const permissions = await supabase
-      .from("message_permissions")
-      .update({ client_id: clientId })
-      .eq("contact_user_id", data.contact_user_id)
-      .is("client_id", null);
-    if (permissions.error) throw permissions.error;
-  }
 }
 
 export async function recordPermission(clientIds: string[], allowed: boolean, source: string, note: string) {

@@ -162,6 +162,63 @@ describe("messages", () => {
     expect(await answers()).toMatchObject({ [asha]: true });
   });
 
+  describe("a STOP", () => {
+    const OTHER = "+918888888888";
+    const allowed = async (id: string = asha) =>
+      (await asA("select allowed from client_permissions where client_id = $1", [id]))[0]?.allowed;
+    const chatAllowed = async () => (await asA("select allowed from conversation_permissions"))[0]?.allowed;
+    const agree = (at: string) =>
+      asA("insert into message_permissions (client_id, allowed, source, recorded_at) values ($1, true, 'in_person', $2)", [asha, at]);
+    const stop = (facts: object = {}) => deliver("a", [message({ body: "STOP", allowed: false, ...facts })]);
+
+    it("from an unknown number counts for the client it is linked to", async () => {
+      await agree("2026-12-21T06:00:00Z");
+      await stop({ phone: OTHER });
+      expect(await allowed()).toBe(true);
+      expect(await chatAllowed()).toBe(false);
+      await asA("update conversations set client_id = $1", [asha]);
+      expect(await allowed()).toBe(false);
+
+      // It also outlives the conversation, and does not beat a later answer.
+      await asA("delete from conversations");
+      expect(await allowed()).toBe(false);
+      await agree("2026-12-23T06:00:00Z");
+      expect(await allowed()).toBe(true);
+    });
+
+    it("counts for the chat it came from, also when the client is known by another number", async () => {
+      await deliver("a", [message({ phone: OTHER })]);
+      await asA("update conversations set client_id = $1", [asha]);
+      await agree("2026-12-22T06:01:00Z");
+      expect(await chatAllowed()).toBe(true);
+      await stop({ id: "wamid.2", phone: OTHER, at: "2026-12-22T06:05:00Z" });
+      expect([await chatAllowed(), await allowed()]).toEqual([false, false]);
+    });
+
+    it("stays when the client's number is changed", async () => {
+      const [ravi] = await asA("insert into clients (name, phone) values ('Ravi', '09876543210') returning id");
+      await stop();
+      await asA("update clients set phone = '88888 88888'");
+      expect(await allowed()).toBe(false);
+      expect(await allowed(ravi.id as string)).toBe(false);
+    });
+
+    it("from someone who hid their number counts once the number is known", async () => {
+      await agree("2026-12-21T06:00:00Z");
+      await stop({ phone: null, userId: "IN.1" });
+      expect(await allowed()).toBe(true);
+      await deliver("a", [message({ id: "wamid.2", userId: "IN.1", at: "2026-12-22T06:05:00Z" })]);
+      expect(await allowed()).toBe(false);
+    });
+
+    it("is carried over to a client, but permission never is", async () => {
+      await deliver("a", [message({ phone: OTHER, body: "START", allowed: true })]);
+      await asA("update conversations set client_id = $1", [asha]);
+      await asA("update conversations set client_id = null");
+      expect(await allowed()).toBeUndefined();
+    });
+  });
+
   it("does not count a message from the agent's own WhatsApp before it is confirmed", async () => {
     const [{ id }] = await asA("insert into conversations (contact_phone) values ($1) returning id", [PHONE]);
     const own = await sendFrom(asA, id, { sent_from: "own_whatsapp", status: "opened" });

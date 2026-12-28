@@ -80,7 +80,7 @@ async function whyNoTemplate(supabase: SupabaseClient, talk: Talk): Promise<stri
   if (!talk.client_id) return "Add this number as a client, or link it to one, before you send a template.";
 
   const permission = await fetchOne<{ allowed: boolean }>(
-    supabase.from("client_permissions").select("allowed").eq("client_id", talk.client_id).maybeSingle()
+    supabase.from("conversation_permissions").select("allowed").eq("conversation_id", talk.id).maybeSingle()
   );
   return whyNotAllowed(permission);
 }

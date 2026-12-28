@@ -9,6 +9,7 @@ import { DELETE as disconnect, POST as connect } from "@/app/api/settings/whatsa
 import { POST as testConnection } from "@/app/api/settings/whatsapp/test/route";
 import { POST as sendReminders } from "@/app/api/reminders/send/route";
 import { fetchReminderPlan } from "@/lib/reminders/send-reminders";
+import { linkClient } from "@/features/messages/message.queries";
 import { fetchConversations, fetchMessages } from "@/features/messages/message.queries.server";
 import { addDays, dayInIndia } from "@policydesk/shared/dates";
 import { verifyToken } from "@/lib/whatsapp/secrets";
@@ -23,6 +24,7 @@ import { POST as send } from "./send/route";
 import { GET as listTemplates } from "./templates/route";
 
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => app.session }));
+vi.mock("@/lib/supabase/browser", () => ({ createBrowserSupabaseClient: () => app.session }));
 const app = await startChatApp();
 afterAll(() => app.db.close());
 
@@ -266,6 +268,15 @@ describe("replying", () => {
     expect((await reply(talk, reminderTemplate(["Asha", "x"]))).body).toEqual({ status: "sent" });
   });
 
+  it("sends no template to a client who said STOP from another number", async () => {
+    await allow();
+    await app.standIn.writeAs({ from: "918888888888", name: "Asha's other phone", text: "STOP" });
+    const talk = (await talks())[0].id as string;
+    await linkClient(talk, asha);
+    expect((await reply(talk, reminderTemplate(["Asha", "x"]))).body.error).toMatch(/asked not to be messaged/);
+    expect(app.standIn.sent).toEqual([]);
+  });
+
   it.each([
     ["an advertising one", { name: "festival_offer", language: "en", values: ["Asha"] }, /not approved/],
     ["one that waits for approval", { name: "not_checked_yet", language: "en", values: ["Asha"] }, /not approved/],
@@ -441,6 +452,16 @@ describe("messages from the agent's own WhatsApp", () => {
     expect(await logs()).toEqual([{ status: "sent", payment_id: payment, template_name: "payment_reminder_detail" }]);
     expect((await messages())[0]).toMatchObject({ status: "read", kind: "template" });
     expect(await (await sendReminders(ask("POST", { clientIds: [asha] }))).json()).toEqual({ sent: 0, failed: [], skipped: 1 });
+  });
+
+  it("remind nobody who said STOP before their number was changed", async () => {
+    await setUp();
+    await allow();
+    await addPayment();
+    await app.standIn.writeAs({ from: ASHA, text: "STOP" });
+    await app.asA("update clients set phone = '88888 88888'");
+    expect(await (await sendReminders(ask("POST", { clientIds: [asha] }))).json()).toEqual({ sent: 0, failed: [], skipped: 1 });
+    expect(app.standIn.sent).toEqual([]);
   });
 
   it("let the client be reminded again when a reminder did not arrive", async () => {

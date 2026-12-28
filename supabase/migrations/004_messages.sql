@@ -185,6 +185,7 @@ create index if not exists idx_messages_conversation on public.messages (convers
 create index if not exists idx_messages_opened       on public.messages (owner_id) where status = 'opened';
 create index if not exists idx_permissions_client    on public.message_permissions (owner_id, client_id, recorded_at desc);
 create index if not exists idx_permissions_phone     on public.message_permissions (owner_id, contact_phone, recorded_at desc);
+create index if not exists idx_permissions_user      on public.message_permissions (owner_id, contact_user_id, recorded_at desc);
 create index if not exists idx_reminder_logs_message on public.reminder_logs (message_id);
 
 -- =========================================================================
@@ -268,6 +269,73 @@ create or replace trigger update_conversation
   after insert or update on public.messages
   for each row execute function public.update_conversation();
 
+-- What someone answered in a conversation counts for the person who writes there,
+-- and for every client who has that number at this moment. Each client gets an
+-- entry of their own, so a "stop" stays when their number is changed later.
+create or replace function public.record_contact_permission(
+  p_conversation uuid, p_allowed boolean, p_source text, p_note text, p_at timestamptz
+) returns void
+language sql
+set search_path = ''
+as $$
+  with talk as (
+    select c.* from public.conversations c where c.id = p_conversation
+  )
+  insert into public.message_permissions
+    (owner_id, client_id, contact_phone, contact_user_id, allowed, source, note, recorded_at)
+  select t.owner_id, null, t.contact_phone, t.contact_user_id, p_allowed, p_source, left(p_note, 200), p_at
+  from talk t
+  union all
+  select t.owner_id, k.id, null, null, p_allowed, p_source, left(p_note, 200), p_at
+  from talk t
+  join public.clients k on k.owner_id = t.owner_id and (k.id = t.client_id or k.whatsapp_phone = t.contact_phone)
+$$;
+
+-- Someone may say "stop" before anybody knows which client it is, or what the
+-- number is. As soon as that is known, the "stop" is added there too. An answer
+-- that allows messages is not carried over: the agent may have linked the wrong
+-- client, and permission must never come from a mistake.
+create or replace function public.keep_stop() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  latest public.message_permissions;
+begin
+  select p.* into latest
+  from public.message_permissions p
+  where p.owner_id = new.owner_id
+    and (p.contact_phone = new.contact_phone or p.contact_user_id = new.contact_user_id)
+  order by p.recorded_at desc, p.allowed
+  limit 1;
+  if latest.allowed is not false then
+    return null;
+  end if;
+
+  insert into public.message_permissions (owner_id, client_id, allowed, source, note, recorded_at)
+  select new.owner_id, k.id, false, latest.source, latest.note, latest.recorded_at
+  from public.clients k
+  where k.owner_id = new.owner_id and (k.id = new.client_id or k.whatsapp_phone = new.contact_phone)
+    and not exists (
+      select 1 from public.message_permissions o
+      where o.owner_id = k.owner_id and o.client_id = k.id
+        and (o.recorded_at > latest.recorded_at or (o.recorded_at = latest.recorded_at and not o.allowed))
+    );
+
+  if new.contact_phone is distinct from latest.contact_phone and new.contact_phone is not null then
+    insert into public.message_permissions
+      (owner_id, contact_phone, contact_user_id, allowed, source, note, recorded_at)
+    values
+      (new.owner_id, new.contact_phone, new.contact_user_id, false, latest.source, latest.note, latest.recorded_at);
+  end if;
+  return null;
+end
+$$;
+
+create or replace trigger keep_stop
+  after insert or update of client_id, contact_phone, contact_user_id on public.conversations
+  for each row execute function public.keep_stop();
+
 -- =========================================================================
 -- 4. What the screens read
 --    security_invoker makes a view follow the access rules of whoever asks.
@@ -311,6 +379,22 @@ cross join lateral (
   ) either
   -- If both answers carry the same time, "stop" wins.
   order by recorded_at desc, allowed
+  limit 1
+) latest;
+
+-- The latest answer that counts for a conversation: the client's, or one given
+-- from the number or WhatsApp id that writes there, which can be another one than
+-- the client's.
+create or replace view public.conversation_permissions with (security_invoker = true) as
+select o.id as conversation_id, o.owner_id, latest.allowed, latest.source, latest.note, latest.recorded_at
+from public.conversation_overview o
+left join public.clients k on k.id = o.client_id and k.owner_id = o.owner_id
+cross join lateral (
+  select p.allowed, p.source, p.note, p.recorded_at
+  from public.message_permissions p
+  where p.owner_id = o.owner_id
+    and (p.client_id = k.id or p.contact_phone in (k.whatsapp_phone, o.contact_phone) or p.contact_user_id = o.contact_user_id)
+  order by p.recorded_at desc, p.allowed
   limit 1
 ) latest;
 
@@ -504,11 +588,10 @@ begin
       );
 
       if event -> 'allowed' in ('true'::jsonb, 'false'::jsonb) then
-        insert into public.message_permissions
-          (owner_id, client_id, contact_phone, contact_user_id, allowed, source, note, recorded_at)
-        select c.owner_id, c.client_id, c.contact_phone, c.contact_user_id, (event ->> 'allowed')::boolean,
-          'client_message', left(event ->> 'body', 200), least((event ->> 'at')::timestamptz, now())
-        from public.conversations c where c.id = talk;
+        perform public.record_contact_permission(
+          talk, (event ->> 'allowed')::boolean, 'client_message', event ->> 'body',
+          least((event ->> 'at')::timestamptz, now())
+        );
       end if;
 
     elsif event ->> 'type' = 'status' then
@@ -581,21 +664,31 @@ create policy "Agents use only their own messages" on public.messages
   using (owner_id = (select auth.uid()))
   with check (owner_id = (select auth.uid()));
 
-create policy "Agents use only their own permissions" on public.message_permissions
-  for all to authenticated
-  using (owner_id = (select auth.uid()))
+-- Entries can be read and added, never changed or removed, so that a "stop"
+-- cannot disappear. They go away only together with their client.
+create policy "Agents read only their own permissions" on public.message_permissions
+  for select to authenticated
+  using (owner_id = (select auth.uid()));
+
+create policy "Agents add only their own permissions" on public.message_permissions
+  for insert to authenticated
   with check (owner_id = (select auth.uid()));
 
 revoke all on table
   public.channel_connections, public.channel_secrets, public.conversations, public.messages,
-  public.message_permissions, public.conversation_overview, public.client_permissions
+  public.message_permissions, public.conversation_overview, public.client_permissions,
+  public.conversation_permissions
   from public, anon, authenticated;
 
 grant select, insert, update, delete on table
-  public.channel_connections, public.conversations, public.messages, public.message_permissions
+  public.channel_connections, public.conversations, public.messages
   to authenticated;
 
-grant select on table public.conversation_overview, public.client_permissions to authenticated;
+grant select, insert on table public.message_permissions to authenticated;
+
+grant select on table
+  public.conversation_overview, public.client_permissions, public.conversation_permissions
+  to authenticated;
 
 -- Supabase lets everyone call a new function, so take that back first.
 revoke all on function
@@ -604,8 +697,10 @@ revoke all on function
   public.connect_channel(text, text, text, text, text, text, text, text, text),
   public.channel_secrets_for(text, text),
   public.receive_channel_events(text, text, jsonb),
+  public.record_contact_permission(uuid, boolean, text, text, timestamptz),
   public.keep_message_status(),
-  public.update_conversation()
+  public.update_conversation(),
+  public.keep_stop()
   from public, anon, authenticated;
 
 grant execute on function
