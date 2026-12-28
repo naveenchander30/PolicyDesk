@@ -1,13 +1,19 @@
 // Reads the cells of a spreadsheet the way agents in India fill them in. Whatever
 // is not clear is reported with a text for the agent, and never guessed.
-import { isDay } from "./dates";
+import { formatDate, isDay } from "./dates";
 import { parseRupees } from "./money";
 import { fill, TEXTS } from "./texts";
 
-/** A cell of a CSV or Excel file. Excel knows numbers and days; in a CSV file everything is text. */
-export type Cell = string | number | { day: string } | null;
+/**
+ * A cell of a CSV or Excel file. Excel knows numbers and days; in a CSV file everything is text.
+ * "noResult" is a formula whose result the file does not hold.
+ */
+export type Cell = string | number | { day: string } | { noResult: true } | null;
 
-export type Read<T> = { value: T | null; problem?: string };
+/** The most that Excel keeps in one cell. */
+export const LONGEST_CELL = 32_767;
+
+export type Read<T> = { value: T | null; problem?: string; note?: string };
 
 export type Frequency = "monthly" | "quarterly" | "half_yearly" | "yearly" | "single";
 
@@ -19,7 +25,7 @@ const NOTHING = /^(-+|—|–|n\.?\s?\/?a\.?|nil|none|null|#n\/a)$/i;
 /** The text of a cell in one line, or "" when it is empty. */
 export function textOf(cell: Cell | undefined): string {
   if (cell == null) return "";
-  if (typeof cell === "object") return cell.day;
+  if (typeof cell === "object") return "day" in cell ? cell.day : "";
   if (typeof cell === "number") return Number.isInteger(cell) ? cell.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 0 }) : String(cell);
   // An export puts an apostrophe before anything that a spreadsheet would run as a formula.
   const text = cell.replace(/^'(?=[\s']*[=+\-@＝＋－＠])/, "");
@@ -31,6 +37,9 @@ export function textOf(cell: Cell | undefined): string {
     // Half an emoji.
     .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, "");
 }
+
+/** What is shown of a cell in a problem. The whole text could be very long, and stands in the file. */
+const shown = (text: string) => (text.length > 60 ? `${[...text.slice(0, 60)].slice(0, -1).join("")}…` : text);
 
 const isNothing = (text: string) => text === "" || NOTHING.test(text);
 
@@ -50,7 +59,7 @@ export function readNumber(cell: Cell | undefined, field: string): Read<string> 
   const isTooLong = typeof cell === "number" && Math.abs(cell) >= 1e15;
   const read = readText(cell, field, 100);
   if (isTooLong || (read.value && SHORTENED.test(read.value))) {
-    return { value: null, problem: fill(texts.numberShortened, { text: textOf(cell) }) };
+    return { value: null, problem: fill(texts.numberShortened, { text: shown(textOf(cell)) }) };
   }
   return read;
 }
@@ -85,11 +94,20 @@ function datePartsOf(text: string, thisYear: number): (DateParts & { isNumeric: 
 const write = ({ year, month, day }: DateParts) =>
   `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
+export type ExcelDates = "right" | "swapped";
+
 export type DateRules = {
   /** The agent said that the dates of this sheet are written month/day/year. */
   monthFirst: boolean;
   /** Some date in this column can only be month/day/year, so the others may be too. */
   isMixed?: boolean;
+  /**
+   * Excel turned some dates of this column into days of its own and left others as text. That happens when it
+   * expects another order, and then those it did turn have day and month swapped. The agent has to say.
+   */
+  isHalfText?: boolean;
+  /** What the agent said about the days that Excel made of the dates of this sheet. */
+  excelDates?: ExcelDates;
   thisYear: number;
 };
 
@@ -99,27 +117,51 @@ export function isMonthFirstOnly(cell: Cell | undefined): boolean {
   return parts !== null && parts.isNumeric && parts.month > 12 && parts.month <= 31 && parts.day <= 12;
 }
 
+/** Whether a cell is a date in digits that is still text, such as 25/12/2026. */
+export function isTextDate(cell: Cell | undefined): boolean {
+  return typeof cell === "string" && datePartsOf(textOf(cell), 2000)?.isNumeric === true;
+}
+
+/** The number of days since 1900 that Excel shows as a date. */
+const isDayNumber = (cell: Cell | undefined): cell is number =>
+  typeof cell === "number" && Number.isInteger(cell) && cell > 20_000 && cell < 80_000;
+
+/** The day that Excel knows, in a cell that it shows as a date or as a plain number. */
+const excelDay = (cell: Cell | undefined): string | null => {
+  if (isDayNumber(cell)) return new Date(Date.UTC(1899, 11, 30 + cell)).toISOString().slice(0, 10);
+  return cell && typeof cell === "object" && "day" in cell && isDay(cell.day) ? cell.day : null;
+};
+
+export const isExcelDate = (cell: Cell | undefined) => excelDay(cell) !== null;
+
 /** Reads a date. India writes the day first. */
 export function readDate(cell: Cell | undefined, rules: DateRules): Read<string> {
   const text = textOf(cell);
   if (isNothing(text)) return { value: null };
 
-  let day: string;
-  // A day that lost its format in Excel: the number of days since 1900.
-  if (typeof cell === "number" && Number.isInteger(cell) && cell > 20_000 && cell < 80_000) {
-    day = new Date(Date.UTC(1899, 11, 30 + cell)).toISOString().slice(0, 10);
+  const quoted = shown(text);
+  let day = excelDay(cell);
+  if (day) {
+    const [year, month, dayOfMonth] = day.split("-");
+    const canBeSwapped = Number(dayOfMonth) <= 12 && dayOfMonth !== month;
+    if (canBeSwapped && rules.excelDates === "swapped") day = `${year}-${dayOfMonth}-${month}`;
+    else if (canBeSwapped && rules.isHalfText && !rules.excelDates) {
+      return { value: null, problem: fill(texts.dateMaybeSwapped, { day: formatDate(day) }) };
+    }
   } else {
     const parts = datePartsOf(text, rules.thisYear);
-    if (!parts) return { value: null, problem: fill(texts.dateUnreadable, { text }) };
+    if (!parts) return { value: null, problem: fill(texts.dateUnreadable, { text: quoted }) };
     if (parts.isNumeric && rules.monthFirst) [parts.day, parts.month] = [parts.month, parts.day];
-    else if (parts.isNumeric && isMonthFirstOnly(cell)) return { value: null, problem: fill(texts.dateMonthFirst, { text }) };
+    else if (parts.isNumeric && isMonthFirstOnly(cell)) return { value: null, problem: fill(texts.dateMonthFirst, { text: quoted }) };
     else if (parts.isNumeric && rules.isMixed && parts.day <= 12 && parts.day !== parts.month) {
-      return { value: null, problem: fill(texts.dateUnclear, { text }) };
+      return { value: null, problem: fill(texts.dateUnclear, { text: quoted }) };
     }
     day = write(parts);
-    if (!isDay(day)) return { value: null, problem: fill(texts.dateNotReal, { text }) };
+    if (!isDay(day)) return { value: null, problem: fill(texts.dateNotReal, { text: quoted }) };
   }
-  if (day < "1950-01-01" || day > "2150-12-31") return { value: null, problem: fill(texts.dateFarAway, { day: text }) };
+  if (day < "1950-01-01" || day > "2150-12-31") return { value: null, problem: fill(texts.dateFarAway, { day: quoted }) };
+  // It could also be an amount in the wrong column.
+  if (isDayNumber(cell)) return { value: day, note: fill(texts.dateFromNumber, { text, day: formatDate(day) }) };
   return { value: day };
 }
 
@@ -132,7 +174,7 @@ export function readAmount(cell: Cell | undefined, { allowZero = false } = {}): 
   const plain = rounded !== null && Math.abs(rounded - (cell as number)) < 1e-6 ? rounded.toFixed(2) : text;
   if (allowZero && /^(₹|rs\.?|inr)?\s*0+(\.0{1,2})?(\s*\/-)?$/i.test(plain)) return { value: 0 };
   const amount = parseRupees(plain);
-  return amount === null ? { value: null, problem: fill(texts.amountUnreadable, { text }) } : { value: amount };
+  return amount === null ? { value: null, problem: fill(texts.amountUnreadable, { text: shown(text) }) } : { value: amount };
 }
 
 /** Lower case, with nothing but letters and digits of any script. */
@@ -165,7 +207,7 @@ function readChoice<Choice extends string>(cell: Cell | undefined, choices: Reco
   for (const choice in choices) {
     if (choices[choice].split(" ").some((word) => keyOf(word) === key)) return { value: choice };
   }
-  return { value: null, problem: fill(unknown, { text }) };
+  return { value: null, problem: fill(unknown, { text: shown(text) }) };
 }
 
 export const readFrequency = (cell: Cell | undefined) => readChoice(cell, FREQUENCIES, texts.frequencyUnknown);

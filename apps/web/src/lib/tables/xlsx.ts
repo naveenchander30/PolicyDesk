@@ -1,6 +1,6 @@
 import { addDays } from "@policydesk/shared/dates";
 import type { Cell } from "@policydesk/shared/import-values";
-import { DAMAGED, MOST_COLUMNS, MOST_ROWS, NOT_A_TABLE, type Table, TOO_MANY_ROWS, UnreadableFile, type WrittenCell, type WrittenTable } from "./table";
+import { cellLimit, DAMAGED, MOST_COLUMNS, MOST_ROWS, NOT_A_TABLE, type Table, TOO_MANY_ROWS, UnreadableFile, type WrittenCell, type WrittenTable } from "./table";
 import { openZip, writeZip } from "./zip";
 
 const LONGEST_TAG = 10_000;
@@ -12,9 +12,10 @@ type Tag = { name: string; attributes: string; isEnd: boolean; isEmpty: boolean 
  * Walks through XML once, from start to end. It knows only what Excel files
  * need. A document type, which is where XML gets dangerous, is refused.
  */
-function walk(xml: string, onTag: (tag: Tag) => void, onText: (text: string) => void = () => {}) {
+function walk(xml: string, check: () => void, onTag: (tag: Tag) => void, onText: (text: string) => void = () => {}) {
   let at = 0;
-  while (at < xml.length) {
+  for (let steps = 0; at < xml.length; steps++) {
+    if (steps % 1000 === 0) check();
     const start = xml.indexOf("<", at);
     if (start < 0) break;
     if (start > at) onText(unescape(xml.slice(at, start)));
@@ -79,13 +80,13 @@ function attribute({ attributes }: Tag, name: string): string | null {
 }
 
 /** Whether a number format shows a day. Text in quotes, colours and escaped letters do not count. */
-const showsDay = (format: string) => /[dy]/i.test(format.replace(/"[^"]*"|\[[^\]]*\]|\\./g, "").replace(/general/i, ""));
+const showsDay = (format: string) => /[dy]/i.test(format.replace(/"[^"]*"|\[[^[\]]*\]|\\./g, "").replace(/general/i, ""));
 
-function readDateStyles(xml: string): boolean[] {
+function readDateStyles(xml: string, check: () => void): boolean[] {
   const own = new Map<number, string>();
   const styles: boolean[] = [];
   let isInside = false;
-  walk(xml, (tag) => {
+  walk(xml, check, (tag) => {
     if (tag.name === "numFmt" && !tag.isEnd) own.set(Number(attribute(tag, "numFmtId")), attribute(tag, "formatCode") ?? "");
     if (tag.name === "cellXfs") isInside = !tag.isEnd && !tag.isEmpty;
     if (tag.name === "xf" && !tag.isEnd && isInside) {
@@ -98,12 +99,13 @@ function readDateStyles(xml: string): boolean[] {
   return styles;
 }
 
-function readSharedTexts(xml: string): string[] {
+function readSharedTexts(xml: string, check: () => void): string[] {
   const texts: string[] = [];
   let isText = false;
   let isPronunciation = false;
   walk(
     xml,
+    check,
     (tag) => {
       if (tag.name === "si" && !tag.isEnd) texts.push("");
       if (tag.name === "rPh") isPronunciation = !tag.isEnd && !tag.isEmpty;
@@ -129,7 +131,9 @@ function columnOf(reference: string): number {
   return column - 1;
 }
 
-function readSheet(xml: string, texts: string[], isDate: boolean[], starts1904: boolean): Table["rows"] {
+type Book = { texts: string[]; isDate: boolean[]; starts1904: boolean; checkCell: ReturnType<typeof cellLimit> };
+
+function readSheet(xml: string, { texts, isDate, starts1904, checkCell }: Book, check: () => void): Table["rows"] {
   const rows: Table["rows"] = [];
   let row: Table["rows"][number] | null = null;
   let number = 0;
@@ -138,11 +142,18 @@ function readSheet(xml: string, texts: string[], isDate: boolean[], starts1904: 
   let style = 0;
   let value = "";
   let isValue = false;
+  let hasValue = false;
+  let isFormula = false;
 
   function endCell() {
-    if (!row || column < 0 || column >= MOST_COLUMNS || value.trim() === "") return;
+    if (!row || column < 0 || column >= MOST_COLUMNS) return;
+    checkCell(value.length, number);
+    if (type === "s") checkCell(texts[Number(value)]?.length ?? 0, number);
     let cell: Cell;
-    if (type === "s") cell = texts[Number(value)] ?? null;
+    // An empty text is a result as well, of =IF(A2="", "", A2) for example. "#N/A" is how people write that there is nothing.
+    if (isFormula && (type === "str" ? !hasValue : value.trim() === "" || (type === "e" && value !== "#N/A"))) cell = { noResult: true };
+    else if (value.trim() === "") return;
+    else if (type === "s") cell = texts[Number(value)] ?? null;
     else if (type === "b") cell = value === "1" ? "Yes" : "No";
     else if (type === "d") cell = { day: value.slice(0, 10) };
     else if (type === "str" || type === "inlineStr" || type === "e") cell = value;
@@ -158,6 +169,7 @@ function readSheet(xml: string, texts: string[], isDate: boolean[], starts1904: 
 
   walk(
     xml,
+    check,
     (tag) => {
       if (tag.name === "row") {
         if (!tag.isEnd) {
@@ -177,9 +189,14 @@ function readSheet(xml: string, texts: string[], isDate: boolean[], starts1904: 
           type = attribute(tag, "t") ?? "n";
           style = Number(attribute(tag, "s") ?? 0);
           value = "";
+          hasValue = false;
+          isFormula = false;
         }
         if (tag.isEnd) endCell();
+      } else if (tag.name === "f") {
+        isFormula = true;
       } else if (tag.name === "v" || tag.name === "t") {
+        hasValue = true;
         // A formula stands in <f>, and its last result in <v>. Only the result is read.
         isValue = !tag.isEnd && !tag.isEmpty;
       }
@@ -194,14 +211,14 @@ function readSheet(xml: string, texts: string[], isDate: boolean[], starts1904: 
 const DOCUMENT_LINK = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
 /** Reads the visible sheets of an Excel file. Formulas are never worked out. */
-export function readXlsx(bytes: Uint8Array): Table[] {
+export function readXlsx(bytes: Uint8Array, check: () => void): Table[] {
   const open = openZip(bytes);
   const book = open("xl/workbook.xml");
   const links = open("xl/_rels/workbook.xml.rels");
   if (!book || !links) throw new UnreadableFile(NOT_A_TABLE);
 
   const targets = new Map<string, string>();
-  walk(links, (tag) => {
+  walk(links, check, (tag) => {
     const target = attribute(tag, "Target");
     if (tag.name === "Relationship" && target) {
       targets.set(attribute(tag, "Id") ?? "", target.startsWith("/") ? target.slice(1) : `xl/${target}`);
@@ -210,7 +227,7 @@ export function readXlsx(bytes: Uint8Array): Table[] {
 
   const sheets: { name: string; path: string }[] = [];
   let starts1904 = false;
-  walk(book, (tag) => {
+  walk(book, check, (tag) => {
     if (tag.name === "workbookPr") starts1904 = ["1", "true"].includes(attribute(tag, "date1904") ?? "");
     if (tag.name === "sheet" && (attribute(tag, "state") ?? "visible") === "visible") {
       const path = targets.get(attribute(tag, "id") ?? "");
@@ -219,9 +236,13 @@ export function readXlsx(bytes: Uint8Array): Table[] {
   });
   if (sheets.length > MOST_SHEETS) throw new UnreadableFile(`This file has more than ${MOST_SHEETS} sheets. Copy the ones you need into a new file.`);
 
-  const texts = readSharedTexts(open("xl/sharedStrings.xml") ?? "");
-  const isDate = readDateStyles(open("xl/styles.xml") ?? "");
-  const tables = sheets.map(({ name, path }) => ({ name, rows: readSheet(open(path) ?? "", texts, isDate, starts1904) }));
+  const inside: Book = {
+    texts: readSharedTexts(open("xl/sharedStrings.xml") ?? "", check),
+    isDate: readDateStyles(open("xl/styles.xml") ?? "", check),
+    starts1904,
+    checkCell: cellLimit()
+  };
+  const tables = sheets.map(({ name, path }) => ({ name, rows: readSheet(open(path) ?? "", inside, check) }));
   if (tables.reduce((sum, { rows }) => sum + rows.length, 0) > MOST_ROWS + MOST_SHEETS) throw new UnreadableFile(TOO_MANY_ROWS);
   return tables.filter(({ rows }) => rows.length > 0);
 }

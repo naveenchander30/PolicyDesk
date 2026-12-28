@@ -1,5 +1,5 @@
 import type { Cell } from "@policydesk/shared/import-values";
-import { MOST_COLUMNS, MOST_ROWS, NOT_A_TABLE, type Table, TOO_MANY_ROWS, UnreadableFile, type WrittenCell, type WrittenTable } from "./table";
+import { cellLimit, MOST_COLUMNS, MOST_ROWS, NOT_A_TABLE, type Table, TOO_MANY_ROWS, UnreadableFile, type WrittenCell, type WrittenTable } from "./table";
 
 /** Excel writes CSV files in several encodings, depending on the menu entry and the country. */
 function decode(bytes: Uint8Array): string {
@@ -40,7 +40,10 @@ export function readCsv(bytes: Uint8Array): Table {
   let line = 1;
   let rowLine = 1;
 
+  const checkCell = cellLimit();
+
   const endCell = () => {
+    checkCell(cell.length, rowLine);
     if (cells.length < MOST_COLUMNS) cells.push(cell.trim() === "" ? null : cell);
     cell = "";
     isBlank = true;

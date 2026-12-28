@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { textOf } from "@policydesk/shared/import-values";
 import { writeCsv } from "./csv";
 import { readTables } from "./read-table";
-import { MOST_ROWS, type WrittenCell } from "./table";
+import { MOST_ROWS, timeLimit, type WrittenCell } from "./table";
 import { writeXlsx } from "./xlsx";
 import { writeZip } from "./zip";
 
@@ -35,7 +35,7 @@ describe("CSV files", () => {
   });
   it("reads a large hostile file in time that grows with its size only", () => {
     const start = Date.now();
-    csv(`a${'" '.repeat(1_500_000)}`);
+    csv(`a${'"" ,'.repeat(1_000_000)}`);
     expect(Date.now() - start).toBeLessThan(3000);
   });
 });
@@ -105,6 +105,56 @@ describe("Excel files", () => {
     ["an endless tag", { "xl/worksheets/a.xml": `<a b="${"x".repeat(20_000)}">` }],
     ["an open comment", { "xl/worksheets/a.xml": "<!-- " }]
   ])("refuses %s", (_, parts) => expect(() => readTables(file(parts))).toThrow(/damaged/));
+
+  it("tells a formula without a result from an empty cell", () => {
+    const [{ rows }] = readTables(file({
+      "xl/worksheets/a.xml": sheet(
+        '<x:row><x:c><x:f>C2*12</x:f></x:c><x:c><x:f t="shared" si="0"/><x:v/></x:c><x:c t="str"><x:f>""</x:f><x:v></x:v></x:c>' +
+          '<x:c t="e"><x:f>A9</x:f><x:v>#REF!</x:v></x:c><x:c t="e"><x:f>A9</x:f><x:v>#N/A</x:v></x:c><x:c><x:f>0*1</x:f><x:v>0</x:v></x:c><x:c/></x:row>'
+      )
+    }));
+    expect(rows[0].cells).toEqual([{ noResult: true }, { noResult: true }, null, { noResult: true }, "#N/A", 0]);
+  });
+
+  const repeated = (text: string, rows: number) => file({
+    "xl/sharedStrings.xml": `<sst><si><t>${text}</t></si></sst>`,
+    "xl/worksheets/a.xml": sheet('<x:row><x:c t="s"><x:v>0</x:v></x:c></x:row>'.repeat(rows))
+  });
+
+  it("refuses a cell that is longer than Excel allows, and says where it is", () => {
+    expect(() => readTables(repeated("x".repeat(32_768), 1))).toThrow(/row 1 has more than 32,767 letters/);
+    expect(() => readTables(bytes(`Name\n${"(".repeat(32_768)}`))).toThrow(/row 2 has more than 32,767 letters/);
+    expect(readTables(repeated("x".repeat(32_767), 1))).toHaveLength(1);
+  });
+
+  it("refuses a tiny file that shows the same long text everywhere", () => {
+    const tiny = repeated("x".repeat(30_000), 9000);
+    expect(tiny.length).toBeLessThan(10_000);
+    expect(() => readTables(tiny)).toThrow(/too large when unpacked/);
+  });
+
+  it("is not kept busy by a number format full of brackets", () => {
+    const start = performance.now();
+    readTables(file({
+      "xl/styles.xml": `<styleSheet><numFmts>${`<numFmt numFmtId="170" formatCode="${"[".repeat(9900)}"/>`.repeat(50)}</numFmts><cellXfs>${'<xf numFmtId="170"/>'.repeat(500)}</cellXfs></styleSheet>`,
+      "xl/worksheets/a.xml": sheet("")
+    }));
+    expect(performance.now() - start).toBeLessThan(1500);
+  });
+
+  it("stops when the time is used up, counted over all pieces of work", async () => {
+    const inTime = timeLimit(60);
+    const work = (ms: number) => inTime((check) => {
+      for (const end = performance.now() + ms; performance.now() < end;) check();
+      return "done";
+    });
+    expect(work(20)).toBe("done");
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(work(20)).toBe("done");
+    expect(() => work(200)).toThrow(/takes too long/);
+    const large = file({ "xl/worksheets/a.xml": `<a>${"<c/>".repeat(100_000)}</a>` });
+    expect(() => timeLimit(1)((check) => readTables(large, check))).toThrow(/takes too long/);
+  });
 
   it("refuses more rows than it can import", () => {
     const many = sheet("<x:row><x:c><x:v>1</x:v></x:c></x:row>".repeat(MOST_ROWS + 5));

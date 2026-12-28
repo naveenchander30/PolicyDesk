@@ -6,6 +6,8 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ImportPreview } from "@/features/transfer/import.server";
 import { readTables } from "@/lib/tables/read-table";
+import type { WrittenCell } from "@/lib/tables/table";
+import { writeXlsx } from "@/lib/tables/xlsx";
 import { APP, ask, startChatApp } from "@/test/chat-app";
 import { GET as exportRoute } from "../export/route";
 import { DELETE as undoRoute } from "./[id]/route";
@@ -123,6 +125,25 @@ describe("importing", () => {
     expect(preview.rows[0].values).toEqual({ clientName: "Chitra", phone: "9000000005", notes: "hello" });
     expect(preview.isReady).toBe(true);
     expect((await look(file, { sheets: [{ kind: "clients", columns: { clientName: 0 } }] })).sheets[0].missing).toEqual(["phone"]);
+  });
+
+  it("asks whether Excel swapped day and month, and takes the answer", async () => {
+    const rows = (day: WrittenCell) => [["Chitra", "9000000005", "Life", day], ["Dev", "9000000006", "Life", "25/12/2026"]];
+    const file = writeXlsx([{ name: "x", headings: ["Client", "Phone", "Type", "Due date"], rows: rows({ day: "2026-03-04" }) }]);
+    const open = await look(file);
+    expect([open.isReady, open.sheets[0].excelDates]).toEqual([false, null]);
+    // What the preview said can go back as it is.
+    expect((await look(file, { sheets: [{ excelDates: null }] })).isReady).toBe(false);
+    const swapped = await look(file, { sheets: [{ excelDates: "swapped" }] });
+    expect([swapped.isReady, swapped.rows[0].values.dueDate]).toEqual([true, "3 Apr 2026"]);
+    expect((await send(previewRoute, file, { sheets: [{ excelDates: "maybe" }] })).status).toBe(400);
+  });
+
+  it("answers a file made to keep it busy at once", async () => {
+    const start = performance.now();
+    await look(`${"(".repeat(30_000)},Client,Phone,Type\na,b,1,d\n`);
+    expect((await send(previewRoute, `Name,Phone\n${"(".repeat(40_000)},1\n`)).status).toBe(422);
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 
   it("refuses what is not a file it can read, before and after reading", async () => {

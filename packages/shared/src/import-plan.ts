@@ -4,7 +4,7 @@
 import { dayInIndia, formatDate } from "./dates";
 import type { Columns, Field, ImportKind } from "./import-fields";
 import {
-  type Cell, type DateRules, type Frequency, isMonthFirstOnly, keyOf, type Read, readAmount, readDate, readFrequency,
+  type Cell, type DateRules, type ExcelDates, type Frequency, isExcelDate, isMonthFirstOnly, isTextDate, keyOf, type Read, readAmount, readDate, readFrequency,
   readNumber, readPaymentStatus, readPolicyStatus, readText
 } from "./import-values";
 import { formatRupees } from "./money";
@@ -16,6 +16,8 @@ export type ImportSheet = {
   kind: ImportKind;
   columns: Columns;
   monthFirst: boolean;
+  /** Whether Excel understood the dates of this sheet. Left out until the agent says so. */
+  excelDates?: ExcelDates;
   /** Without the headings. `number` is the row number in the file. */
   rows: { number: number; cells: Cell[] }[];
 };
@@ -36,7 +38,15 @@ type Policy = {
   due_date: string | null;
   last_premium_on: string | null;
 };
-type Payment = { id: string; policy_id: string; due_date: string | null; amount_due: number | null; paid_on: string | null };
+type Payment = {
+  id: string;
+  policy_id: string;
+  due_date: string | null;
+  amount_due: number | null;
+  status: "pending" | "paid";
+  amount_paid: number | null;
+  paid_on: string | null;
+};
 
 /** What PolicyDesk has already. */
 export type Book = { clients: Client[]; insuranceTypes: { id: string; name: string }[]; insurers: { id: string; name: string }[]; policies: Policy[]; payments: Payment[] };
@@ -110,7 +120,12 @@ type DateField = (typeof DATE_FIELDS)[number];
 export function planImport(
   sheets: ImportSheet[],
   book: Book,
-  { leftOut = new Set<string>(), today = dayInIndia() }: { leftOut?: Set<string>; today?: string } = {}
+  { leftOut = new Set<string>(), today = dayInIndia(), eachRow = () => {} }: {
+    leftOut?: Set<string>;
+    today?: string;
+    /** Called before every row. The caller can throw here, to stop a file that takes too long. */
+    eachRow?: () => void;
+  } = {}
 ): ImportPlan {
   const rows: PlannedRow[] = [];
   const records: NewRecords = { insurers: [], insurance_types: [], clients: [], policies: [], payments: [] };
@@ -127,7 +142,10 @@ export function planImport(
   const policiesById = new Map<string, Known<Policy>>();
   const policiesByNumber = new Lists<Known<Policy>>();
   const policiesByClient = new Lists<Known<Policy>>();
-  const paymentsByPolicy = new Lists<Known<Payment>>();
+  const paymentsByPolicy = new Lists<Known<Payment> & { fileId?: string | null }>();
+  const paymentsById = new Map(book.payments.map((payment) => [payment.id, payment]));
+  /** Payments in PolicyDesk that a row of the file stands for, with the id that this row has in the file. */
+  const taken = new Map<string, string>();
 
   /** `fileId` is the id in an export. After a restore the record has a new one, but the file still points at the old one. */
   function rememberClient(client: Known<Client>, fileId?: string | null) {
@@ -149,10 +167,16 @@ export function planImport(
     const planned: PlannedRow = { sheet: sheetIndex, row: number, kind, status: "new", problems: [], notes: [], values: {} };
     rows.push(planned);
     const { problems, notes, values } = planned;
+    const isLeftOut = leftOut.has(`${sheetIndex}:${number}`);
     // The records this row adds: how others find them, and what is written.
     const adds: { record: Known<object>; remember?: () => void; write: () => void }[] = [];
 
-    const cell = (field: Field) => cells[columns[field] ?? -1] ?? null;
+    const cell = (field: Field): Cell => {
+      const found = cells[columns[field] ?? -1] ?? null;
+      if (!found || typeof found !== "object" || !("noResult" in found)) return found;
+      if (isClear(field)) problem(fill(texts.noResult, { field: labels[field] }), field);
+      return null;
+    };
     const id = (field: Field) => idIn(cell(field));
     const problem = (text: string, field?: Field) => void problems.push(field ? { field, text } : { text });
     const isClear = (field: Field) => !problems.some((other) => other.field === field);
@@ -161,6 +185,7 @@ export function planImport(
     }
     function take<T>(field: Field, read: Read<T>, show: (value: T) => string = String): T | null {
       if (read.problem) problem(read.problem, field);
+      if (read.note) notes.push(read.note);
       if (read.value !== null) values[field] = show(read.value);
       return read.value;
     }
@@ -359,6 +384,34 @@ export function planImport(
       const paidOn = date("paidOn");
       let amountPaid = take("amountPaid", readAmount(cell("amountPaid"), { allowZero: true }), formatRupees);
       let status = take("paymentStatus", readPaymentStatus(cell("paymentStatus")), (value) => TEXTS.paymentStatus[value]);
+      const fileId = id("paymentId");
+
+      const received = amountPaid;
+
+      function isThere(known: Payment) {
+        const compared: [Field, unknown, unknown][] = [
+          ["dueDate", dueDate, known.due_date], ["amountDue", amountDue, known.amount_due],
+          ["paymentStatus", status ?? (paidOn ? "paid" : null), known.status],
+          // Nothing received is written as 0 and as an empty cell.
+          ["amountPaid", received, known.amount_paid ?? 0], ["paidOn", paidOn, known.paid_on]
+        ];
+        const different = compared.filter(([, inFile, there]) => inFile !== null && inFile !== there);
+        planned.status = "exists";
+        notes.splice(
+          0, notes.length,
+          different.length > 0
+            ? fill(texts.paymentThereDiffers, { fields: different.map(([field]) => labels[field]).join(", ") })
+            : texts.paymentThere
+        );
+      }
+
+      // Its id says which one it is, whatever else has changed since the export.
+      const exact = paymentsById.get(fileId ?? "");
+      if (exact) {
+        if (taken.has(exact.id)) return problem(texts.paymentTwice);
+        if (!isLeftOut) taken.set(exact.id, exact.id);
+        return isThere(exact);
+      }
       need("amountDue", amountDue);
 
       if (!status && paidOn) {
@@ -380,28 +433,31 @@ export function planImport(
       }
       if (!policy || amountDue === null || !isClear("dueDate")) return;
 
-      const payment: Known<Payment> = {
-        id: nextRef(), policy_id: policy.id, due_date: dueDate, amount_due: amountDue,
-        paid_on: status === "paid" ? paidOn : null, row: { number, isBad: false }
+      const payment: Known<Payment> & { fileId: string | null } = {
+        id: nextRef(), policy_id: policy.id, due_date: dueDate, amount_due: amountDue, status: status ?? "pending",
+        // What was received for an unpaid payment is a part of it, and lowers what is owed.
+        amount_paid: amountPaid ?? 0, paid_on: status === "paid" ? paidOn : null, row: { number, isBad: false }, fileId
       };
-      const same = paymentsByPolicy.get(policy.id).filter(isGood).find((other) =>
-        other.due_date === dueDate && (dueDate !== null || (other.amount_due === amountDue && other.paid_on === payment.paid_on))
+      const onThatDay = paymentsByPolicy.get(policy.id).filter(isGood).filter((other) =>
+        other.due_date === dueDate && (dueDate !== null || (other.amount_due === amountDue && other.paid_on === payment.paid_on)) &&
+        // An export can hold two payments of one policy for one day. Their ids tell them apart, also in a
+        // PolicyDesk where they have new ones.
+        !(fileId && (other.row ? other.fileId && other.fileId !== fileId : taken.has(other.id) && taken.get(other.id) !== fileId))
       );
+      const same = onThatDay.find((other) => other.amount_due === amountDue) ?? onThatDay[0];
       if (same?.row) return problem(fill(texts.paymentInFile, { row: same.row.number }));
       if (same && same.amount_due !== amountDue) {
         return problem(fill(texts.paymentDiffers, { amount: formatRupees(same.amount_due), day: formatDate(same.due_date) }), "amountDue");
       }
       if (same) {
-        planned.status = "exists";
-        notes.splice(0, notes.length, texts.paymentThere);
-        return;
+        if (fileId && !isLeftOut) taken.set(same.id, fileId);
+        return isThere(same);
       }
       adds.push({
         record: payment,
         remember: () => paymentsByPolicy.add(policy.id, payment),
         write: () => records.payments.push({
-          ref: payment.id, policy_id: policy.id, amount_due: amountDue, due_date: dueDate, status: status ?? "pending",
-          // What was received for an unpaid payment is a part of it, and lowers what is owed.
+          ref: payment.id, policy_id: policy.id, amount_due: amountDue, due_date: dueDate, status: payment.status,
           amount_paid: amountPaid ?? 0, paid_on: payment.paid_on
         })
       });
@@ -409,7 +465,7 @@ export function planImport(
 
     ({ clients: planClient, policies: planPolicy, payments: planPayment })[kind]();
 
-    if (leftOut.has(`${sheetIndex}:${number}`)) {
+    if (isLeftOut) {
       planned.status = "left-out";
       problems.length = 0;
       notes.splice(0, notes.length, texts.leftOut);
@@ -428,18 +484,25 @@ export function planImport(
   // Clients first, then policies, then payments, so that a row finds what it belongs to wherever it stands in the file.
   const order = sheets.map((_, i) => i).sort((a, b) => rank[sheets[a].kind] - rank[sheets[b].kind] || a - b);
   for (const index of order) {
-    const { columns, monthFirst, rows: lines } = sheets[index];
+    const { columns, monthFirst, excelDates, rows: lines } = sheets[index];
+    const some = (field: DateField, test: (cell: Cell | undefined) => boolean) =>
+      columns[field] !== undefined && lines.some(({ cells }) => test(cells[columns[field]!]));
     const rules = Object.fromEntries(
       DATE_FIELDS.map((field) => [
         field,
         {
           monthFirst,
-          isMixed: !monthFirst && columns[field] !== undefined && lines.some(({ cells }) => isMonthFirstOnly(cells[columns[field]!])),
+          isMixed: !monthFirst && some(field, isMonthFirstOnly),
+          isHalfText: some(field, isExcelDate) && some(field, isTextDate),
+          excelDates,
           thisYear: Number(today.slice(0, 4))
         }
       ])
     ) as Record<DateField, DateRules>;
-    lines.forEach(({ number, cells }) => planRow(index, number, cells, rules));
+    for (const { number, cells } of lines) {
+      eachRow();
+      planRow(index, number, cells, rules);
+    }
   }
 
   rows.sort((a, b) => a.sheet - b.sheet || a.row - b.row);

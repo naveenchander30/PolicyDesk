@@ -27,7 +27,7 @@ describe("renewalText", () => {
 
   it("names the policy and the day, before and after it", () => {
     expect(renewalText(policy, "2027-01-10")).toBe(
-      "Hello Asha Rao, your Motor policy M-1 ends on 10 Jan 2027. Shall we renew it? Please reply, so that your cover continues without a gap."
+      "Hello Asha Rao, your Motor policy M-1 ends on 10 Jan 2027. Shall we renew it? Please reply, so that we can renew it in time."
     );
     expect(renewalText({ ...policy, policy_number: null }, "2027-01-11")).toBe(
       "Hello Asha Rao, your Motor policy ended on 10 Jan 2027. If it was not renewed, please contact me soon."

@@ -30,7 +30,7 @@ const HEADINGS: Record<Field, string> = {
     "premium premiumamount premiumamt prem premamt grosspremium totalpremium premiumrs premiuminr installmentpremium instalmentpremium modalpremium premiumincgst premiuminclgst प्रीमियम प्रीमियमराशि",
   frequency: "frequency mode paymentmode modeofpayment premiummode paymentfrequency premiumfrequency paymentterm मोड आवृत्ति",
   dueDate:
-    "duedate due nextdue nextduedate premiumduedate premiumdue dueon fup nextpremiumdue installmentdate instalmentdate installmentduedate instalmentduedate देयतिथि",
+    "duedate due nextdue nextduedate premiumduedate dueon fup nextpremiumdue installmentdate instalmentdate installmentduedate instalmentduedate देयतिथि",
   lastPremiumOn: "lastpremiumon lastpremiumdate lastpremium premiumenddate",
   policyStatus: "policystatus status स्थिति",
   amountDue: "amountdue amount dueamount amt premium premiumamount installmentamount instalmentamount amountpayable amountrs राशि",
@@ -74,10 +74,14 @@ const keysOf = Object.fromEntries(
   Object.entries(HEADINGS).map(([field, headings]) => [field, new Set(headings.split(" ").map(keyOf))])
 ) as Record<Field, Set<string>>;
 
+/** Longer texts are no headings, and are not looked at any closer. */
+const LONGEST_HEADING = 200;
+
 /** "Premium (Rs.)*" and "PREMIUM" are the same heading. */
 const headingKeys = (cell: Cell | undefined) => {
+  if (typeof cell === "string" && cell.length > LONGEST_HEADING) return [];
   const text = textOf(cell);
-  return [keyOf(text), keyOf(text.replace(/[([].*?[)\]]/g, ""))].filter(Boolean);
+  return [keyOf(text), keyOf(text.replace(/[([][^()[\]]*[)\]]/g, ""))].filter(Boolean);
 };
 
 const fits = (field: Field, cell: Cell | undefined) => headingKeys(cell).some((key) => keysOf[field].has(key));

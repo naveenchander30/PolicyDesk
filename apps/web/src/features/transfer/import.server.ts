@@ -2,10 +2,10 @@ import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Columns, type Field, FIELDS, findHeadingRow, guessKind, type ImportKind, matchColumns, REQUIRED } from "@policydesk/shared/import-fields";
 import { type Book, type ImportPlan, type ImportSheet, type NewRecords, type PlannedRow, planImport, type RowStatus } from "@policydesk/shared/import-plan";
-import { textOf } from "@policydesk/shared/import-values";
+import { type ExcelDates, textOf } from "@policydesk/shared/import-values";
 import { fetchAllRows } from "@/lib/database";
 import { readTables } from "@/lib/tables/read-table";
-import { MOST_COLUMNS, type Table } from "@/lib/tables/table";
+import { MOST_COLUMNS, type Table, timeLimit } from "@/lib/tables/table";
 
 /** How the agent wants one sheet to be read. Whatever is left out is worked out from the file. */
 export type SheetChoice = {
@@ -15,6 +15,8 @@ export type SheetChoice = {
   headingRow?: number;
   columns?: Columns;
   monthFirst?: boolean;
+  /** Whether day and month are right in the dates that Excel made, or swapped. Needed only when a row asks for it. */
+  excelDates?: ExcelDates;
 };
 
 export type ImportChoices = {
@@ -39,6 +41,7 @@ export type PreviewSheet = {
   /** Headings that are not imported. */
   ignored: string[];
   monthFirst: boolean;
+  excelDates: ExcelDates | null;
   rowCount: number;
 };
 
@@ -66,16 +69,18 @@ export function readChoices(input: unknown): ImportChoices | null {
 
   const choices: SheetChoice[] = [];
   for (const sheet of sheets as (Partial<SheetChoice> | null)[]) {
-    const { kind, headingRow, columns, monthFirst } = sheet ?? {};
+    const { kind, headingRow, columns, monthFirst, excelDates } = sheet ?? {};
     if (kind !== undefined && !["clients", "policies", "payments", "skip"].includes(kind)) return null;
     if (headingRow !== undefined && !Number.isInteger(headingRow)) return null;
     if (monthFirst !== undefined && typeof monthFirst !== "boolean") return null;
+    // Null is what a preview says while the agent has not chosen.
+    if (excelDates != null && !["right", "swapped"].includes(excelDates)) return null;
     const pairs = columns === undefined ? [] : Object.entries(columns ?? {});
     const known = new Set<string>(Object.values(FIELDS).flat());
     if (!pairs.every(([field, column]) => known.has(field) && Number.isInteger(column) && column >= 0 && column < MOST_COLUMNS)) return null;
     // Two fields in one column would be the same value twice.
     if (new Set(pairs.map(([, column]) => column)).size < pairs.length) return null;
-    choices.push({ kind, headingRow, columns: columns && Object.fromEntries(pairs), monthFirst });
+    choices.push({ kind, headingRow, columns: columns && Object.fromEntries(pairs), monthFirst, excelDates: excelDates ?? undefined });
   }
   return { sheets: choices, leaveOut: leaveOut.map(String) };
 }
@@ -94,6 +99,7 @@ function arrange(table: Table, choice: SheetChoice = {}): { sheet: PreviewSheet;
     examples: Array.from(cells, (_, i) => textOf(rows.slice(0, 50).find((row) => textOf(row.cells[i]))?.cells[i]).slice(0, 40)),
     columns: {}, unsure: [], missing: [], ignored: [],
     monthFirst: choice.monthFirst ?? false,
+    excelDates: choice.excelDates ?? null,
     rowCount: rows.length
   };
   if (kind === null || kind === "skip") return { sheet, rows };
@@ -135,7 +141,7 @@ async function fetchPaymentsOf(supabase: SupabaseClient, policyIds: string[]): P
       ...(await fetchAllRows<Book["payments"][number]>((from, to) =>
         supabase
           .from("payments")
-          .select("id, policy_id, due_date, amount_due, paid_on", { count: "exact" })
+          .select("id, policy_id, due_date, amount_due, status, amount_paid, paid_on", { count: "exact" })
           .in("policy_id", policyIds.slice(i, i + 100))
           .order("id")
           .range(from, to)
@@ -152,7 +158,8 @@ async function readState(supabase: SupabaseClient): Promise<string> {
 }
 
 async function prepare(supabase: SupabaseClient, file: Uint8Array, choices: ImportChoices): Promise<Preview> {
-  const arranged = readTables(file).map((table, i) => arrange(table, choices.sheets?.[i]));
+  const inTime = timeLimit();
+  const arranged = inTime((check) => readTables(file, check)).map((table, i) => arrange(table, choices.sheets?.[i]));
   const sheets = arranged.map(({ sheet }) => sheet);
   const isSettled = ({ kind, unsure, missing }: PreviewSheet) => kind !== null && unsure.length + missing.length === 0;
 
@@ -162,6 +169,7 @@ async function prepare(supabase: SupabaseClient, file: Uint8Array, choices: Impo
     kind: sheet.kind === null || sheet.kind === "skip" ? "clients" : sheet.kind,
     columns: sheet.columns,
     monthFirst: sheet.monthFirst,
+    excelDates: sheet.excelDates ?? undefined,
     rows: isSettled(sheet) && sheet.kind !== "skip" ? rows : []
   }));
 
@@ -169,8 +177,8 @@ async function prepare(supabase: SupabaseClient, file: Uint8Array, choices: Impo
   const state = await readState(supabase);
   const book = await fetchBook(supabase);
   const leftOut = new Set(choices.leaveOut);
-  const { policiesUsed } = planImport(planned, { ...book, payments: [] }, { leftOut });
-  const plan = planImport(planned, { ...book, payments: await fetchPaymentsOf(supabase, policiesUsed) }, { leftOut });
+  const plans = (payments: Book["payments"]) => inTime((eachRow) => planImport(planned, { ...book, payments }, { leftOut, eachRow }));
+  const plan = plans(await fetchPaymentsOf(supabase, plans([]).policiesUsed));
 
   const none = (): Record<RowStatus, number> => ({ new: 0, exists: 0, problem: 0, "left-out": 0 });
   const counts = { clients: none(), policies: none(), payments: none() };

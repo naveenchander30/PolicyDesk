@@ -13,7 +13,7 @@ describe("readDate", () => {
     ["1st April, 2026", "2026-04-01"], ["December 15, 2026", "2026-12-15"], ["2026-12-15", "2026-12-15"],
     ["2026-12-15T00:00:00Z", "2026-12-15"], ["15/12/2026 00:00", "2026-12-15"], [{ day: "2028-02-29" }, "2028-02-29"],
     [46371, "2026-12-15"]
-  ])("reads %j", (cell, day) => expect(date(cell)).toEqual({ value: day }));
+  ])("reads %j", (cell, day) => expect(date(cell)).toMatchObject({ value: day }));
 
   it.each(["", "  ", "-", "NA", "n/a", null])("takes %j as empty", (cell) => expect(date(cell)).toEqual({ value: null }));
 

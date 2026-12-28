@@ -63,7 +63,7 @@ export const TEXTS = {
     lastDayBeforeFirst: "The last premium is due before the first one."
   },
   renewal: {
-    message: "Hello {name}, your {policy} ends on {day}. Shall we renew it? Please reply, so that your cover continues without a gap.",
+    message: "Hello {name}, your {policy} ends on {day}. Shall we renew it? Please reply, so that we can renew it in time.",
     messageEnded: "Hello {name}, your {policy} ended on {day}. If it was not renewed, please contact me soon.",
     policy: "{type} policy",
     policyWithNumber: "{type} policy {number}"
@@ -148,8 +148,12 @@ export const TEXTS = {
     dateNotReal: '"{text}" is not a day in the calendar. Dates are read as day/month/year.',
     dateMonthFirst: '"{text}" has the month first. If all dates in this column do, choose "month first" for this sheet.',
     dateUnclear: '"{text}" can mean two different days, because other dates in this column have the month first. Choose the order for this sheet.',
+    dateMaybeSwapped:
+      "Excel shows {day} here, but other dates in this column are only text. Excel may have swapped day and month. Say for this sheet whether Excel's dates are right.",
+    dateFromNumber: 'The plain number {text} was read as the date {day}.',
     dateFarAway: "{day} is too far in the past or the future.",
     amountUnreadable: '"{text}" is not an amount like 15000 or 1,50,000.',
+    noResult: "{field} is a formula, and the file does not hold its result. Open the file in Excel and save it again, or enter the value.",
     numberShortened: 'The spreadsheet program shortened this number to "{text}", and the last digits are lost. Format the column as text and enter it again.',
     frequencyUnknown: '"{text}" is not a known frequency. Use monthly, quarterly, half-yearly, yearly or single.',
     statusUnknown: '"{text}" is not a known status.',
@@ -181,7 +185,9 @@ export const TEXTS = {
     policySeveral: "Several policies fit. Add the policy number and the client.",
     policyByClient: "Found by client: the only policy of {name}.",
     paymentThere: "This payment is already in PolicyDesk and is not changed.",
+    paymentThereDiffers: "This payment is already in PolicyDesk and is not changed. Different there: {fields}.",
     paymentDiffers: "There is already a payment of {amount} due on {day} for this policy.",
+    paymentTwice: "This payment is in the file twice.",
     paymentInFile: "The same payment is in row {row}.",
     dependsOnRow: "This belongs to row {row}, which cannot be imported.",
     leftOut: "Left out by you."

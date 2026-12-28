@@ -14,7 +14,7 @@ const book: Book = {
   policies: [
     { id: "p-1", client_id: "c-asha", insurance_type_id: "t-motor", policy_number: "KA/123-4", vehicle_number: null, insurer_id: null, signed_on: null, starts_on: null, last_premium_on: null, expires_on: null, premium_amount: 12000, frequency: "yearly", due_date: "2027-01-15" }
   ],
-  payments: [{ id: "a-1", policy_id: "p-1", due_date: "2026-01-15", amount_due: 12000, paid_on: "2026-01-10" }]
+  payments: [{ id: "a-1", policy_id: "p-1", due_date: "2026-01-15", amount_due: 12000, status: "paid", amount_paid: 12000, paid_on: "2026-01-10" }]
 };
 
 function sheet(kind: ImportKind, table: Cell[][], more: Partial<ImportSheet> = {}): ImportSheet {
@@ -39,6 +39,16 @@ describe("matchColumns", () => {
   });
   it("leaves the choice to the agent when two columns fit", () => {
     expect(match(["Name", "Mobile", "Phone"], "clients")).toEqual({ columns: { clientName: 0 }, unsure: ["phone"] });
+  });
+  it("does not take a column of amounts for dates", () => {
+    expect(match(["Name", "Type", "Premium Due"]).columns).toEqual({ clientName: 0, insuranceType: 1 });
+  });
+  it("is not kept busy by a cell full of brackets", () => {
+    const start = performance.now();
+    findHeadingRow([{ cells: ["(".repeat(30_000), "((".repeat(99), "Name", "Phone"] }]);
+    match(["(".repeat(30_000), "Premium (Rs.) (yearly)"]);
+    expect(performance.now() - start).toBeLessThan(200);
+    expect(match(["Premium (Rs.) [yearly]"]).columns).toEqual({ premium: 0 });
   });
   it("finds the headings below a title, and what the sheet is about", () => {
     expect(findHeadingRow([{ cells: ["My clients 2026"] }, { cells: [] }, { cells: ["Name", "Mobile"] }, { cells: ["Asha", "1"] }])).toBe(2);
@@ -168,6 +178,42 @@ describe("policies", () => {
     const result = plan([{ ...policies(...rows), monthFirst: true }]);
     expect(result.records.policies.map(({ due_date }) => due_date)).toEqual(["2027-05-06", "2027-12-25"]);
   });
+
+  describe("when Excel turned only some dates of a column into days", () => {
+    const row = (number: string, due: Cell) => ["Dev", "9000000001", "Life", number, 1, null, due];
+    // Excel in the USA: 3 April became 4 March, and 25 December stayed as it was typed.
+    const mixed = policies(row("L-1", { day: "2026-03-04" }), row("L-2", "25/12/2026"), row("L-3", { day: "2026-05-05" }), row("L-4", 46371), row("L-5", { day: "2026-03-25" }));
+    const due = (excelDates?: "right" | "swapped") => plan([{ ...mixed, excelDates }]).records.policies.map(({ due_date }) => due_date);
+
+    it("asks before it believes one that may be swapped", () => {
+      const result = plan([mixed]);
+      expect(states(result)).toEqual(["problem", "new", "new", "new", "new"]);
+      expect(texts(result)).toMatch(/shows 4 Mar 2026 here.*swapped/);
+    });
+    it("does what the agent says", () => {
+      expect(due("right")).toEqual(["2026-03-04", "2026-12-25", "2026-05-05", "2026-12-15", "2026-03-25"]);
+      expect(due("swapped")).toEqual(["2026-04-03", "2026-12-25", "2026-05-05", "2026-12-15", "2026-03-25"]);
+    });
+    it("asks nothing when all dates of the column are of one kind", () => {
+      expect(states(plan([policies(row("L-1", { day: "2026-03-04" }), row("L-2", null), row("L-3", "4 Mar 2026"))]))).toEqual(["new", "new", "new"]);
+    });
+  });
+
+  it("says when a plain number is read as a date", () => {
+    const result = plan([policies(["Dev", "9000000001", "Life", "L-1", 1, null, 45000])]);
+    expect(states(result)).toEqual(["new"]);
+    expect(texts(result)).toMatch(/plain number 45000 was read as the date 15 Mar 2023/);
+  });
+  it("does not take a formula without a result for an empty cell", () => {
+    const result = plan([policies(["Dev", "9000000001", "Life", "L-1", { noResult: true }, { noResult: true }, { noResult: true }])]);
+    expect(states(result)).toEqual(["problem"]);
+    expect(result.rows[0].problems.map(({ field }) => field)).toEqual(["premium", "frequency", "dueDate"]);
+    expect(texts(result)).toMatch(/^Premium is a formula/);
+  });
+  it("quotes only the beginning of a long text", () => {
+    const [{ problems }] = plan([policies(["Dev", "9000000001", "Life", "L-1", "x".repeat(30_000)])]).rows;
+    expect(problems[0].text.length).toBeLessThan(150);
+  });
 });
 
 describe("payments", () => {
@@ -200,6 +246,48 @@ describe("payments", () => {
     expect(texts(result)).toMatch(reason);
     expect(result.records.payments).toEqual([]);
   });
+  it("says what differs in a payment that is there", () => {
+    const unpaid = { ...book, payments: [{ ...book.payments[0], status: "pending" as const, amount_paid: 0, paid_on: null }] };
+    const row = ["Asha Rao", null, "KA/123-4", "15/01/2026", 12000];
+    const paid = plan([payments([...row, "Paid", null, "10/01/2026"])], unpaid);
+    expect(states(paid)).toEqual(["exists"]);
+    expect(texts(paid)).toMatch(/not changed\. Different there: Payment status, Paid on\.$/);
+    expect(texts(plan([payments([...row, "Paid", null, "10/01/2026"])]))).toMatch(/is not changed\.$/);
+  });
+
+  describe("from an export", () => {
+    const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+    const there = (n: number, amount: number, more: object = {}) =>
+      ({ id: uuid(n), policy_id: "p-1", due_date: "2026-12-05", amount_due: amount, status: "pending" as const, amount_paid: 0, paid_on: null, ...more });
+    const exported = (...rows: Cell[][]) =>
+      sheet("payments", [["Policy No", "Due date", "Amount", "Status", "Paid on", "PolicyDesk payment ID"], ...rows.map((cells) => ["KA/123-4", ...cells])]);
+    const with_ = (...known: Book["payments"]) => ({ ...book, payments: known });
+    const two = exported(["05/12/2026", 500, null, null, uuid(1)], ["05/12/2026", 500, null, null, uuid(2)], ["05/12/2026", 700, null, null, uuid(3)]);
+
+    it("tells payments of one day apart, also where they have new ids", () => {
+      expect(states(plan([two], with_(there(1, 500), there(2, 500), there(3, 700))))).toEqual(["exists", "exists", "exists"]);
+      expect(states(plan([two], with_()))).toEqual(["new", "new", "new"]);
+      expect(states(plan([two], with_(there(7, 700), there(8, 500), there(9, 500))))).toEqual(["exists", "exists", "exists"]);
+      expect(states(plan([two], with_(there(8, 500))))).toEqual(["exists", "new", "new"]);
+    });
+    it("finds an old paid payment without a day by its id, and one that was moved since", () => {
+      const old = exported(["05/12/2026", 500, "Paid", null, uuid(1)]);
+      const known = there(1, 500, { status: "paid", amount_paid: 500 });
+      expect(states(plan([old], with_(known)))).toEqual(["exists"]);
+      const moved = plan([old], with_({ ...known, due_date: "2026-12-20" }));
+      expect(states(moved)).toEqual(["exists"]);
+      expect(texts(moved)).toMatch(/Different there: Due date\.$/);
+      // The database keeps no new one without its day.
+      expect(states(plan([old], with_()))).toEqual(["problem"]);
+    });
+    it("notices the same payment twice in the file", () => {
+      const row = ["05/12/2026", 500, null, null, uuid(1)];
+      expect(states(plan([exported(row, row)], with_(there(1, 500))))).toEqual(["exists", "problem"]);
+      expect(states(plan([exported(row, row)], with_()))).toEqual(["new", "problem"]);
+      expect(states(plan([exported(row, row)], with_(there(1, 500)), ["0:2"]))).toEqual(["left-out", "exists"]);
+    });
+  });
+
   it("recognises a payment that is there, and one that is twice in the file", () => {
     expect(states(one({ 3: "15/01/2026" }))).toEqual(["exists"]);
     const row = ["Asha Rao", null, "KA/123-4", "15/02/2027", 12000];
