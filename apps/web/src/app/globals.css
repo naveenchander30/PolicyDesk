@@ -1672,6 +1672,11 @@ form h2 {
   margin-bottom: 24px;
 }
 
+/* The dark band of Today goes up to the header, and would cover the notice. */
+.app-notice ~ .today {
+  margin-top: 0;
+}
+
 .form-actions {
   display: flex;
   flex-wrap: wrap;

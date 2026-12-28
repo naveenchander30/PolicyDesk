@@ -44,8 +44,10 @@ export function InstalmentProgress() {
     );
   }
   return (
-    <p className="notice app-notice" role="status">
-      Creating the new payments of your policies{created > 0 && `: ${created.toLocaleString("en-IN")} more so far`}. The sums here are not complete yet.
+    <p className="notice app-notice">
+      {/* Read out once. The count changes too often for that. */}
+      <span role="status">Creating the new payments of your policies. The sums here are not complete yet.</span>
+      {created > 0 && ` ${created.toLocaleString("en-IN")} created so far.`}
     </p>
   );
 }

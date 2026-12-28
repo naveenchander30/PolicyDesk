@@ -23,7 +23,7 @@ describe("InstalmentProgress", () => {
       .mockResolvedValueOnce(answer(300))
       .mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve(answer(0)); }));
     render(<InstalmentProgress />);
-    expect(await screen.findByText(/1,200 more so far/)).toHaveTextContent("The sums here are not complete yet.");
+    expect(await screen.findByText(/1,200 created so far/)).toHaveTextContent("The sums here are not complete yet.");
     expect(router.refresh).not.toHaveBeenCalled();
     finish();
     await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
