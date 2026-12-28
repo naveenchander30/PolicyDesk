@@ -68,4 +68,28 @@ describe("ImportPayments", () => {
     await press("Create the coming payments");
     expect(await screen.findByText(/created for 1 policy/)).toBeInTheDocument();
   });
+
+  it("shows how far it is, and keeps the count when a later part fails", async () => {
+    // 100 policies are one part, so these 150 need two.
+    api.tables.policies.push(...Array.from({ length: 150 }, (_, n) => policy(200 + n, `Client ${n}`)));
+    let release = () => {};
+    const send = globalThis.fetch;
+    let updates = 0;
+    vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
+      const method = args[1]?.method ?? (args[0] as Request).method;
+      if (method === "PATCH" && ++updates === 2) {
+        await new Promise<void>((resolve) => { release = resolve; });
+        return new Response('{"code":"57014","message":"canceling statement"}', { status: 500 });
+      }
+      return send(...args);
+    });
+    await press("Create the coming payments");
+    expect(await screen.findByText("100 of 151 policies are done.")).toBeInTheDocument();
+    release();
+    expect(await screen.findByRole("alert")).toHaveTextContent("canceling statement");
+    expect(screen.getByText("100 of 151 policies are done.")).toBeInTheDocument();
+
+    await press("Create the coming payments");
+    expect(await screen.findByText(/created for 151 policies/)).toBeInTheDocument();
+  });
 });

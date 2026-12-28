@@ -6,7 +6,7 @@ import { useState } from "react";
 import { dayInIndia, formatDate } from "@policydesk/shared/dates";
 import { errorMessage } from "@policydesk/shared/errors";
 import { formatRupees } from "@policydesk/shared/money";
-import { startInstalmentsOfImport } from "@/features/policies/instalments";
+import { type OnPart, startInstalmentsOfImport } from "@/features/policies/instalments";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { addAsUnpaid, fetchWaitingPolicies, type WaitingPolicy, whyWaiting } from "./import-policies";
 
@@ -20,14 +20,22 @@ export function ImportPayments({ importId }: { importId: string }) {
   const router = useRouter();
   const supabase = createBrowserSupabaseClient();
   const today = dayInIndia();
-  const [started, setStarted] = useState<number | null>(null);
+  const [started, setStarted] = useState(0);
+  const [hasCreated, setHasCreated] = useState(false);
   const [waiting, setWaiting] = useState<Waiting | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const [progress, setProgress] = useState<string | null>(null);
+  // Counted part by part: when a later part fails, the earlier ones are done all the same.
+  const onPart: OnPart = ({ added, done, total }) => {
+    setStarted((before) => before + added);
+    setProgress(`${done.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")} policies are done.`);
+  };
 
   async function work(step: () => Promise<void>) {
     setIsBusy(true);
     setError(null);
+    setProgress(null);
     try {
       await step();
       setWaiting(await fetchWaitingPolicies(supabase, importId));
@@ -40,13 +48,12 @@ export function ImportPayments({ importId }: { importId: string }) {
 
   const create = () =>
     work(async () => {
-      const { started } = await startInstalmentsOfImport(supabase, importId, today);
-      setStarted((before) => (before ?? 0) + started);
+      await startInstalmentsOfImport(supabase, importId, today, onPart);
+      setHasCreated(true);
     });
   const add = (policies: WaitingPolicy[]) =>
     work(async () => {
-      const added = await addAsUnpaid(supabase, policies.map(({ id }) => id));
-      setStarted((before) => (before ?? 0) + added);
+      await addAsUnpaid(supabase, policies.map(({ id }) => id), onPart);
     });
 
   const late = waiting?.policies.filter((policy) => whyWaiting(policy, today).isLate) ?? [];
@@ -54,7 +61,8 @@ export function ImportPayments({ importId }: { importId: string }) {
   return (
     <section className="import-payments">
       <h2>Payments for these policies</h2>
-      {started === null ? (
+      <p role="status">{isBusy ? (progress ?? "Creating payments...") : error && progress}</p>
+      {!hasCreated ? (
         <>
           <p>PolicyDesk can create each premium 60 days before it is due, from the due date and the frequency in your file. Then they show up on Today.</p>
           {error && <p className="field-error" role="alert">{error}</p>}

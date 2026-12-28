@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { OnPart } from "@/features/policies/instalments";
 
 // These work with the browser's client and the server's.
 
@@ -41,13 +42,19 @@ export function whyWaiting({ premium_amount, frequency, due_date }: WaitingPolic
 }
 
 /** The agent says that nothing was paid since the due date, so the premiums from that day on are added as late. */
-export async function addAsUnpaid(supabase: SupabaseClient, policyIds: string[]): Promise<number> {
-  const { data, error } = await supabase
-    .from("policies")
-    .update({ auto_instalments: true })
-    .in("id", policyIds)
-    .eq("auto_instalments", false)
-    .select("id");
-  if (error) throw error;
-  return data.length;
+export async function addAsUnpaid(supabase: SupabaseClient, policyIds: string[], onPart: OnPart = () => {}): Promise<number> {
+  let added = 0;
+  // A few at a time: a monthly policy that is years behind brings many payments, and the database stops a long request.
+  for (let from = 0; from < policyIds.length; from += 25) {
+    const { data, error } = await supabase
+      .from("policies")
+      .update({ auto_instalments: true })
+      .in("id", policyIds.slice(from, from + 25))
+      .eq("auto_instalments", false)
+      .select("id");
+    if (error) throw error;
+    added += data.length;
+    onPart({ added: data.length, done: Math.min(from + 25, policyIds.length), total: policyIds.length });
+  }
+  return added;
 }

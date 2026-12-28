@@ -125,7 +125,7 @@ describe("Today", () => {
   it("waits for the instalments of today before it reads payments", async () => {
     const api = book([]);
     let finish = () => {};
-    vi.mocked(instalmentsReady).mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve(true); }));
+    vi.mocked(instalmentsReady).mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve("ready"); }));
     const reading = getToday();
     await Promise.resolve();
     expect(api.requests).toEqual([]);

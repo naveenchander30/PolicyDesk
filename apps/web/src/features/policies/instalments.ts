@@ -33,15 +33,23 @@ export async function previewInstalments(
   return data;
 }
 
+/** Told after every part of a long job: what this part added, and how many of all are done. */
+export type OnPart = (part: { added: number; done: number; total: number }) => void;
+
+/** Creates a part of what is due by now, about 300 payments at most, so that it is never stopped halfway. 0 when nothing is left. */
+export async function createSomeInstalments(supabase: SupabaseClient): Promise<number> {
+  const { data, error } = await supabase.rpc("ensure_instalments");
+  if (error) throw error;
+  return data;
+}
+
 /** Creates what is due by now. Call it once when the app is opened. Calling it again, or twice at once, adds nothing. */
 export async function ensureInstalments(supabase: SupabaseClient): Promise<number> {
   let created = 0;
   for (;;) {
-    // One call creates about 300 at most, so that it is never stopped halfway.
-    const { data, error } = await supabase.rpc("ensure_instalments");
-    if (error) throw error;
-    if (data === 0) return created;
-    created += data;
+    const some = await createSomeInstalments(supabase);
+    if (some === 0) return created;
+    created += some;
   }
 }
 
@@ -59,7 +67,8 @@ export async function addMissedInstalments(supabase: SupabaseClient, policyId: s
 export async function startInstalmentsOfImport(
   supabase: SupabaseClient,
   importId: string,
-  today: string
+  today: string,
+  onPart: OnPart = () => {}
 ): Promise<{ started: number; left: number }> {
   const ready = await fetchAllRows<{ id: string }>((from, to) =>
     supabase
@@ -85,6 +94,7 @@ export async function startInstalmentsOfImport(
       .select("id");
     if (error) throw error;
     started += data.length;
+    onPart({ added: data.length, done: Math.min(from + 100, ready.length), total: ready.length });
   }
 
   const { count, error: countError } = await supabase

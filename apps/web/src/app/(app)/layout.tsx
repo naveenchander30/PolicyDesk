@@ -3,6 +3,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchOpenQuestions } from "@/lib/messages/own-message.server";
 import { AppShell } from "@/components/app-shell";
 import { TryAgainButton } from "@/components/try-again-button";
+import { InstalmentProgress } from "@/features/policies/instalment-progress";
 import { instalmentsReady } from "@/features/policies/instalments-ready.server";
 
 export default async function ProtectedLayout({
@@ -18,11 +19,12 @@ export default async function ProtectedLayout({
   }
 
   // The question can wait. Without it the pages must still work.
-  const [openQuestions, isReady] = await Promise.all([fetchOpenQuestions(supabase).catch(() => []), instalmentsReady()]);
+  const [openQuestions, instalments] = await Promise.all([fetchOpenQuestions(supabase).catch(() => []), instalmentsReady()]);
 
   return (
     <AppShell openQuestions={openQuestions}>
-      {!isReady && (
+      {instalments === "unfinished" && <InstalmentProgress />}
+      {instalments === "failed" && (
         <p className="notice is-late app-notice" role="alert">
           New instalments could not be created. Payments may be missing here. <TryAgainButton />
         </p>
