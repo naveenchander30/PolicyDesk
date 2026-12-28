@@ -1,7 +1,10 @@
-export const ALREADY_PAID = "This payment was already marked as paid.";
+import { TEXTS } from "./texts";
 
-export const SAVED_DIFFERENTLY =
-  "This was already saved when you pressed the button before, with other details. Go back to see it.";
+const texts = TEXTS.error;
+
+export const ALREADY_PAID = texts.alreadyPaid;
+
+export const SAVED_DIFFERENTLY = texts.savedDifferently;
 
 const OFFLINE = /failed to fetch|fetch failed|load failed|networkerror|network request failed/i;
 
@@ -13,15 +16,12 @@ const SERVER_DOWN = /^\s*(<|\{\}\s*$)/;
 // it is retrying, which is not true for the request that failed.
 const DATABASE_DOWN = /^PGRST00\d$/;
 
-const NOT_RESPONDING = "The server is not responding. Try again in a few minutes.";
-const SESSION_ENDED = "Your session has ended. Sign in again.";
-
 const DATABASE_MESSAGES: Record<string, string> = {
-  "23503": "A linked record is missing or still in use.",
-  "23514": "One of the values is not allowed. Check the amounts and dates.",
-  "42501": "You do not have access to this record.",
-  PGRST301: SESSION_ENDED,
-  PGRST303: SESSION_ENDED
+  "23503": texts.linked,
+  "23514": texts.notAllowed,
+  "42501": texts.noAccess,
+  PGRST301: texts.sessionEnded,
+  PGRST303: texts.sessionEnded
 };
 
 /** Turns any failure into a sentence an agent can act on. */
@@ -33,19 +33,19 @@ export function errorMessage(error: unknown): string {
   }
 
   if (typeof code === "string" && DATABASE_DOWN.test(code)) {
-    return NOT_RESPONDING;
+    return texts.notResponding;
   }
 
   if (typeof message !== "string" || !message) {
-    return "Something went wrong. Please try again.";
+    return texts.unknown;
   }
 
   if (OFFLINE.test(message)) {
-    return "Could not reach the server. Check your connection and try again.";
+    return texts.offline;
   }
 
   if (SERVER_DOWN.test(message)) {
-    return NOT_RESPONDING;
+    return texts.notResponding;
   }
 
   return message;

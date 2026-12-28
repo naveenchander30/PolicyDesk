@@ -1,3 +1,5 @@
+import { TEXTS } from "./texts";
+
 // The database column holds at most eight digits before the decimal point.
 const MAX_RUPEES = 99_999_999.99;
 
@@ -5,7 +7,7 @@ const PLAIN = /^\d+(\.\d{1,2})?$/;
 // 1,50,000 (Indian) or 150,000 (international)
 const GROUPED = /^(\d{1,2}(,\d{2})*,\d{3}|\d{1,3}(,\d{3})+)(\.\d{1,2})?$/;
 
-export const AMOUNT_HELP = "Enter an amount in rupees, like 15000 or 15,000.50.";
+export const AMOUNT_HELP = TEXTS.amountHelp;
 
 /** 150000 becomes "₹1,50,000". Paise are shown only when there are any. */
 export function formatRupees(amount: number | null | undefined): string {

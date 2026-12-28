@@ -1,6 +1,19 @@
 // Every text that this package produces, in one place, so that a translation only
 // needs a second object of the same shape. "{name}" is a gap that fill() fills in.
 export const TEXTS = {
+  months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  amountHelp: "Enter an amount in rupees, like 15000 or 15,000.50.",
+  error: {
+    alreadyPaid: "This payment was already marked as paid.",
+    savedDifferently: "This was already saved when you pressed the button before, with other details. Go back to see it.",
+    notResponding: "The server is not responding. Try again in a few minutes.",
+    sessionEnded: "Your session has ended. Sign in again.",
+    linked: "A linked record is missing or still in use.",
+    notAllowed: "One of the values is not allowed. Check the amounts and dates.",
+    noAccess: "You do not have access to this record.",
+    unknown: "Something went wrong. Please try again.",
+    offline: "Could not reach the server. Check your connection and try again."
+  },
   payment: {
     amountMissing: "Enter the amount that is due.",
     dueDateMissing: "Enter the day it is due.",
@@ -54,6 +67,26 @@ export const TEXTS = {
     even: "As expected",
     less: "{amount} less than expected",
     more: "{amount} more than expected"
+  },
+  due: {
+    title: "Payments due from {from} to {until}",
+    titleOverdue: "Payments due until {until}, with everything overdue",
+    none: "No payment is due from {from} to {until}.",
+    line: "{day}: {name}, {policy}, {amount}, {phone}",
+    overdue: "{line} (overdue)",
+    total: "Together {amount} in {count} payments",
+    totalOne: "Together {amount} in 1 payment",
+    part: "Part {part} of {parts}",
+    hello: "Hello {name}, these insurance payments are due:",
+    helloOne: "Hello {name}, this insurance payment is due:",
+    item: "- {policy}: {amount}, due {day}",
+    itemFor: "- {name}, {policy}: {amount}, due {day}",
+    thanks: "If you have already paid, please tell me."
+  },
+  file: {
+    wrongType: "PolicyDesk keeps PDF files only. Choose the PDF of the policy.",
+    tooLarge: "This file is larger than 10 MB. Save it smaller, or scan fewer pages.",
+    empty: "This file is empty."
   },
   category: { life: "Life", health: "Health", motor: "Motor", other: "Other" },
   policyStatus: { active: "Active", inactive: "Inactive" },

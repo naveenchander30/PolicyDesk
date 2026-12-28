@@ -1,9 +1,9 @@
+import { TEXTS } from "./texts";
+
 // Every date in PolicyDesk is a day in India. India has one time zone and no
 // daylight saving, so a fixed offset gives the same answer on the server, in the
 // browser and on the phone, whatever their own time zone is.
 const INDIA_OFFSET_MS = 5.5 * 60 * 60 * 1000;
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** The date in India at a given moment (now, if left out), as "YYYY-MM-DD". */
 export function dayInIndia(moment: Date = new Date()): string {
@@ -51,5 +51,5 @@ export function formatDate(value: string | null | undefined): string {
 /** "2026-12-15" as "15 Dec", for days that are close enough to need no year. */
 export function formatDay(day: string): string {
   const [, month, date] = day.split("-").map(Number);
-  return `${date} ${MONTHS[month - 1]}`;
+  return `${date} ${TEXTS.months[month - 1]}`;
 }
