@@ -202,6 +202,20 @@ test("a message in the agent's own WhatsApp is asked about, also later", async (
   await expect(question).toHaveCount(0);
 });
 
+test("an unclear request to stop is asked about, and stops messages after a yes", async () => {
+  await write("919811111111", "Ravi Kumar", "stop this now yaar");
+  await page.bringToFront();
+  await page.goto("/dashboard");
+  const question = page.getByRole("region", { name: "Questions about messages" });
+  await expect(question).toContainText("Does Ravi Kumar want no more WhatsApp messages?");
+  await expectNothingOverflows();
+  await question.getByRole("button", { name: "Yes, stop messages" }).click();
+  await expect(question).toHaveCount(0);
+  await page.goto("/messages");
+  await page.getByRole("link", { name: /Ravi Kumar/ }).click();
+  await expect(page.getByText("Asked not to be messaged")).toBeVisible();
+});
+
 test("on a phone the list comes first, then the chat", async () => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/messages");

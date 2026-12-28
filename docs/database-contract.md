@@ -55,6 +55,8 @@ Stores one customer/person.
 - `owner_id`
 - `name`: required
 - `phone`: required, stored as typed
+- `whatsapp_phone`: the same number as `+919876543210`, or empty when it is not
+  clearly one number. The database works it out, and refuses to be sent one
 - `email`
 - `notes`
 - `created_at`
@@ -141,15 +143,21 @@ can read them under the same access rules.
   hides the number. `client_id` is only set when the agent chose the client.
 - `messages`: `direction` is `in`, `out` or `note`. The database keeps `status`
   from going backwards.
-- `message_permissions`: every "yes" and "stop", with date and source. Entries are
-  added, not changed. The latest one counts.
+- `message_permissions`: every "yes" and "stop", with date and source. Agents can
+  read and add entries, not change or remove them. The latest one counts. A "stop"
+  from a phone number is stored for the number and for each client who has it.
 - `conversation_overview` (view): conversations with their client. Without a chosen
   client it is the only one with that number. With several, `client_id` is empty
   and `client_matches` counts them.
 - `client_permissions` (view): the latest answer of each client. Clients who were
   never asked are missing.
 
-Whoever sends a template or a reminder must check `client_permissions` first.
+- `conversation_permissions` (view): the latest answer that counts for a
+  conversation, which can come from another number than the client's own.
+
+Whoever sends a template or a reminder must check
+`client_permissions` first. Reminders are written with the function
+`start_reminder`, which checks it together with the payments and recent reminders.
 
 WhatsApp API tokens must stay in backend-only configuration. Browser and mobile
 clients must never contain those secrets.
