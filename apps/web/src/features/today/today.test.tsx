@@ -4,12 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import TodayPage from "@/app/(app)/today/page";
 import { ToastProvider } from "@/components/toast-context";
 import { fakeDataApi, uuid } from "@/test/fake-data-api";
+import { instalmentsReady } from "@/features/policies/instalments-ready.server";
 import { getToday } from "./today-queries.server";
 
 const refresh = vi.fn();
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
-// It loads its own data and has its own tests.
+// These load their own data and have their own tests.
+vi.mock("@/features/policies/renewal-line", () => ({ RenewalLine: () => null }));
+vi.mock("@/features/policies/instalments-ready.server", () => ({ instalmentsReady: vi.fn(async () => true) }));
 vi.mock("@/features/reminders/reminder-line", () => ({ ReminderLine: () => null, ReminderLineLoading: () => null }));
 
 const asha = { id: uuid(1), name: "Asha" };
@@ -90,6 +93,45 @@ describe("Today", () => {
     expect(ribbon.words).toContain("₹2,34,500 is late");
     // Three for the sums and one for each part of the list.
     expect(api.requests).toHaveLength(6);
+  });
+
+  it("puts whoever can still pay in time first, even when others are late for longer", async () => {
+    const late = (id: number, due_date: string, terms: object) => {
+      const payment = unpaid(id, due_date);
+      return { ...payment, policy_id: uuid(100 + id), policies: { ...payment.policies, id: uuid(100 + id), ...terms } };
+    };
+    const life = { insurance_types: { name: "Life", category: "life" } };
+    book([
+      late(1, "2025-06-01", life),
+      late(2, "2026-09-01", {}),
+      late(3, "2026-12-01", life),
+      late(4, "2026-12-26", { ...life, grace_days: 5 }),
+      late(5, "2026-12-27", { insurance_types: { name: "Motor", category: "motor" } })
+    ]);
+    await show();
+
+    const rows = within(screen.getByRole("region", { name: "Late" })).getAllByRole("listitem").map((row) => row.querySelector(".due-when")!.textContent);
+    expect(rows).toEqual([
+      "27 days late3 days left to pay late",
+      "2 days late3 days left to pay late",
+      "118 days late",
+      "1 day lateextra time is over",
+      "575 days lateextra time is over"
+    ]);
+    expect(screen.getByText(/^The most urgent first\. These are the usual rules in India, and no promise of cover/)).toBeInTheDocument();
+    expect(panel()).toHaveTextContent("Usually 3 days left to pay, until 31 Dec 2026.");
+  });
+
+  it("waits for the instalments of today before it reads payments", async () => {
+    const api = book([]);
+    let finish = () => {};
+    vi.mocked(instalmentsReady).mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve(true); }));
+    const reading = getToday();
+    await Promise.resolve();
+    expect(api.requests).toEqual([]);
+    finish();
+    await reading;
+    expect(api.requests).not.toEqual([]);
   });
 
   it("sends the ribbon one sum for everything before its first day", async () => {

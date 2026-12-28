@@ -1,4 +1,5 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { instalmentsReady } from "@/features/policies/instalments-ready.server";
 import { fetchCount } from "@/lib/database";
 import { dayInIndia, monthRange } from "@policydesk/shared/dates";
 
@@ -11,6 +12,7 @@ export type BookFigures = {
 };
 
 export async function getFigures(): Promise<BookFigures> {
+  await instalmentsReady();
   const supabase = await createServerSupabaseClient();
   const today = dayInIndia();
   const month = monthRange(today);

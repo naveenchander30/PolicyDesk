@@ -1,4 +1,5 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { instalmentsReady } from "@/features/policies/instalments-ready.server";
 import { fetchCount, fetchOne } from "@/lib/database";
 import { dayInIndia } from "@policydesk/shared/dates";
 import { Payment, PaymentView, PaymentWithPolicy } from "./payment.types";
@@ -15,6 +16,7 @@ export type PaymentPage = {
 };
 
 export async function fetchPaymentsByPolicy(policyId: string): Promise<Payment[]> {
+  await instalmentsReady();
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("payments")
@@ -34,6 +36,7 @@ export async function fetchPayment(id: string): Promise<Payment | null> {
 
 /** One page of a view. A page past the end, for example after its last payment was marked as paid, gives the last one. */
 export async function fetchPaymentPage(view: PaymentView, requestedPage: number): Promise<PaymentPage> {
+  await instalmentsReady();
   const supabase = await createServerSupabaseClient();
 
   function inView(columns: string, options?: { count: "exact"; head: true }) {

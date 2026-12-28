@@ -725,7 +725,7 @@ button:disabled::after,
 .due-row {
   display: grid;
   min-height: 78px;
-  grid-template-columns: 54px minmax(0, 1fr) 112px minmax(84px, auto) 116px;
+  grid-template-columns: 54px minmax(0, 1fr) 152px minmax(84px, auto) 116px;
   align-items: center;
   gap: 18px;
   border-bottom: 1px solid var(--rule);
@@ -772,6 +772,17 @@ button:disabled::after,
   color: inherit;
 }
 
+/* How long it can still be paid late, below how late it is. On phones it is a line of the name. */
+.due-name .time-left {
+  display: none;
+  color: var(--text);
+}
+
+.due-row .due-when span {
+  display: block;
+  color: var(--text);
+}
+
 .due-row.is-late .due-when,
 .due-row.is-late .due-name .is-narrow {
   color: var(--late-text);
@@ -792,6 +803,27 @@ button:disabled::after,
 .due-row[data-chosen] {
   background: var(--panel);
   box-shadow: calc(var(--gutter) * -1) 0 var(--panel), var(--gutter) 0 var(--panel);
+}
+
+.grace-help {
+  max-width: 68ch;
+  margin-top: 14px;
+  color: var(--dim);
+}
+
+.grace-note {
+  margin-top: 14px;
+}
+
+.grace-note p + p {
+  margin-top: 4px;
+  color: var(--dim);
+}
+
+.grace-note a {
+  display: inline-block;
+  color: var(--text);
+  font-weight: 700;
 }
 
 .more-rows {
@@ -1212,17 +1244,6 @@ td.actions a {
   text-decoration-thickness: 1px;
 }
 
-th button {
-  padding: 4px 0;
-  font: inherit;
-}
-
-th button:hover,
-th[aria-sort="ascending"] button,
-th[aria-sort="descending"] button {
-  color: var(--text);
-}
-
 /* A row that opens a page does so from anywhere in it. Its buttons lie above the link that fills the row. */
 .rows tbody tr {
   position: relative;
@@ -1337,14 +1358,59 @@ th[aria-sort="descending"] button {
   margin-bottom: 16px;
 }
 
-.list-toolbar .button {
+.list-toolbar > .button,
+.list-actions {
   margin-left: auto;
+}
+
+.list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
 }
 
 .search-wrapper {
   position: relative;
   flex: 1;
   max-width: 340px;
+}
+
+.list-search {
+  flex: 1 1 300px;
+  max-width: 440px;
+}
+
+.list-search .search-wrapper {
+  max-width: none;
+}
+
+/* The order on the left, how many there are on the right. */
+.list-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 26px;
+}
+
+.list-order .view-tabs {
+  margin-bottom: 8px;
+}
+
+/* Why a client was found, as a link of its own above the one that fills the row. */
+.rows .row-name .found-policy {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: fit-content;
+  padding: 6px 0;
+  font-size: 1rem;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+.rows .row-name .found-policy::after {
+  content: none;
 }
 
 .search-input {
@@ -1561,6 +1627,33 @@ form label textarea {
   gap: 12px;
   margin: 0;
   font-weight: 500;
+}
+
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 0 24px;
+}
+
+form h2 {
+  margin: 36px 0 18px;
+  font-size: 1.375rem;
+}
+
+.instalment-preview {
+  margin-top: 28px;
+}
+
+.instalment-preview h2 {
+  margin: 0 0 8px;
+}
+
+.instalment-preview[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.app-notice {
+  margin-bottom: 24px;
 }
 
 .form-actions {
@@ -2325,6 +2418,10 @@ dialog::backdrop {
     display: none;
   }
 
+  .due-name .time-left {
+    display: block;
+  }
+
   .due-row .button {
     grid-area: 2 / 3;
     justify-self: end;
@@ -2372,115 +2469,43 @@ dialog::backdrop {
     max-width: none;
   }
 
-  /* Every table row becomes a block with one "label: value" line per cell. */
+  /* Every table is a list of rows here: what it is on the left, how much on the right, and one line below. */
   .table-wrap {
     overflow: visible;
   }
 
   table,
-  thead,
   tbody,
-  tr,
-  th,
   td {
     display: block;
   }
 
   thead {
-    border-bottom: 1.5px solid var(--text);
-  }
-
-  thead tr {
-    display: flex;
-    gap: 24px;
-  }
-
-  /* Only the columns that sort something are still of use here. */
-  th:not([aria-sort]) {
     display: none;
   }
 
-  th {
-    border: 0;
-  }
-
-  tbody tr {
-    border-bottom: 1px solid var(--rule);
-    padding: 14px 0;
+  tbody {
+    border-top: 1.5px solid var(--text);
   }
 
   td {
-    position: relative;
     height: auto;
-    min-height: 1.45em;
     border: 0;
-    padding: 4px 0 4px 7.5rem;
     white-space: normal;
     overflow-wrap: anywhere;
   }
 
-  td::before {
-    content: attr(data-label);
-    position: absolute;
-    left: 0;
-    color: var(--dim);
-    font: italic 400 1.0625rem/1.45 var(--serif);
-  }
-
-  td.actions {
-    padding: 6px 0 0;
-  }
-
-  .amount {
-    text-align: left;
-  }
-
-  /* A row that starts with a name has it as its title, without a label. */
-  td.long-text:first-child {
-    padding-left: 0;
-    font-size: 1.125rem;
-    font-weight: 700;
-  }
-
-  td.long-text:first-child::before {
-    content: none;
-  }
-
-  /* Two short links fit beside the title. */
-  tr:has(td.long-text:first-child):not(:has(td.actions button)) {
-    position: relative;
-  }
-
-  tr:not(:has(td.actions button)) > td.long-text:first-child {
-    padding-right: 7rem;
-  }
-
-  tr:not(:has(td.actions button)) > td.long-text:first-child ~ td.actions {
-    position: absolute;
-    top: 8px;
-    right: 0;
-    padding: 0;
-  }
-
-  tr:has(.type-name) > td.long-text:first-child ~ td.actions:last-child {
-    top: 23px;
-  }
-
-  /* Lists of clients, policies and payments: what it is on the left, how much on the right, and one line below. */
   .rows tbody tr {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 4px 0;
+    border-bottom: 1px solid var(--rule);
     padding: 12px 0;
   }
 
   .rows td {
     padding: 0;
-  }
-
-  .rows td::before {
-    content: none;
   }
 
   .rows .row-mark {
@@ -2524,11 +2549,6 @@ dialog::backdrop {
   .rows.with-many-actions .actions > * {
     margin: 0;
   }
-
-  /* A payment that is already paid has no action. */
-  td:empty {
-    display: none;
-  }
 }
 
 /* Fingers need more room than the words of a link have. The text itself stays where it is. */
@@ -2548,10 +2568,6 @@ dialog::backdrop {
 
   td.actions a {
     padding: 11px 0;
-  }
-
-  th button {
-    min-height: 44px;
   }
 }
 

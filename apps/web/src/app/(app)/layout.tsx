@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchOpenQuestions } from "@/lib/messages/own-message.server";
 import { AppShell } from "@/components/app-shell";
+import { TryAgainButton } from "@/components/try-again-button";
+import { instalmentsReady } from "@/features/policies/instalments-ready.server";
 
 export default async function ProtectedLayout({
   children
@@ -16,7 +18,16 @@ export default async function ProtectedLayout({
   }
 
   // The question can wait. Without it the pages must still work.
-  const openQuestions = await fetchOpenQuestions(supabase).catch(() => []);
+  const [openQuestions, isReady] = await Promise.all([fetchOpenQuestions(supabase).catch(() => []), instalmentsReady()]);
 
-  return <AppShell openQuestions={openQuestions}>{children}</AppShell>;
+  return (
+    <AppShell openQuestions={openQuestions}>
+      {!isReady && (
+        <p className="notice is-late app-notice" role="alert">
+          New instalments could not be created. Payments may be missing here. <TryAgainButton />
+        </p>
+      )}
+      {children}
+    </AppShell>
+  );
 }

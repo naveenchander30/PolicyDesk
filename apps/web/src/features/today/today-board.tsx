@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { formatDay } from "@policydesk/shared/dates";
+import { graceText } from "@policydesk/shared/grace";
 import { formatRupees } from "@policydesk/shared/money";
 import { dueInWords, rosetteInWords } from "@policydesk/shared/rosette";
+import { TEXTS } from "@policydesk/shared/texts";
 import { Rosette } from "@/components/rosette";
 import { MarkPaidButton } from "@/features/payments/mark-paid-button";
+import { graceInShort } from "@/features/policies/grace-words";
 import type { TodayGroup, TodayRow } from "./today-queries.server";
 
 const TITLES: Record<TodayGroup["key"], string> = { late: "Late", week: "This week", later: "Later" };
@@ -61,6 +64,9 @@ export function TodayBoard({ groups, today }: TodayBoardProps) {
               </h2>
               <i>{formatRupees(group.owed)}</i>
             </div>
+            {group.rows.some(({ grace }) => graceInShort(grace)) && (
+              <p className="grace-help">The most urgent first. {TEXTS.grace.help}</p>
+            )}
             <ul className="due-list">
               {group.rows.map((item) => (
                 <DueRow
@@ -101,6 +107,7 @@ export function TodayBoard({ groups, today }: TodayBoardProps) {
               draws={chosen !== null}
             />
             <Explanation row={row} isPaid={isPaid} today={today} />
+            {!isPaid && graceText(row.grace) && <p className="grace-note"><b>{graceText(row.grace)}</b></p>}
             <div className="panel-actions">
               {!isPaid && (
                 <MarkPaidButton
@@ -143,7 +150,8 @@ type DueRowProps = {
 };
 
 function DueRow({ row, today, isLate, isChosen, onChoose, onPaid, onUndone }: DueRowProps) {
-  const { payment, client, typeName, policyNumber, facts, owed } = row;
+  const { payment, client, typeName, policyNumber, facts, owed, grace } = row;
+  const timeLeft = graceInShort(grace);
   const nameId = `due-${payment.id}`;
   const when = isLate
     ? dueInWords(payment.due_date, today)
@@ -157,6 +165,7 @@ function DueRow({ row, today, isLate, isChosen, onChoose, onPaid, onUndone }: Du
         {policyNumber && <span className="is-wide">, {policyNumber}</span>}
         <span className="is-narrow">, {when}</span>
       </i>
+      {timeLeft && <i className="is-narrow time-left">{timeLeft}</i>}
     </>
   );
 
@@ -166,7 +175,7 @@ function DueRow({ row, today, isLate, isChosen, onChoose, onPaid, onUndone }: Du
       {/* With the panel next to the list the name chooses what it shows. Without it, the name leads to the client. */}
       <button className="due-name with-panel" id={nameId} aria-pressed={isChosen} onClick={onChoose}>{name}</button>
       <Link className="due-name without-panel" href={`/clients/${client.id}`}>{name}</Link>
-      <i className="due-when">{when}</i>
+      <i className="due-when">{when}{timeLeft && <span>{timeLeft}</span>}</i>
       <span className="due-amount">{payment.amount_due ? formatRupees(owed) : "No amount"}</span>
       <MarkPaidButton
         payment={payment}

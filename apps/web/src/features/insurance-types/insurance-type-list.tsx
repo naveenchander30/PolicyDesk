@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { TEXTS } from "@policydesk/shared/texts";
 import { Rosette } from "@/components/rosette";
 import { InsuranceType } from "./insurance-type.types";
 
@@ -30,24 +31,28 @@ export function InsuranceTypeList({ types }: InsuranceTypeListProps) {
         <Link href="/insurance-types/new" className="button">Add insurance type</Link>
       </div>
       <div className="table-wrap">
-        <table>
+        <table className="rows">
           <thead>
             <tr>
               <th>Name</th>
+              <th>Kind</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
             {types.map((type) => (
               <tr key={type.id}>
-                <td className="long-text" data-label="Name">
+                <td className="row-name long-text">
                   <span className="type-name">
                     <Rosette facts={SAMPLE} typeName={type.name} size={54} />
                     {type.name}
                   </span>
                 </td>
+                <td className="row-note">
+                  <i>{type.category ? TEXTS.category[type.category as keyof typeof TEXTS.category] : "Not chosen yet"}</i>
+                </td>
                 <td className="actions">
-                  <Link href={`/insurance-types/${type.id}/edit`}>Edit</Link>
+                  <Link href={`/insurance-types/${type.id}/edit`} aria-label={`Edit ${type.name}`}>Edit</Link>
                 </td>
               </tr>
             ))}

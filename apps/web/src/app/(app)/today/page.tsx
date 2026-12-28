@@ -8,6 +8,7 @@ import { Figures } from "@/features/today/figures";
 import { RibbonChart } from "@/features/today/ribbon-chart";
 import { TodayBoard } from "@/features/today/today-board";
 import { getToday, type Today } from "@/features/today/today-queries.server";
+import { RenewalLine } from "@/features/policies/renewal-line";
 import { ReminderLine, ReminderLineLoading } from "@/features/reminders/reminder-line";
 
 export const metadata: Metadata = { title: "Today" };
@@ -30,6 +31,9 @@ export default async function TodayPage() {
           <Figures stats={stats} />
           <Suspense fallback={<ReminderLineLoading />}>
             <ReminderLine />
+          </Suspense>
+          <Suspense fallback={null}>
+            <RenewalLine today={today.today} />
           </Suspense>
           <TodayBoard groups={today.groups} today={today.today} />
         </>

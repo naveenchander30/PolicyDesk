@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { dayInIndia, formatDate } from "@policydesk/shared/dates";
+import { addDays, dayInIndia, formatDate } from "@policydesk/shared/dates";
+import { graceOf } from "@policydesk/shared/grace";
 import { formatRupees } from "@policydesk/shared/money";
 import { currentPayment, policyFacts, rosetteInWords } from "@policydesk/shared/rosette";
 import { Rosette } from "@/components/rosette";
@@ -9,6 +10,8 @@ import { OwnMessageButton } from "@/features/messages/own-message-button";
 import { fetchPaymentsByPolicy } from "@/features/payments/payment.queries.server";
 import { PaymentHistory } from "@/features/payments/payment-history";
 import { PaymentList } from "@/features/payments/payment-list";
+import { GraceNote } from "@/features/policies/grace-note";
+import { frequencyText } from "@/features/policies/instalment-words";
 import { fetchPolicy } from "@/features/policies/policy.queries.server";
 import { paymentsToMention } from "@/lib/messages/own-message";
 
@@ -29,6 +32,19 @@ export default async function PolicyDetailPage({
   const facts = policyFacts(payments, policy.frequency, today, current);
   const words = rosetteInWords(facts, current, today);
 
+  const grace = graceOf(policy, payments, today);
+  const canRenew = policy.status === "active" && policy.expires_on && policy.expires_on <= addDays(today, 45);
+  const day = (value: string | null | undefined) => value && formatDate(value);
+  const optional = [
+    ["Insurer", policy.insurers?.name],
+    ["Vehicle", policy.vehicle_number],
+    ["Signed", day(policy.signed_on)],
+    ["Starts", day(policy.starts_on)],
+    ["Ends", day(policy.expires_on)],
+    ["Last premium", day(policy.last_premium_on)],
+    ["Days to pay late", policy.grace_days?.toString()]
+  ] as const;
+
   return (
     <div className="policy-page">
       <Link href={`/clients/${policy.client_id}`} className="back-link">
@@ -43,9 +59,11 @@ export default async function PolicyDetailPage({
           <p className="rosette-words">
             <b>{words.years}</b> {words.ring}
           </p>
+          <GraceNote policyId={id} grace={grace} />
           <div className="panel-actions">
             <OwnMessageButton client={policy.clients} payments={paymentsToMention(policy, payments)} />
             <Link href={`/policies/${id}/edit`} className="button button-secondary">Edit policy</Link>
+            {canRenew && <Link href={`/policies/${id}/renew`} className="button button-secondary">Renew</Link>}
           </div>
 
           <dl className="client-facts">
@@ -62,28 +80,22 @@ export default async function PolicyDetailPage({
               <dd>{formatRupees(policy.premium_amount)}</dd>
             </div>
             <div>
-              <dt>Due date</dt>
+              <dt>{policy.auto_instalments ? "First instalment" : "Due date"}</dt>
               <dd>{formatDate(policy.due_date)}</dd>
             </div>
             <div>
               <dt>Frequency</dt>
-              <dd>{policy.frequency || "—"}</dd>
+              <dd>{frequencyText(policy.frequency) ?? "—"}{policy.auto_instalments && ", created by PolicyDesk"}</dd>
             </div>
-            {policy.signed_on && (
-              <div>
-                <dt>Signed</dt>
-                <dd>{formatDate(policy.signed_on)}</dd>
+            {optional.map(([name, value]) => value && (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>{value}</dd>
               </div>
-            )}
-            {policy.expires_on && (
-              <div>
-                <dt>Expires</dt>
-                <dd>{formatDate(policy.expires_on)}</dd>
-              </div>
-            )}
+            ))}
             <div>
               <dt>Status</dt>
-              <dd>{policy.status}</dd>
+              <dd>{policy.status === "inactive" ? "Inactive" : "Active"}</dd>
             </div>
           </dl>
         </div>

@@ -56,6 +56,18 @@ describe("ClientPolicies", () => {
     );
   });
 
+  it("says how long a late premium can still be paid, always as a guide", () => {
+    const late = policy([open(3, "2026-12-20")]);
+    show([{ ...late, insurance_types: { name: "Life", category: "life" } }]);
+    expect(screen.getByRole("article")).toHaveTextContent("Usually 22 days left to pay, until 19 Jan 2027.");
+    expect(screen.getByText(/no promise of cover/)).toHaveTextContent("You can enter other days on each policy");
+  });
+
+  it("says nothing about paying late when nothing is late", () => {
+    show([policy([open(3, "2027-01-20")])]);
+    expect(screen.queryByText(/no promise of cover/)).not.toBeInTheDocument();
+  });
+
   it("leads to the policy when it has more payments than fit", () => {
     show([policy(Array.from({ length: 7 }, (_, i) => paid(i + 1, `${2019 + i}-05-01`)))]);
     expect(lists()[0]).toHaveLength(5);

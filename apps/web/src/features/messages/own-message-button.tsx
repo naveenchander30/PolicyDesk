@@ -13,12 +13,16 @@ export type OwnMessageButtonProps = {
   client: { id: string; name: string; phone: string };
   /** The payments to mention. A sent message pauses their reminders. */
   payments: PaymentToMention[];
+  /** The ready text, when it is not about the payments. */
+  text?: string;
+  /** Something to know before it is sent, such as whose payments it names. */
+  note?: string;
   /** Says only "Message", for lists that have this button in every row. */
   isShort?: boolean;
 };
 
 /** "Message on WhatsApp": a ready text that opens in the agent's own WhatsApp. */
-export function OwnMessageButton({ client, payments, isShort }: OwnMessageButtonProps) {
+export function OwnMessageButton({ client, payments, text: readyText, note, isShort }: OwnMessageButtonProps) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -29,7 +33,7 @@ export function OwnMessageButton({ client, payments, isShort }: OwnMessageButton
 
   async function open() {
     reset();
-    setText(ownMessageText(client.name, payments));
+    setText(readyText ?? ownMessageText(client.name, payments));
     setPermission("checking");
     dialog.current!.showModal();
     try {
@@ -58,6 +62,7 @@ export function OwnMessageButton({ client, payments, isShort }: OwnMessageButton
 
         {phone && permission === "fine" && step === "writing" && (
           <>
+            {note && <p>{note}</p>}
             <label>
               <span>Text for {phone}</span>
               <textarea rows={7} maxLength={LONGEST_TEXT} value={text} onChange={(e) => setText(e.target.value)} />

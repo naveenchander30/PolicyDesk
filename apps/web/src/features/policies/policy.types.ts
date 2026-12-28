@@ -20,6 +20,10 @@ export type Policy = {
   grace_days?: number | null;
   /** The policy that this one follows. */
   renews_policy_id?: string | null;
+  vehicle_number?: string | null;
+  insurer_id?: string | null;
+  /** The end date for which the agent said that the client does not renew. */
+  renewal_closed_for?: string | null;
   status: string;
   created_at: string;
 };
@@ -43,11 +47,14 @@ export type PolicyInput = {
   grace_days?: number | null;
   /** The policy that this one follows. */
   renews_policy_id?: string | null;
+  vehicle_number?: string | null;
+  insurer_id?: string | null;
   status?: string;
 };
 
 export type PolicyWithDetails = Policy & {
   insurance_types: { name: string; category?: string | null };
+  insurers?: { name: string } | null;
   clients: { id: string; name: string };
 };
 

@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { dayInIndia, formatDate, formatDay } from "@policydesk/shared/dates";
+import { graceOf } from "@policydesk/shared/grace";
 import { formatRupees } from "@policydesk/shared/money";
 import { amountOwed, paymentState } from "@policydesk/shared/payment-status";
 import { currentPayment, dueInWords, policyFacts, rosetteInWords } from "@policydesk/shared/rosette";
+import { TEXTS } from "@policydesk/shared/texts";
 import { Rosette } from "@/components/rosette";
 import { MarkPaidButton } from "@/features/payments/mark-paid-button";
+import { GraceNote } from "@/features/policies/grace-note";
+import { frequencyText } from "@/features/policies/instalment-words";
 import { PolicyWithHistory } from "@/features/policies/policy.types";
 
 // A monthly policy collects dozens of payments. The policy's own page has them all.
@@ -26,6 +30,11 @@ export function ClientPolicies({ policies, clientId }: ClientPoliciesProps) {
         <Link href={`/clients/${clientId}/policies/new`} className="button button-secondary">Add policy</Link>
       </div>
       {policies.length === 0 && <p className="quiet">No policies yet.</p>}
+      {policies.some((policy) => graceOf(policy, policy.payments, today).state !== "fine") && (
+        <p className="grace-help">
+          How long a premium can be paid late: {TEXTS.grace.help} You can enter other days on each policy, under Edit.
+        </p>
+      )}
       {policies.map((policy) => (
         <ClientPolicy key={policy.id} policy={policy} today={today} />
       ))}
@@ -55,10 +64,11 @@ function ClientPolicy({ policy, today }: { policy: PolicyWithHistory; today: str
 
       <div className="client-policy-facts">
         <h3 id={`policy-${id}`}>{type.name}</h3>
-        <i>{[policy_number, frequency, policy.status === "inactive" && "inactive"].filter(Boolean).join(", ")}</i>
+        <i>{[policy_number, frequencyText(frequency)?.toLowerCase(), policy.status === "inactive" && "inactive"].filter(Boolean).join(", ")}</i>
         <p className="rosette-words">
           <b>{words.years}</b> {words.ring}
         </p>
+        <GraceNote policyId={id} grace={graceOf(policy, payments, today)} isShort />
         <div className="panel-actions">
           <Link href={`/policies/${id}`} className="button button-secondary">View policy</Link>
           <Link href={`/policies/${id}/edit`} className="button button-secondary">Edit</Link>

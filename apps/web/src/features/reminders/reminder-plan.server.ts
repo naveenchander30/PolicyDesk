@@ -1,4 +1,5 @@
 import { errorMessage } from "@policydesk/shared/errors";
+import { instalmentsReady } from "@/features/policies/instalments-ready.server";
 import type { LeftOutClient, Reminder } from "@/lib/reminders/reminder-rules";
 import { fetchReminderPlan } from "@/lib/reminders/send-reminders";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -20,6 +21,7 @@ export type LoadedPlan = {
 /** Never fails, so that the rest of a page stays usable. The reason is in the answer instead. */
 export async function loadReminderPlan(): Promise<LoadedPlan> {
   try {
+    await instalmentsReady();
     const supabase = await createServerSupabaseClient();
     const [{ due, leftOut }, connection] = await Promise.all([fetchReminderPlan(supabase), fetchConnection(supabase)]);
     return {

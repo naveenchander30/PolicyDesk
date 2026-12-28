@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { Field } from "@/components/field";
+import { TEXTS } from "@policydesk/shared/texts";
 import { errorMessage } from "@policydesk/shared/errors";
 import { newId } from "@/lib/new-id";
 import { createInsuranceTypeFromBrowser, updateInsuranceTypeFromBrowser } from "./insurance-type.queries";
@@ -16,6 +18,7 @@ export function InsuranceTypeForm({ type }: InsuranceTypeFormProps) {
   const router = useRouter();
   const [newTypeId] = useState(newId);
   const [name, setName] = useState(type?.name || "");
+  const [category, setCategory] = useState(type?.category || "");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,7 +31,7 @@ export function InsuranceTypeForm({ type }: InsuranceTypeFormProps) {
       return;
     }
 
-    const input = { name: name.trim() };
+    const input = { name: name.trim(), category: category || null };
 
     setIsSaving(true);
     try {
@@ -58,6 +61,15 @@ export function InsuranceTypeForm({ type }: InsuranceTypeFormProps) {
           required
         />
       </label>
+
+      <Field label="Kind" hint={category ? undefined : "Choose a kind, so that PolicyDesk knows the usual time to pay late."}>
+        {(ids) => (
+          <select {...ids} name="category" value={category} onChange={(e) => setCategory(e.target.value)} disabled={isSaving}>
+            <option value="">Not chosen</option>
+            {Object.entries(TEXTS.category).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+          </select>
+        )}
+      </Field>
 
       <div className="form-actions">
         <button type="submit" disabled={isSaving}>

@@ -1,8 +1,10 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchAllRows, fetchOne } from "@/lib/database";
+import { instalmentsReady } from "./instalments-ready.server";
 import { PolicyOfClient, PolicyWithDetails, PolicyWithHistory } from "./policy.types";
 
 export async function fetchPoliciesByClient(clientId: string): Promise<PolicyWithHistory[]> {
+  await instalmentsReady();
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("policies")
@@ -29,6 +31,6 @@ export async function fetchAllPolicies(): Promise<PolicyWithDetails[]> {
 export async function fetchPolicy(id: string): Promise<PolicyOfClient | null> {
   const supabase = await createServerSupabaseClient();
   return fetchOne(
-    supabase.from("policies").select("*, insurance_types(name, category), clients(id, name, phone)").eq("id", id).maybeSingle()
+    supabase.from("policies").select("*, insurance_types(name, category), insurers(name), clients(id, name, phone)").eq("id", id).maybeSingle()
   );
 }
