@@ -4,6 +4,11 @@ const OFFLINE = /failed to fetch|fetch failed|load failed|networkerror|network r
 // page. The Supabase library passes that on as raw HTML or as the text "{}".
 const SERVER_DOWN = /^\s*(<|\{\}\s*$)/;
 
+// The data API's codes for "I cannot reach the database". Its own text says that
+// it is retrying, which is not true for the request that failed.
+const DATABASE_DOWN = /^PGRST00\d$/;
+
+const NOT_RESPONDING = "The server is not responding. Try again in a few minutes.";
 const SESSION_ENDED = "Your session has ended. Sign in again.";
 
 const DATABASE_MESSAGES: Record<string, string> = {
@@ -22,6 +27,10 @@ export function errorMessage(error: unknown): string {
     return DATABASE_MESSAGES[code];
   }
 
+  if (typeof code === "string" && DATABASE_DOWN.test(code)) {
+    return NOT_RESPONDING;
+  }
+
   if (typeof message !== "string" || !message) {
     return "Something went wrong. Please try again.";
   }
@@ -31,7 +40,7 @@ export function errorMessage(error: unknown): string {
   }
 
   if (SERVER_DOWN.test(message)) {
-    return "The server is not responding. Try again in a few minutes.";
+    return NOT_RESPONDING;
   }
 
   return message;
