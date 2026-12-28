@@ -38,7 +38,7 @@ describe("run_import", () => {
     const id = randomUUID();
     const batch = records(3);
     const before = await state();
-    const added = { insurance_types: 1, clients: 3, policies: 3, payments: 3 };
+    const added = { insurers: 0, insurance_types: 1, clients: 3, policies: 3, payments: 3 };
     expect(await importInto(asA, batch, id, before)).toEqual(added);
     expect(await importInto(asA, batch, id, before)).toEqual(added);
     expect(await counts()).toEqual([4, 1, 3, 3]);
@@ -93,6 +93,16 @@ describe("undo_import", () => {
   const none = { changed_clients: 0, changed_policies: 0, changed_payments: 0, added_policies: 0, added_payments: 0, reminders: 0, permissions: 0 };
   let batch: ReturnType<typeof records>;
   beforeEach(async () => { batch = records(2); await importInto(asA, batch, id); });
+
+  it("takes back imported insurers, except those that are in use by now", async () => {
+    const [unused, used] = [randomUUID(), randomUUID()];
+    const second = "22222222-2222-4222-8222-222222222222";
+    const more = { insurers: [{ id: unused, name: "Acme" }, { id: used, name: "Bharat" }] };
+    expect(await importInto(asA, more, second)).toMatchObject({ insurers: 2, clients: 0 });
+    await asA("insert into commission_rates (insurer_id, first_year_rate, renewal_rate) values ($1, 5, 5)", [used]);
+    expect(await value(asA, "select undo_import($1)", [second])).toBeNull();
+    expect(await asA("select name from insurers")).toEqual([{ name: "Bharat" }]);
+  });
 
   it("takes back exactly what was imported", async () => {
     expect(await undo()).toBeNull();

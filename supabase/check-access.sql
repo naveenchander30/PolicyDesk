@@ -61,7 +61,8 @@ tables as (
       'clients', 'insurance_types', 'policies', 'payments', 'reminder_logs',
       'channel_connections', 'channel_secrets', 'conversations', 'messages', 'message_permissions',
       'conversation_overview', 'client_permissions', 'conversation_permissions',
-      'payment_history', 'imports'
+      'payment_history', 'imports',
+      'insurers', 'commission_rates', 'commission_expected', 'commission_received'
     )
 ),
 -- Who may call each function of the migrations, and which one creates it.
@@ -101,7 +102,16 @@ expected_functions (migration, name, anon_expected, users_expected) as (
     ('007', 'preview_instalments', false, true),
     ('007', 'open_renewals', false, true),
     ('008', 'category_of', false, true),
-    ('008', 'fill_in_category', false, false)
+    ('008', 'fill_in_category', false, false),
+    ('009', 'search_key', false, true),
+    ('009', 'search_clients', false, true),
+    ('010', 'commission_terms', false, true),
+    ('010', 'note_commission', false, true),
+    ('010', 'keep_commission', false, false),
+    ('010', 'follow_policy_commission', false, false),
+    ('010', 'apply_commission_rates', false, true),
+    ('010', 'commission_summary', false, true),
+    ('010', 'commission_gaps', false, true)
 ),
 functions as (
   select

@@ -114,7 +114,7 @@ declare
   columns text;
   added integer;
 begin
-  if p_table not in ('insurance_types', 'clients', 'policies', 'payments') then
+  if p_table not in ('insurers', 'insurance_types', 'clients', 'policies', 'payments') then
     raise exception 'Records of this kind cannot be imported.';
   end if;
   if coalesce(jsonb_array_length(p_records), 0) = 0 then
@@ -160,6 +160,8 @@ begin
 
   insert into public.imports (id, file_name) values (p_id, left(p_file_name, 200));
   result := jsonb_build_object(
+    -- That table comes with 010.
+    'insurers',        public.insert_imported('insurers', p_records -> 'insurers', p_id),
     'insurance_types', public.insert_imported('insurance_types', p_records -> 'insurance_types', p_id),
     'clients',         public.insert_imported('clients', p_records -> 'clients', p_id),
     'policies',        public.insert_imported('policies', p_records -> 'policies', p_id),
@@ -244,6 +246,13 @@ begin
   -- A type that other policies use by now stays.
   delete from public.insurance_types t
   where t.import_id = p_id and not exists (select 1 from public.policies p where p.insurance_type_id = t.id);
+  if to_regclass('public.insurers') is not null then
+    delete from public.insurers i
+    where i.import_id = p_id
+      and not exists (select 1 from public.policies p where p.insurer_id = i.id)
+      and not exists (select 1 from public.commission_rates r where r.insurer_id = i.id)
+      and not exists (select 1 from public.commission_received r where r.insurer_id = i.id);
+  end if;
   update public.imports set undone_at = now() where id = p_id;
   return null;
 end

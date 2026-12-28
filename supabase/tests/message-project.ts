@@ -46,7 +46,7 @@ export async function startMessages({ open }: { open: boolean }) {
 
   /** Leaves one client, Asha, who belongs to agent A. */
   async function startOver() {
-    await db.exec("truncate clients, insurance_types, channel_connections, conversations, imports cascade");
+    await db.exec("truncate clients, insurance_types, channel_connections, conversations, imports, insurers cascade");
     const [{ id }] = await asA("insert into clients (name, phone) values ('Asha', '98765 43210') returning id");
     return id as string;
   }
