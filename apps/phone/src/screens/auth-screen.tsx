@@ -77,7 +77,7 @@ export function AuthScreen() {
             onChangeText={setEmail}
             onSubmitEditing={() => passwordInput.current?.focus()}
             returnKeyType="next"
-            style={[styles.input, { borderColor: theme.colors.outlineVariant, color: theme.colors.onSurface, backgroundColor: theme.colors.elevation.level0 }]}
+            style={[styles.input, { borderColor: theme.colors.outlineVariant, color: theme.colors.onSurface, backgroundColor: theme.colors.background }]}
             submitBehavior="submit"
             textContentType="username"
             value={email}
@@ -94,7 +94,7 @@ export function AuthScreen() {
             onSubmitEditing={handleSubmit}
             returnKeyType="go"
             secureTextEntry
-            style={[styles.input, { borderColor: theme.colors.outlineVariant, color: theme.colors.onSurface, backgroundColor: theme.colors.elevation.level0 }]}
+            style={[styles.input, { borderColor: theme.colors.outlineVariant, color: theme.colors.onSurface, backgroundColor: theme.colors.background }]}
             textContentType="password"
             value={password}
           />
