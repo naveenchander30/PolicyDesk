@@ -12,8 +12,12 @@ export type InstalmentPreview = {
   removed: Instalment[];
   /** With their new amount. */
   changed: Instalment[];
-  /** Payments that the agent made and that count as an instalment, so that none is added for them. */
+  /** Payments that the agent made and that count as an instalment, so that none is added for them. They have the same amount. */
   counted: Instalment[];
+  /** Payments that the agent made close to one that is added, with another amount. Perhaps one of the two is too much. */
+  near: Instalment[];
+  /** Not asked for, because the policy was paused then. addMissedInstalments() adds them. */
+  missed: Instalment[];
   /** The first instalment after those. PolicyDesk creates it 60 days before. Null when there is none. */
   next_day: string | null;
 };
@@ -31,6 +35,13 @@ export async function previewInstalments(
 /** Creates what is due by now. Call it once when the app is opened. Calling it again, or twice at once, adds nothing. */
 export async function ensureInstalments(supabase: SupabaseClient): Promise<number> {
   const { data, error } = await supabase.rpc("ensure_instalments");
+  if (error) throw error;
+  return data;
+}
+
+/** Asks for the instalments of the time in which the policy was paused. Only when the agent chooses it, after saving. */
+export async function addMissedInstalments(supabase: SupabaseClient, policyId: string): Promise<number> {
+  const { data, error } = await supabase.rpc("add_missed_instalments", { p_policy_id: policyId });
   if (error) throw error;
   return data;
 }

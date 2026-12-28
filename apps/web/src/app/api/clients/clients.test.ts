@@ -41,9 +41,10 @@ describe("correcting a payment", () => {
     const input = corrected({});
     expect(await correctPayment(app.session, seen, input)).toBe("saved");
     expect((await payments())[0]).toMatchObject(input);
-    expect(await undoCorrection(app.session, seen, input)).toBe("saved");
+    expect(await undoCorrection(app.session, { ...seen, ...input, amount_paid: 1 })).toBe("changed-meanwhile");
+    expect(await undoCorrection(app.session, { ...seen, ...input })).toBe("saved");
     expect((await payments())[0]).toEqual(seen);
-    expect((await fetchPaymentHistory(app.session, policy)).map(({ action }) => action)).toEqual(["changed", "changed"]);
+    expect((await fetchPaymentHistory(app.session, policy)).map(({ action, is_automatic }) => [action, is_automatic])).toEqual([["changed", false], ["changed", false]]);
   });
 
   it("does not overwrite or delete what somebody changed in the meantime", async () => {
@@ -68,6 +69,7 @@ describe("correcting a payment", () => {
     const [seen] = await payments();
     app.database = () => Response.json({ message: "down" }, { status: 400 });
     await expect(deletePayment(app.session, seen)).rejects.toMatchObject({ message: "down" });
+    await expect(undoCorrection(app.session, seen)).rejects.toMatchObject({ message: "down" });
     await expect(restorePayment(app.session, seen.id)).rejects.toMatchObject({ message: "down" });
   });
 });

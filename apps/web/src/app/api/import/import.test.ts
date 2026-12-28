@@ -117,6 +117,19 @@ describe("importing", () => {
     expect(await count("policies")).toBe(0);
   });
 
+  it("does not say that an import is there when it was taken back since", async () => {
+    const id = randomUUID();
+    const { fingerprint } = await look();
+    await confirm(fingerprint, FLAT, {}, id);
+    await undo(id);
+    // The preview is true again, so only the id tells that this is an old request.
+    const answer = await confirm(fingerprint, FLAT, {}, id);
+    expect(answer.status).toBe(409);
+    expect((await answer.json()).preview).toMatchObject({ isReady: true, adds: { policies: 3 } });
+    expect(await count("policies")).toBe(0);
+    expect((await confirm(fingerprint)).status).toBe(200);
+  });
+
   it("lets the agent say what the columns are", async () => {
     const file = "a,b,c\nChitra,9000000005,hello\n";
     expect((await look(file)).sheets[0]).toMatchObject({ kind: null });

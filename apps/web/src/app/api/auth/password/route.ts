@@ -35,9 +35,11 @@ export async function POST(request: Request) {
       throw error;
     }
 
-    // Whoever knew the old password may still be signed in somewhere.
-    const others = await supabase.auth.signOut({ scope: "others" });
-    return NextResponse.json({ email: data.user.email, othersSignedOut: !others.error });
+    // The session of the link would allow another change of the password for an hour. A new one, made with the
+    // password, does not. Whoever knew the old password may still be signed in somewhere as well.
+    const { error: notSignedIn } = await supabase.auth.signInWithPassword({ email: data.user.email!, password: body.password });
+    const ended = await supabase.auth.signOut({ scope: notSignedIn ? "global" : "others" });
+    return NextResponse.json({ email: data.user.email, signedIn: !notSignedIn, othersSignedOut: !ended.error });
   } catch (error) {
     return refuse(503, `The password was not confirmed as changed. ${errorMessage(error)}`);
   }

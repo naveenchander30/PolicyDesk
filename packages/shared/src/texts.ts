@@ -111,7 +111,8 @@ export const TEXTS = {
   file: {
     wrongType: "PolicyDesk keeps PDF files only. Choose the PDF of the policy.",
     tooLarge: "This file is larger than 10 MB. Save it smaller, or scan fewer pages.",
-    empty: "This file is empty."
+    empty: "This file is empty.",
+    policyGone: "This policy was deleted in the meantime, so the file was not kept."
   },
   category: { life: "Life", health: "Health", motor: "Motor", other: "Other" },
   policyStatus: { active: "Active", inactive: "Inactive" },

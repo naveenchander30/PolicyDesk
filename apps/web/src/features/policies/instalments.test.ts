@@ -4,7 +4,7 @@
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { startChatApp } from "@/test/chat-app";
-import { ensureInstalments, previewInstalments, startInstalmentsOfImport } from "./instalments";
+import { addMissedInstalments, ensureInstalments, previewInstalments, startInstalmentsOfImport } from "./instalments";
 import { closeRenewal, fetchOpenRenewals, renewalOf, reopenRenewal } from "./renewals";
 
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => app.session }));
@@ -32,7 +32,7 @@ describe("instalments", () => {
     const preview = await previewInstalments(app.session, { ...policy, auto_instalments: true });
     expect(preview).toEqual({
       added: [{ due_date: "2027-01-05", amount_due: 500 }, { due_date: "2027-02-05", amount_due: 500 }],
-      removed: [], changed: [], counted: [], next_day: "2027-03-05"
+      removed: [], changed: [], counted: [], near: [], missed: [], next_day: "2027-03-05"
     });
     await add({ auto_instalments: true });
     expect(await ensureInstalments(app.session)).toBe(0);
@@ -40,10 +40,24 @@ describe("instalments", () => {
     expect(await ensureInstalments(app.session)).toBe(1);
   });
 
+  it("adds what was missed during a pause only when it is asked to", async () => {
+    const { id } = await add({ auto_instalments: true });
+    await app.session.from("policies").update({ status: "inactive" }).eq("id", id);
+    await app.db.exec("set policydesk.today = '2027-03-01'");
+    const { missed, added } = await previewInstalments(app.session, { id, status: "active" });
+    expect([missed.map((m) => m.due_date), added.map((a) => a.due_date)]).toEqual([["2027-01-05", "2027-02-05"], ["2027-03-05", "2027-04-05"]]);
+    await app.session.from("policies").update({ status: "active" }).eq("id", id);
+    expect(await app.asA("select 1 from payments")).toHaveLength(2);
+    expect(await addMissedInstalments(app.session, id)).toBe(2);
+    expect(await addMissedInstalments(app.session, id)).toBe(0);
+    expect(await app.asA("select 1 from payments")).toHaveLength(4);
+  });
+
   it("does not show a failure as nothing to do", async () => {
     app.database = () => Response.json({ message: "down" }, { status: 400 });
     await expect(ensureInstalments(app.session)).rejects.toMatchObject({ message: "down" });
     await expect(previewInstalments(app.session, policy)).rejects.toMatchObject({ message: "down" });
+    await expect(addMissedInstalments(app.session, policy.client_id)).rejects.toMatchObject({ message: "down" });
     await expect(fetchOpenRenewals(app.session)).rejects.toMatchObject({ message: "down" });
   });
 
@@ -59,6 +73,17 @@ describe("instalments", () => {
 });
 
 describe("renewals", () => {
+  it("lists all of them, also when the database answers in parts", async () => {
+    await app.asA(
+      `insert into policies (client_id, insurance_type_id, policy_number, expires_on, status)
+       select $1, $2, 'P-' || n, date '2027-01-01' + n % 20, 'active' from generate_series(1, 1005) n`,
+      [policy.client_id, policy.insurance_type_id]
+    );
+    const all = await fetchOpenRenewals(app.session, { today: TODAY });
+    expect(new Set(all.map(({ policy_id }) => policy_id)).size).toBe(1005);
+    expect(all.map(({ expires_on }) => expires_on)).toEqual(all.map(({ expires_on }) => expires_on).sort());
+  });
+
   it("lists, closes, opens again and renews", async () => {
     const old = await add({ policy_number: "M-1", expires_on: "2027-01-31", auto_instalments: true });
     await add({ policy_number: "Later", expires_on: "2027-02-12" });

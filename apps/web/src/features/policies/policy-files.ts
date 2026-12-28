@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { TEXTS } from "@policydesk/shared/texts";
-import { cut } from "@/lib/text";
+import { cut, isUuid } from "@/lib/text";
 
 // These work with the browser's client and the server's.
 
@@ -51,13 +51,22 @@ export async function uploadPolicyFile(supabase: SupabaseClient, agentId: string
   if (error) throw error;
   const uploaded = await supabase.storage.from(BUCKET).upload(pathOf(agentId, id), bytes, { contentType: PDF, upsert: true });
   if (uploaded.error) throw uploaded.error;
+  if (await removeWithoutRow(supabase, agentId, id)) throw new Error(TEXTS.file.policyGone);
+}
+
+/** The policy can be deleted while its file is on the way. The file arrives all the same and has to go again. */
+async function removeWithoutRow(supabase: SupabaseClient, agentId: string, id: string): Promise<boolean> {
+  const { data, error } = await supabase.from("policy_files").select("id").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (data) return false;
+  const removed = await supabase.storage.from(BUCKET).remove([pathOf(agentId, id)]);
+  if (removed.error) throw removed.error;
+  return true;
 }
 
 /** Looks at what really arrived. A file that is not a PDF is deleted again, and the reason is returned. */
 export async function confirmPolicyFile(supabase: SupabaseClient, agentId: string, id: string): Promise<{ problem: string } | { size: number } | null> {
-  const { data: row, error } = await supabase.from("policy_files").select("id").eq("id", id).maybeSingle();
-  if (error) throw error;
-  if (!row) return null;
+  if (await removeWithoutRow(supabase, agentId, id)) return null;
 
   const { data, error: missing } = await supabase.storage.from(BUCKET).download(pathOf(agentId, id));
   if (missing) throw missing;
@@ -69,7 +78,9 @@ export async function confirmPolicyFile(supabase: SupabaseClient, agentId: strin
   }
   const saved = await supabase.from("policy_files").update({ size: bytes.length }).eq("id", id).select("id");
   if (saved.error) throw saved.error;
-  return saved.data.length > 0 ? { size: bytes.length } : null;
+  if (saved.data.length > 0) return { size: bytes.length };
+  await removeWithoutRow(supabase, agentId, id);
+  return null;
 }
 
 /** An address that opens the file for one minute, as a download under its own name. Null when there is no such file. */
@@ -106,14 +117,42 @@ export async function sweepFiles(supabase: SupabaseClient, agentId: string): Pro
     for (;;) {
       const { data, error } = await supabase.from("removed_files").select("id").order("id").limit(100);
       if (error) throw error;
-      if (data.length === 0) return;
+      if (data.length === 0) break;
       const ids = data.map(({ id }) => id as string);
       const removed = await supabase.storage.from(BUCKET).remove(ids.map((id) => pathOf(agentId, id)));
       if (removed.error) throw removed.error;
       const done = await supabase.from("removed_files").delete().in("id", ids);
       if (done.error) throw done.error;
     }
+    await removeStrayFiles(supabase, agentId);
   } catch (error) {
     console.error("Files of deleted policies are still in the storage folder. This is tried again.", error);
+  }
+}
+
+/**
+ * Deletes files that the database knows nothing about, for example when the browser was closed during an upload
+ * whose policy was being deleted. The row of an upload comes before its file, so a file without one is not on its way.
+ */
+async function removeStrayFiles(supabase: SupabaseClient, agentId: string): Promise<void> {
+  const bucket = supabase.storage.from(BUCKET);
+  const ids: string[] = [];
+  for (let isLast = false; !isLast; ) {
+    const { data, error } = await bucket.list(agentId, { limit: 1000, offset: ids.length, sortBy: { column: "name", order: "asc" } });
+    if (error) throw error;
+    ids.push(...data.map(({ name }) => name));
+    isLast = data.length < 1000;
+  }
+
+  const files = ids.filter(isUuid);
+  for (let from = 0; from < files.length; from += 100) {
+    const some = files.slice(from, from + 100);
+    const { data, error } = await supabase.from("policy_files").select("id").in("id", some);
+    if (error) throw error;
+    const known = new Set(data.map(({ id }) => id as string));
+    const strays = some.filter((id) => !known.has(id));
+    if (strays.length === 0) continue;
+    const removed = await bucket.remove(strays.map((id) => pathOf(agentId, id)));
+    if (removed.error) throw removed.error;
   }
 }

@@ -243,12 +243,13 @@ export async function runImport(
     id: string; fileName: string; file: Uint8Array; choices: ImportChoices; fingerprint: string;
   }
 ): Promise<ImportAnswer> {
-  const { data: earlier, error } = await supabase.from("imports").select("added").eq("id", id).maybeSingle();
+  const { data: earlier, error } = await supabase.from("imports").select("added, undone_at").eq("id", id).maybeSingle();
   if (error) throw error;
-  if (earlier) return { added: earlier.added };
+  if (earlier && !earlier.undone_at) return { added: earlier.added };
 
   const { preview, plan, state } = await prepare(supabase, file, choices);
-  if (!preview.isReady || preview.fingerprint !== fingerprint) return { changed: preview };
+  // Taken back since, perhaps on another device. Its records are not there, and the id is used up.
+  if (earlier || !preview.isReady || preview.fingerprint !== fingerprint) return { changed: preview };
 
   const answer = await supabase.rpc("run_import", { p_id: id, p_state: state, p_file_name: fileName, p_records: withIds(plan.records) });
   if (answer.error) throw answer.error;
@@ -272,7 +273,8 @@ export async function fetchImports(supabase: SupabaseClient): Promise<PastImport
 
 /** What was done with imported records since the import. */
 export type WorkSince = Record<
-  "changed_clients" | "changed_policies" | "changed_payments" | "added_policies" | "added_payments" | "reminders" | "permissions",
+  "changed_clients" | "changed_policies" | "changed_payments" | "added_policies" | "added_payments" | "reminders" | "permissions"
+  | "commission_rates",
   number
 >;
 

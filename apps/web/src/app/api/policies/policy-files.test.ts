@@ -88,6 +88,42 @@ describe("policy documents", () => {
     expect(await app.asA("select id from removed_files")).toEqual([]);
   });
 
+  it("does not keep a file whose client is deleted while it is on the way", async () => {
+    let gone: Promise<unknown> | undefined;
+    app.database = (request) => {
+      if (request.url.includes("/storage/v1/object/policy-files")) gone ??= app.asA("delete from clients");
+      return undefined;
+    };
+    await expect(upload()).rejects.toThrow(TEXTS.file.policyGone);
+    await gone;
+    expect(await app.asA("select id from policies")).toEqual([]);
+    expect(app.data.files.size).toBe(0);
+  });
+
+  it("does not keep a file that arrived after its row was deleted", async () => {
+    const id = await upload();
+    await app.asA("delete from policies");
+    expect((await POST(ask("POST"), of(id))).status).toBe(404);
+    expect(app.data.files.size).toBe(0);
+  });
+
+  it("finds files that nothing knows of, and leaves all others", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const kept = await upload();
+    const file = { bytes: new TextEncoder().encode("%PDF-"), type: "application/pdf" };
+    const strays = Array.from({ length: 1100 }, () => `policy-files/${app.agentA}/${randomUUID()}`);
+    const others = `policy-files/${app.agentB}/${randomUUID()}`;
+    for (const path of [...strays, others]) app.data.files.set(path, file);
+
+    // Without knowing which rows there are, nothing is deleted.
+    app.database = (request) => (/policy_files\?select=id&id=in/.test(request.url) ? Response.json({ message: "down" }, { status: 400 }) : undefined);
+    await sweepFiles(app.session, app.agentA);
+    expect(app.data.files.size).toBe(1102);
+    app.database = null;
+    await sweepFiles(app.session, app.agentA);
+    expect([...app.data.files.keys()].sort()).toEqual([`policy-files/${app.agentA}/${kept}`, others].sort());
+  });
+
   it("does not keep uploads that never finished", async () => {
     await upload();
     await sweepFiles(app.session, app.agentA);

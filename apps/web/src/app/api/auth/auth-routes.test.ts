@@ -156,12 +156,31 @@ describe("saving the new password", () => {
     jar.set("sb-project-auth-token", `base64-${base64(sessionFrom(method, age))}`);
   const withPassword = (password: unknown = "new password 1") => save(post({ password })).then(facts);
 
+  beforeEach(() => { answers["POST /token"] = () => Response.json(sessionFrom("password")); });
+
   it("uses the link, saves the password and ends other sessions", async () => {
     jar.set(LINK_COOKIE, TOKEN);
     answers["POST /verify"] = () => Response.json(sessionFrom("otp"));
-    expect(await withPassword()).toEqual({ status: 200, body: { email: "asha@agent.test", othersSignedOut: true } });
-    expect(calls.filter((call) => !call.startsWith("GET"))).toEqual(["POST /verify", "PUT /user", "POST /logout?scope=others"]);
+    expect(await withPassword()).toEqual({ status: 200, body: { email: "asha@agent.test", signedIn: true, othersSignedOut: true } });
+    expect(calls.filter((call) => !call.startsWith("GET"))).toEqual([
+      "POST /verify", "PUT /user", "POST /token?grant_type=password", "POST /logout?scope=others"
+    ]);
     expect(jar.has(LINK_COOKIE)).toBe(false);
+  });
+
+  it("changes the password once with a link", async () => {
+    signIn("recovery");
+    expect((await withPassword()).status).toBe(200);
+    expect(await withPassword("new password 2")).toEqual({ status: 410, body: { error: LINK_INVALID } });
+    expect(calls.filter((call) => call === "PUT /user")).toHaveLength(1);
+  });
+
+  it("ends the session of the link as well when signing in with the new password fails", async () => {
+    signIn("recovery");
+    answers["POST /token"] = refusal(400, "captcha_failed");
+    expect(await withPassword()).toEqual({ status: 200, body: { email: "asha@agent.test", signedIn: false, othersSignedOut: true } });
+    expect(calls).toContain("POST /logout?scope=global");
+    expect((await withPassword("new password 2")).status).toBe(410);
   });
 
   it("gives a second try after a weak password, although the link is used up", async () => {

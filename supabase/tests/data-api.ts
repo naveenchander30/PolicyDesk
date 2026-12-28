@@ -185,14 +185,23 @@ export function createDataApi({ db }: Project) {
     });
   }
 
-  async function call(request: Request, fn: string, caller: Caller) {
+  async function call(request: Request, fn: string, params: URLSearchParams, caller: Caller) {
     const body = await request.text();
     const values = Object.entries((body ? JSON.parse(body) : {}) as Row).map(([key, value]) => `${name(key)} => ${literal(value)}`);
     const { rows: [facts] } = await db.query<{ proretset: boolean }>("select proretset from pg_proc where proname = $1", [fn]);
     if (!facts) return answer(404, { code: "PGRST202", message: `Could not find the function ${fn}` });
     const query = `public.${name(fn)}(${values.join(", ")})`;
     return as(caller, async (run) => {
-      if (facts.proretset) return answerRows(request, (await run(`select to_jsonb(r) as row from ${query} r`)).map((item) => item.row));
+      if (facts.proretset) {
+        const order = split(params.get("order") ?? "").map((item) => name(item.split(".")[0]));
+        const start = Number(params.get("offset") ?? 0);
+        const rows = await run(
+          `select to_jsonb(r) as row, count(*) over ()::int as total from ${query} r
+           ${order.length > 0 ? `order by ${order.join(", ")}` : ""} limit ${Math.min(Number(params.get("limit") ?? 1000), 1000)} offset ${start}`
+        );
+        const range = rows.length > 0 ? `${start}-${start + rows.length - 1}/${rows[0].total}` : "*/0";
+        return answerRows(request, rows.map((item) => item.row), { "Content-Range": range });
+      }
       // A function without a result gives an empty text here, and nothing over the real data API.
       const { row } = (await run(`select ${query} as row`))[0];
       return answer(200, row === "" ? null : row);
@@ -202,12 +211,18 @@ export function createDataApi({ db }: Project) {
   /** Storage with the rule of the migration: everyone has only their own folder. */
   async function store(request: Request, path: string, caller: Caller) {
     // Files of messages are kept under their path alone, all others with their folder in front.
-    const [, action, bucket, inside = ""] = /^(authenticated\/|sign\/)?([\w-]+)\/?(.*)$/.exec(path)!;
+    const [, action, bucket, inside = ""] = /^(authenticated\/|sign\/|list\/)?([\w-]+)\/?(.*)$/.exec(path)!;
     const keep = (name: string) => (bucket === "message-files" ? name : `${bucket}/${name}`);
     if (request.method === "DELETE") {
       const { prefixes } = await request.json();
       for (const name of prefixes as string[]) if (name.startsWith(`${caller.id}/`)) files.delete(keep(name));
       return answer(200, []);
+    }
+    if (action === "list/") {
+      const { prefix, limit = 100, offset = 0 } = await request.json();
+      const folder = `${keep(prefix)}/`;
+      const names = prefix === caller.id ? [...files.keys()].filter((key) => key.startsWith(folder)).map((key) => key.slice(folder.length)) : [];
+      return answer(200, names.sort().slice(offset, offset + limit).map((name) => ({ name, id: name, metadata: {} })));
     }
     const file = keep(inside);
     if (!caller.id || !inside.startsWith(`${caller.id}/`)) return answer(400, { statusCode: "404", error: "not_found", message: "Object not found" });
@@ -228,7 +243,7 @@ export function createDataApi({ db }: Project) {
     try {
       if (pathname.startsWith("/storage/v1/object/")) return await store(request, pathname.replace("/storage/v1/object/", ""), caller);
       const path = pathname.replace("/rest/v1/", "");
-      if (path.startsWith("rpc/")) return await call(request, path.slice(4), caller);
+      if (path.startsWith("rpc/")) return await call(request, path.slice(4), searchParams, caller);
       if (request.method === "GET" || request.method === "HEAD") return await read(request, path, searchParams, caller);
       return await write(request, path, searchParams, caller);
     } catch (error) {

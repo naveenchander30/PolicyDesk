@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, dayInIndia } from "@policydesk/shared/dates";
+import { fetchAllRows } from "@/lib/database";
 import type { PolicyInput } from "./policy.types";
 
 // These work with the browser's client and the server's.
@@ -20,12 +21,16 @@ export async function fetchOpenRenewals(
   supabase: SupabaseClient,
   { today = dayInIndia(), daysAhead = 45, daysBack = 90 } = {}
 ): Promise<OpenRenewal[]> {
-  const { data, error } = await supabase.rpc("open_renewals", {
-    p_from: addDays(today, -daysBack),
-    p_until: addDays(today, daysAhead)
-  });
-  if (error) throw error;
-  return data;
+  const range = { p_from: addDays(today, -daysBack), p_until: addDays(today, daysAhead) };
+  return fetchAllRows<OpenRenewal>((first, last) =>
+    supabase
+      .rpc("open_renewals", range, { count: "exact" })
+      // The same order as in the function, which a new request does not promise by itself.
+      .order("expires_on")
+      .order("client_name")
+      .order("policy_id")
+      .range(first, last)
+  );
 }
 
 /** The client does not renew. This counts for this end date only, so a policy that is extended comes up again. */

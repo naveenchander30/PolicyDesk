@@ -16,6 +16,10 @@ export type PaymentEvent = {
   action: "changed" | "deleted" | "restored";
   before: Payment | null;
   after: Payment | null;
+  /** The commission that was noted for the payment before this. */
+  commission: { rate: number; is_first_year: boolean; amount: number } | null;
+  /** PolicyDesk did it by itself, for example because the premium of the policy changed. */
+  is_automatic: boolean;
   happened_at: string;
 };
 
@@ -33,15 +37,21 @@ function asSeen<Query extends { eq(column: string, value: unknown): Query; is(co
   );
 }
 
-/** Corrects a payment. Check the input with checkPayment() first. To undo it, swap the two. */
+/** Corrects a payment. Check the input with checkPayment() first. */
 export async function correctPayment(supabase: SupabaseClient, seen: Payment, input: PaymentFacts): Promise<Correction> {
   const { data, error } = await asSeen(supabase.from("payments").update(input), seen).select("id");
   if (error) throw error;
   return data.length > 0 ? "saved" : "changed-meanwhile";
 }
 
-export function undoCorrection(supabase: SupabaseClient, seen: Payment, input: PaymentFacts): Promise<Correction> {
-  return correctPayment(supabase, { ...seen, ...input }, factsOf(seen));
+/**
+ * Takes the last change of a payment back, while it is still as `now` says: the payment as it is after the
+ * correction. The database does it, because an older payment can have been without a day, which nobody may enter today.
+ */
+export async function undoCorrection(supabase: SupabaseClient, now: Payment): Promise<Correction> {
+  const { data, error } = await supabase.rpc("undo_payment_change", { p_payment_id: now.id, p_seen: factsOf(now) });
+  if (error) throw error;
+  return data === true ? "saved" : "changed-meanwhile";
 }
 
 export async function deletePayment(supabase: SupabaseClient, seen: Payment): Promise<Correction> {
@@ -61,7 +71,7 @@ export async function restorePayment(supabase: SupabaseClient, paymentId: string
 export async function fetchPaymentHistory(supabase: SupabaseClient, policyId: string, limit = 100): Promise<PaymentEvent[]> {
   const { data, error } = await supabase
     .from("payment_history")
-    .select("id, payment_id, action, before, after, happened_at")
+    .select("id, payment_id, action, before, after, commission, is_automatic, happened_at")
     .eq("policy_id", policyId)
     .order("happened_at", { ascending: false })
     .order("id")

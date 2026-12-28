@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CommissionRate, CommissionReceived } from "@policydesk/shared/commission";
 import { monthRange, addDays } from "@policydesk/shared/dates";
 import { fetchAllRows } from "@/lib/database";
+import type { PolicyInput } from "@/features/policies/policy.types";
 
 // These work with the browser's client and the server's.
 
@@ -85,6 +86,28 @@ export async function saveRate(supabase: SupabaseClient, what: RateFor, rate: Co
  */
 export async function applyRates(supabase: SupabaseClient, since: string, replace = false): Promise<number> {
   const { data, error } = await supabase.rpc("apply_commission_rates", { p_since: since, p_replace: replace });
+  if (error) throw error;
+  return data;
+}
+
+type Noted = { rate: number; is_first_year: boolean; amount: number };
+
+/** The commission of a paid premium that a change of its policy corrects. Null when none is noted. */
+export type CommissionChange = {
+  payment_id: string;
+  due_date: string | null;
+  paid_on: string;
+  amount_paid: number;
+  before: Noted | null;
+  after: Noted | null;
+};
+
+/**
+ * What another start date, insurer, type or earlier policy would do to commission that is noted already. Asks the
+ * database, which tries the change and takes it back.
+ */
+export async function previewCommission(supabase: SupabaseClient, policy: Partial<PolicyInput> & { id: string }): Promise<CommissionChange[]> {
+  const { data, error } = await supabase.rpc("preview_commission", { p_policy: policy });
   if (error) throw error;
   return data;
 }
