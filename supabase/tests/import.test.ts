@@ -90,7 +90,7 @@ describe("run_import", () => {
 describe("undo_import", () => {
   const id = "11111111-1111-4111-8111-111111111111";
   const undo = (accept: unknown = null, run = asA) => value(run, "select undo_import($1, $2)", [id, accept]);
-  const none = { changed_clients: 0, changed_policies: 0, changed_payments: 0, added_policies: 0, added_payments: 0, reminders: 0, permissions: 0 };
+  const none = { changed_clients: 0, changed_policies: 0, changed_payments: 0, added_policies: 0, added_payments: 0, reminders: 0, permissions: 0, commission_rates: 0 };
   let batch: ReturnType<typeof records>;
   beforeEach(async () => { batch = records(2); await importInto(asA, batch, id); });
 
@@ -109,6 +109,28 @@ describe("undo_import", () => {
     expect(await counts()).toEqual([1, 0, 0, 0]);
     expect(await asA("select undone_at is not null as undone from imports")).toEqual([{ undone: true }]);
     await expect(undo()).rejects.toThrow("already undone");
+  });
+
+  it("does not say that an import is there when it was taken back since", async () => {
+    await undo();
+    expect(await importInto(asA, batch, id)).toBeNull();
+    expect(await counts()).toEqual([1, 0, 0, 0]);
+    expect(await importInto(asA, batch)).toMatchObject({ clients: 2 });
+  });
+
+  it("asks first when commission rates would be lost", async () => {
+    const insurer = await value(asA, "insert into insurers (name) values ('Acme') returning id");
+    const rate = "insert into commission_rates (insurer_id, insurance_type_id, policy_id, first_year_rate, renewal_rate) values ($1, $2, $3, 5, 5)";
+    await asA(rate, [null, null, batch.policies[0].id]);
+    await asA(rate, [insurer, batch.insurance_types[0].id, null]);
+    // This one stays.
+    await asA(rate, [insurer, null, null]);
+    expect(await undo()).toEqual({ ...none, commission_rates: 2 });
+    // The type stays as well when another policy uses it, and then its rate does.
+    await asA("insert into policies (client_id, insurance_type_id) values ($1, $2)", [asha, batch.insurance_types[0].id]);
+    expect(await undo()).toEqual({ ...none, commission_rates: 1 });
+    expect(await undo({ ...none, commission_rates: 1 })).toBeNull();
+    expect(await asA("select 1 from commission_rates")).toHaveLength(2);
   });
 
   it("keeps a type that another policy uses by now", async () => {

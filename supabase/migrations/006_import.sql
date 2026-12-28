@@ -11,6 +11,10 @@
 
 begin;
 
+-- All of them at once and always in this order, so that this file cannot stand in
+-- the way of another one that waits for the rest.
+lock table public.clients, public.insurance_types, public.policies, public.payments in access exclusive mode;
+
 -- =========================================================================
 -- 1. More ways to pay a premium
 -- =========================================================================
@@ -68,10 +72,15 @@ language plpgsql
 set search_path = ''
 as $$
 declare
-  -- Columns that the database keeps by itself. Generated ones are still empty here.
-  own_work constant text[] := array['changed_at', 'import_id', 'due_day', 'instalments_from', 'whatsapp_phone', 'search_text'];
+  -- Columns that the database keeps by itself, and whether payments are created, which is no detail of the
+  -- policy that could be lost. Generated ones are still empty here.
+  own_work constant text[] := array[
+    'changed_at', 'import_id', 'due_day', 'instalments_from', 'missed_from', 'auto_instalments', 'former_phones',
+    'whatsapp_phone', 'search_text'
+  ];
 begin
-  if to_jsonb(new) - own_work is distinct from to_jsonb(old) - own_work then
+  -- A change that another trigger makes follows from something else, and is not the agent's own.
+  if pg_trigger_depth() = 1 and to_jsonb(new) - own_work is distinct from to_jsonb(old) - own_work then
     new.changed_at := clock_timestamp();
   end if;
   return new;
@@ -138,7 +147,8 @@ $$;
 
 -- Writes a whole import or nothing. Answers with what was added, or with null when
 -- PolicyDesk is not as it was for the preview. The same id a second time adds
--- nothing and gives the first answer again.
+-- nothing and gives the first answer again. When that import was taken back since, the
+-- answer is null as well.
 create or replace function public.run_import(p_id uuid, p_state text, p_file_name text, p_records jsonb) returns jsonb
 language plpgsql
 set search_path = ''
@@ -146,13 +156,14 @@ as $$
 declare
   agent uuid := auth.uid();
   result jsonb;
+  is_undone boolean;
 begin
   -- One import at a time for each agent.
   perform pg_advisory_xact_lock(hashtextextended('import ' || agent, 0));
 
-  select i.added into result from public.imports i where i.id = p_id;
+  select i.added, i.undone_at is not null into result, is_undone from public.imports i where i.id = p_id;
   if found then
-    return result;
+    return case when not is_undone then result end;
   end if;
   if public.book_state() is distinct from p_state then
     return null;
@@ -178,15 +189,20 @@ $$;
 
 -- What was done with the imported records since. It would be lost as well.
 create or replace function public.work_since_import(p_id uuid) returns jsonb
-language sql stable
+language plpgsql stable
 set search_path = ''
 as $$
+declare
+  work jsonb;
+  rates bigint := 0;
+begin
   select jsonb_build_object(
     'changed_clients', (select count(*) from public.clients c where c.import_id = p_id and c.changed_at is not null),
     'changed_policies', (select count(*) from public.policies p where p.import_id = p_id and p.changed_at is not null),
     'changed_payments', (
       select count(*) from public.payments a
-      where a.import_id = p_id and exists (select 1 from public.payment_history h where h.payment_id = a.id)
+      where a.import_id = p_id
+        and exists (select 1 from public.payment_history h where h.payment_id = a.id and not h.is_automatic)
     ),
     'added_policies', (
       select count(*) from public.policies p join public.clients c on c.id = p.client_id
@@ -200,7 +216,7 @@ as $$
         -- Instalments that the database created by itself (007) are nobody's work until somebody changes one.
         and (
           to_jsonb(a) ->> 'instalment_on' is null
-          or exists (select 1 from public.payment_history h where h.payment_id = a.id)
+          or exists (select 1 from public.payment_history h where h.payment_id = a.id and not h.is_automatic)
         )
     ),
     'reminders', (
@@ -213,7 +229,27 @@ as $$
     'permissions', (
       select count(*) from public.message_permissions m join public.clients c on c.id = m.client_id where c.import_id = p_id
     )
-  )
+  ) into work;
+
+  -- Commission comes with 010. A rate goes away with its policy, and with its type of insurance unless
+  -- another policy keeps that type.
+  if to_regclass('public.commission_rates') is not null then
+    execute $count$
+      with going as (
+        select p.id from public.policies p join public.clients c on c.id = p.client_id where $1 in (p.import_id, c.import_id)
+      )
+      select count(*) from public.commission_rates r
+      where r.policy_id in (select g.id from going g)
+        or r.insurance_type_id in (
+          select t.id from public.insurance_types t
+          where t.import_id = $1 and not exists (
+            select 1 from public.policies p where p.insurance_type_id = t.id and p.id not in (select g.id from going g)
+          )
+        )
+    $count$ into rates using p_id;
+  end if;
+  return work || jsonb_build_object('commission_rates', rates);
+end
 $$;
 
 -- Deletes everything that an import added. When there is later work on it, nothing
