@@ -9,9 +9,10 @@ const LONGEST_WAIT_MS = 18_000;
 export async function withinLimit<T>(
   work: (signal: AbortSignal) => Promise<T>,
   controller = new AbortController(),
+  limit = LONGEST_WAIT_MS,
 ): Promise<T> {
   const { signal } = controller;
-  const timer = setTimeout(() => controller.abort(), LONGEST_WAIT_MS);
+  const timer = setTimeout(() => controller.abort(), limit);
   const ended = new Promise<never>((_resolve, reject) => {
     signal.addEventListener("abort", () => reject(new Error("Network request failed")));
   });

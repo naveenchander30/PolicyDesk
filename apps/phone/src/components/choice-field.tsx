@@ -22,10 +22,12 @@ type Props = {
   emptyText: string;
   value: string;
   onChange: (id: string) => void;
+  /** For a handful of choices: keeps their order and needs no search. */
+  isShort?: boolean;
 };
 
 /** Chooses one record from a list that can be hundreds long. */
-export function ChoiceField({ label, choices, emptyText, value, onChange }: Props) {
+export function ChoiceField({ label, choices, emptyText, value, onChange, isShort = false }: Props) {
   const [open, setOpen] = useState(false);
   const chosen = choices.find((choice) => choice.id === value);
 
@@ -54,7 +56,7 @@ export function ChoiceField({ label, choices, emptyText, value, onChange }: Prop
         navigationBarTranslucent
         onRequestClose={() => setOpen(false)}
       >
-        <ChoiceList title={label} choices={choices} onChoose={choose} onClose={() => setOpen(false)} />
+        <ChoiceList title={label} choices={choices} isShort={isShort} onChoose={choose} onClose={() => setOpen(false)} />
       </Modal>
     </>
   );
@@ -63,15 +65,19 @@ export function ChoiceField({ label, choices, emptyText, value, onChange }: Prop
 type ListProps = {
   title: string;
   choices: Choice[];
+  isShort: boolean;
   onChoose: (id: string) => void;
   onClose: () => void;
 };
 
-function ChoiceList({ title, choices, onChoose, onClose }: ListProps) {
+function ChoiceList({ title, choices, isShort, onChoose, onClose }: ListProps) {
   const [search, setSearch] = useState("");
   const colors = useColors();
   const insets = useInsets();
-  const sorted = useMemo(() => [...choices].sort((a, b) => a.label.localeCompare(b.label)), [choices]);
+  const sorted = useMemo(
+    () => (isShort ? choices : [...choices].sort((a, b) => a.label.localeCompare(b.label))),
+    [choices, isShort],
+  );
 
   const words = search.toLowerCase().split(/\s+/);
   const matches = sorted.filter(({ label, detail = "" }) => {
@@ -86,7 +92,7 @@ function ChoiceList({ title, choices, onChoose, onClose }: ListProps) {
           <Text variant="heading" accessibilityRole="header" style={styles.title}>{title}</Text>
           <Button title="Close" onPress={onClose} isQuiet />
         </View>
-        <SearchField label="Search" placeholder="Search" value={search} onChange={setSearch} />
+        {isShort ? null : <SearchField label="Search" placeholder="Search" value={search} onChange={setSearch} />}
         <FlatList
           data={matches}
           keyExtractor={(choice) => choice.id}

@@ -89,9 +89,16 @@ describe("policies", () => {
     expect(sentWith("PATCH")[0].body).toEqual({
       client_id: "c1",
       insurance_type_id: "t1",
+      policy_number: "POL-1",
       premium_amount: 12000,
+      frequency: null,
+      due_date: null,
+      starts_on: null,
       signed_on: "2025-12-15",
       expires_on: null,
+      last_premium_on: null,
+      auto_instalments: false,
+      grace_days: null,
       status: "inactive",
     });
     expect(screen.getByText("Expires: —")).toBeTruthy();

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Platform, StyleSheet, useColorScheme, View } from "react-native";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
-import { dayInIndia, formatDate } from "@policydesk/shared/dates";
+import { dayInIndia, formatDate, isDay } from "@policydesk/shared/dates";
 import { Button } from "./button";
 import { FieldButton } from "./field-button";
 import { TextField } from "./text-field";
@@ -25,11 +25,6 @@ function toDay(moment: Date): string {
   return [moment.getFullYear(), moment.getMonth() + 1, moment.getDate()]
     .map((part) => String(part).padStart(2, "0"))
     .join("-");
-}
-
-/** Whether this is a complete date that exists, such as "2026-02-28" but not "2026-02-30". */
-export function isDay(text: string): boolean {
-  return toDay(toMoment(text)) === text;
 }
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];

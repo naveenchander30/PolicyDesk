@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { AmountField } from "@/components/amount-field";
 import { ChoiceField } from "@/components/choice-field";
-import { DateField, isDay } from "@/components/date-field";
+import { DateField } from "@/components/date-field";
 import { Form } from "@/components/form";
 import { Loaded, useLoad } from "@/components/load";
 import { SwitchField } from "@/components/switch-field";
-import { dayInIndia } from "@policydesk/shared/dates";
+import { dayInIndia, isDay } from "@policydesk/shared/dates";
 import { AMOUNT_HELP, parseRupees } from "@policydesk/shared/money";
 import { newId } from "@/lib/new-id";
 import { fetchPolicies } from "@/features/policies/policy.queries";

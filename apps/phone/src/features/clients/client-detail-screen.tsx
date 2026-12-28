@@ -11,6 +11,7 @@ import { amountOwed, paymentState } from "@policydesk/shared/payment-status";
 import { MarkPaidButton, type Marking } from "@/features/payments/payment-row";
 import type { Payment } from "@/features/payments/payment.types";
 import { usePaymentChanges } from "@/features/payments/use-payment-changes";
+import { GraceNote } from "@/features/policies/grace-note";
 import { PolicyDrawing } from "@/features/policies/policy-drawing";
 import { policyLabel } from "@/features/policies/policy-label";
 import { useAppNavigation, useAppRoute } from "@/navigation/routes";
@@ -105,6 +106,7 @@ function PolicySection({ policy, client, marking, draws }: SectionProps) {
         </Text>
       </Pressable>
       <PolicyDrawing policy={policy} draws={draws} />
+      <GraceNote policy={policy} />
 
       {unpaid.length > 0 ? <Text variant="subheading" style={styles.part}>To pay</Text> : null}
       {unpaid.slice(0, MOST_ROWS).map((payment, i) => {

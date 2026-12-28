@@ -1,32 +1,47 @@
 import { useCallback, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { AmountField } from "@/components/amount-field";
 import { ChoiceField } from "@/components/choice-field";
-import { DateField, isDay } from "@/components/date-field";
+import { DateField } from "@/components/date-field";
 import { Form } from "@/components/form";
 import { Loaded, useLoad } from "@/components/load";
+import { GroupHeading } from "@/components/list-parts";
+import { SwitchField } from "@/components/switch-field";
+import { Text } from "@/components/text";
+import { TextField } from "@/components/text-field";
+import { dayInIndia, formatDate, isDay } from "@policydesk/shared/dates";
+import { usualGraceDays } from "@policydesk/shared/grace";
 import { AMOUNT_HELP, parseRupees } from "@policydesk/shared/money";
+import { checkPolicy } from "@policydesk/shared/policy-check";
+import { TEXTS } from "@policydesk/shared/texts";
 import { newId } from "@/lib/new-id";
 import { fetchClients } from "@/features/clients/client.queries";
 import { Client } from "@/features/clients/client.types";
 import { fetchInsuranceTypes } from "@/features/insurance-types/insurance-type.queries";
 import { InsuranceType } from "@/features/insurance-types/insurance-type.types";
 import { useAppRoute } from "@/navigation/routes";
+import { useInstalmentPreview } from "./instalments";
+import { policyLabel } from "./policy-label";
 import { createPolicy, fetchPolicy, updatePolicy } from "./policy.queries";
-import { Policy } from "./policy.types";
+import type { PolicyInput, PolicyWithDetails } from "./policy.types";
+import { lateInstalmentsWarning, previewInWords } from "./policy-words";
+import { renewalOf } from "./renewals";
 
 export default function PolicyFormScreen() {
-  const params: { id?: string; clientId?: string } | undefined = useAppRoute<"PolicyCreate" | "PolicyEdit">().params;
-  const id = params?.id;
+  const params: { id?: string; clientId?: string; renews?: string } | undefined =
+    useAppRoute<"PolicyCreate" | "PolicyEdit">().params;
+  const { id, renews } = params ?? {};
 
   const load = useLoad(
     useCallback(async (signal: AbortSignal) => {
-      const [clients, types, policy] = await Promise.all([
+      const [clients, types, policy, renewed] = await Promise.all([
         fetchClients(signal),
         fetchInsuranceTypes(signal),
         id ? fetchPolicy(id, signal) : null,
+        renews ? fetchPolicy(renews, signal) : null,
       ]);
-      return { clients, types, policy };
-    }, [id]),
+      return { clients, types, policy, renewed };
+    }, [id, renews]),
   );
 
   return <Loaded load={load}>{(data) => <PolicyForm {...data} forClientId={params?.clientId} />}</Loaded>;
@@ -35,56 +50,175 @@ export default function PolicyFormScreen() {
 type Props = {
   clients: Client[];
   types: InsuranceType[];
-  policy: Policy | null;
+  /** The policy to edit. */
+  policy: PolicyWithDetails | null;
+  /** The policy that the new one follows. */
+  renewed: PolicyWithDetails | null;
   forClientId?: string;
 };
 
-function PolicyForm({ clients, types, policy, forClientId }: Props) {
+const DAYS = [
+  { fact: "starts_on", problem: "Enter a valid start date, or leave it empty." },
+  { fact: "signed_on", problem: "Enter a valid signing date, or leave it empty." },
+  { fact: "expires_on", problem: "Enter a valid expiry date, or leave it empty." },
+  { fact: "due_date", problem: "Enter a valid due date, or leave it empty." },
+  { fact: "last_premium_on", problem: "Enter a valid date for the last premium, or leave it empty." },
+] as const;
+
+const FREQUENCIES = [
+  { id: "", label: "Not set" },
+  ...Object.entries(TEXTS.frequency).map(([id, label]) => ({ id, label })),
+];
+
+function PolicyForm({ clients, types, policy, renewed, forClientId }: Props) {
   const [newPolicyId] = useState(newId);
-  const [clientId, setClientId] = useState(policy?.client_id ?? forClientId ?? "");
-  const [typeId, setTypeId] = useState(policy?.insurance_type_id ?? "");
-  const [premium, setPremium] = useState(policy?.premium_amount?.toString() ?? "");
-  const [signedOn, setSignedOn] = useState(policy?.signed_on ?? "");
-  const [expiresOn, setExpiresOn] = useState(policy?.expires_on ?? "");
+  const [start] = useState(() => policy ?? (renewed && renewalOf(renewed)));
+  const [facts, setFacts] = useState({
+    client_id: start?.client_id ?? forClientId ?? "",
+    insurance_type_id: start?.insurance_type_id ?? "",
+    policy_number: start?.policy_number ?? "",
+    premium: start?.premium_amount?.toString() ?? "",
+    frequency: start?.frequency ?? "",
+    due_date: start?.due_date ?? "",
+    starts_on: start?.starts_on ?? "",
+    signed_on: start?.signed_on ?? "",
+    expires_on: start?.expires_on ?? "",
+    last_premium_on: start?.last_premium_on ?? "",
+    grace_days: start?.grace_days?.toString() ?? "",
+  });
+  const [isAutomatic, setIsAutomatic] = useState(start?.auto_instalments ?? false);
+  const [isActive, setIsActive] = useState(start?.status !== "inactive");
+  const set = (fact: keyof typeof facts) => (value: string) => setFacts((before) => ({ ...before, [fact]: value }));
+
+  const input: PolicyInput = {
+    client_id: facts.client_id,
+    insurance_type_id: facts.insurance_type_id,
+    policy_number: facts.policy_number.trim() || null,
+    premium_amount: parseRupees(facts.premium),
+    frequency: facts.frequency || null,
+    due_date: facts.due_date || null,
+    starts_on: facts.starts_on || null,
+    signed_on: facts.signed_on || null,
+    expires_on: facts.expires_on || null,
+    last_premium_on: facts.last_premium_on || null,
+    grace_days: facts.grace_days.trim() ? Number(facts.grace_days) : null,
+    auto_instalments: isAutomatic,
+    status: isActive ? "active" : "inactive",
+  };
+
+  function problem(): string | null {
+    const { grace_days } = input;
+    if (!input.client_id) return "Choose a client.";
+    if (!input.insurance_type_id) return "Choose an insurance type.";
+    if (facts.premium.trim() && input.premium_amount === null) return AMOUNT_HELP;
+    const wrongDay = DAYS.find(({ fact }) => facts[fact] && !isDay(facts[fact]));
+    if (wrongDay) return wrongDay.problem;
+    if (grace_days !== null && !(Number.isInteger(grace_days) && grace_days >= 0 && grace_days <= 365)) {
+      return "Enter the days to pay late as a number, like 30.";
+    }
+    return Object.values(checkPolicy(input))[0] ?? null;
+  }
 
   async function save(signal: AbortSignal) {
-    const premiumAmount = parseRupees(premium);
-    if (!clientId) throw new Error("Choose a client.");
-    if (!typeId) throw new Error("Choose an insurance type.");
-    if (premium.trim() && premiumAmount === null) throw new Error(AMOUNT_HELP);
-    if (signedOn && !isDay(signedOn)) throw new Error("Enter a valid signing date, or leave it empty.");
-    if (expiresOn && !isDay(expiresOn)) throw new Error("Enter a valid expiry date, or leave it empty.");
-
-    const input = {
-      client_id: clientId,
-      insurance_type_id: typeId,
-      premium_amount: premiumAmount,
-      signed_on: signedOn || null,
-      expires_on: expiresOn || null,
-      status: policy?.status ?? "active",
-    };
-    await (policy ? updatePolicy(policy.id, input, signal) : createPolicy(newPolicyId, input, signal));
+    const found = problem();
+    if (found) throw new Error(found);
+    await (policy
+      ? updatePolicy(policy.id, input, signal)
+      : createPolicy(newPolicyId, { ...input, ...(renewed && { renews_policy_id: renewed.id }) }, signal));
   }
+
+  // Payments change only while the database creates them, or when it stops doing so.
+  const changesPayments = (isAutomatic || policy?.auto_instalments) && !problem();
+  const answer = useInstalmentPreview(changesPayments ? { ...input, ...(policy && { id: policy.id }) } : null);
+  const warning = answer?.preview && lateInstalmentsWarning(answer.preview, dayInIndia());
+
+  const category = types.find(({ id }) => id === facts.insurance_type_id)?.category;
+  const usualDays = usualGraceDays(category, facts.frequency);
 
   return (
     <Form saveLabel={policy ? "Save changes" : "Create policy"} onSave={save}>
+      {renewed ? (
+        <Text color="dim">
+          {`Follows ${policyLabel(renewed)}${renewed.expires_on ? `, until ${formatDate(renewed.expires_on)}` : ""}.`}
+        </Text>
+      ) : null}
       <ChoiceField
         label="Client"
         choices={clients.map(({ id, name, phone }) => ({ id, label: name, detail: phone }))}
         emptyText="There are no clients yet. Add the client first."
-        value={clientId}
-        onChange={setClientId}
+        value={facts.client_id}
+        onChange={set("client_id")}
       />
       <ChoiceField
         label="Insurance type"
         choices={types.map(({ id, name }) => ({ id, label: name }))}
         emptyText="There are no insurance types yet. Add them in the PolicyDesk web app."
-        value={typeId}
-        onChange={setTypeId}
+        value={facts.insurance_type_id}
+        onChange={set("insurance_type_id")}
       />
-      <AmountField label="Premium (₹)" value={premium} onChange={setPremium} />
-      <DateField label="Signed on" value={signedOn} onChange={setSignedOn} optional />
-      <DateField label="Expires on" value={expiresOn} onChange={setExpiresOn} optional />
+      <TextField
+        label="Policy number"
+        value={facts.policy_number}
+        onChangeText={set("policy_number")}
+        autoCapitalize="characters"
+        autoCorrect={false}
+      />
+      <DateField label="Starts on" value={facts.starts_on} onChange={set("starts_on")} optional />
+      <DateField label="Signed on" value={facts.signed_on} onChange={set("signed_on")} optional />
+      <DateField label="Expires on" value={facts.expires_on} onChange={set("expires_on")} optional />
+
+      <GroupHeading title="Premium" />
+      <AmountField label="Premium (₹)" value={facts.premium} onChange={set("premium")} />
+      <ChoiceField
+        label="Frequency"
+        choices={FREQUENCIES}
+        emptyText=""
+        value={facts.frequency}
+        onChange={set("frequency")}
+        isShort
+      />
+      <DateField
+        label={isAutomatic ? "First instalment due" : "Due date"}
+        value={facts.due_date}
+        onChange={set("due_date")}
+        optional
+      />
+      <SwitchField
+        label="Create the payments for me"
+        hint="Each payment is added 60 days before it is due. Later changes here only touch payments that are still to come."
+        value={isAutomatic}
+        onChange={setIsAutomatic}
+      />
+      {isAutomatic || facts.last_premium_on ? (
+        <DateField label="Last premium on" value={facts.last_premium_on} onChange={set("last_premium_on")} optional />
+      ) : null}
+      <TextField
+        label="Days to pay late"
+        value={facts.grace_days}
+        onChangeText={set("grace_days")}
+        keyboardType="number-pad"
+        placeholder={usualDays?.toString()}
+        hint={
+          usualDays === null
+            ? "Look in the policy document. Leave it empty when you do not know."
+            : `Leave it empty for the usual ${usualDays} days. ${TEXTS.grace.help}`
+        }
+      />
+      {policy ? <SwitchField label="Active" value={isActive} onChange={setIsActive} /> : null}
+
+      {changesPayments ? (
+        <View accessibilityLiveRegion="polite" style={styles.preview}>
+          <Text variant="subheading">When you save</Text>
+          {answer?.preview ? previewInWords(answer.preview).map((sentence) => <Text key={sentence}>{sentence}</Text>) : null}
+          {warning ? <Text variant="strong" color="lateText">{warning}</Text> : null}
+          {answer?.error ? <Text variant="strong" color="lateText">{answer.error}</Text> : null}
+          {answer ? null : <Text color="dim">Working out the payments...</Text>}
+        </View>
+      ) : null}
     </Form>
   );
 }
+
+const styles = StyleSheet.create({
+  preview: { gap: 4 },
+});

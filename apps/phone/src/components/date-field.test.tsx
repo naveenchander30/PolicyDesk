@@ -2,7 +2,7 @@ import { runInThisContext } from "node:vm";
 import { useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Platform } from "react-native";
-import { DateField, isDay, readDay } from "./date-field";
+import { DateField, readDay } from "./date-field";
 
 // The date picker library is the real one, for both kinds of phone. Only the system's own dialog and
 // wheel, which it opens, are replaced here.
@@ -168,17 +168,5 @@ describe("date field", () => {
     ["", null],
   ])("reads %p as %p", (typed, day) => {
     expect(readDay(typed)).toBe(day);
-  });
-
-  it.each([
-    ["2026-02-28", true],
-    ["2028-02-29", true],
-    ["2026-02-30", false],
-    ["2026-13-01", false],
-    ["31-12-2026", false],
-    ["2026-1-5", false],
-    ["", false],
-  ])("%p is a complete date: %p", (text, expected) => {
-    expect(isDay(text)).toBe(expected);
   });
 });

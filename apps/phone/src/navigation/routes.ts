@@ -9,9 +9,9 @@ export type Screens = {
   ClientDetail: { id: string };
   ClientCreate: undefined;
   ClientEdit: { id: string };
-  PolicyList: { status?: Policy["status"] } | undefined;
+  PolicyList: { status?: Policy["status"] | "ending" } | undefined;
   PolicyDetail: { id: string };
-  PolicyCreate: { clientId: string } | undefined;
+  PolicyCreate: { clientId: string } | { renews: string } | undefined;
   PolicyEdit: { id: string };
   PaymentList: { view?: PaymentView } | undefined;
   PaymentCreate: { policyId: string } | undefined;

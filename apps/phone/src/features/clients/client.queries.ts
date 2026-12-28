@@ -16,7 +16,7 @@ export function fetchClients(signal: AbortSignal): Promise<Client[]> {
 export async function fetchClient(id: string, signal: AbortSignal): Promise<ClientWithPolicies> {
   const { data, error } = await supabase
     .from("clients")
-    .select("*, policies(*, insurance_types(name), payments(*))")
+    .select("*, policies(*, insurance_types(name, category), payments(*))")
     .eq("id", id)
     .order("created_at", { referencedTable: "policies", ascending: false })
     .abortSignal(signal)

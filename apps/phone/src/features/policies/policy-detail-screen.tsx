@@ -14,9 +14,11 @@ import type { Payment } from "@/features/payments/payment.types";
 import { usePaymentChanges } from "@/features/payments/use-payment-changes";
 import { useAppNavigation, useAppRoute } from "@/navigation/routes";
 import { COLUMN, EDGE } from "@/theme";
+import { GraceNote } from "./grace-note";
 import { PolicyDrawing } from "./policy-drawing";
 import { policyLabel } from "./policy-label";
 import { fetchPolicy } from "./policy.queries";
+import { frequencyInWords } from "./policy-words";
 import type { PolicyWithPayments } from "./policy.types";
 
 export default function PolicyDetailScreen() {
@@ -71,6 +73,7 @@ function PolicyFacts({ policy }: { policy: PolicyWithPayments }) {
     <View>
       <Text variant="title" accessibilityRole="header">{`Policy ${policy.policy_number ?? "(no number)"}`}</Text>
       <PolicyDrawing policy={policy} draws />
+      <GraceNote policy={policy} />
       <View style={styles.actions}>
         <Button title="Add payment" onPress={() => navigation.navigate("PaymentCreate", { policyId: id })} />
         <Button title="Edit" onPress={() => navigation.navigate("PolicyEdit", { id })} isQuiet />
@@ -79,6 +82,9 @@ function PolicyFacts({ policy }: { policy: PolicyWithPayments }) {
         <Fact label="Client" value={policy.clients.name} />
         <Fact label="Insurance type" value={policy.insurance_types.name} />
         <Fact label="Premium" value={formatRupees(policy.premium_amount)} />
+        {policy.frequency ? <Fact label="Frequency" value={frequencyInWords(policy.frequency)} /> : null}
+        {policy.auto_instalments ? <Fact label="Payments" value="created for you, 60 days before each is due" /> : null}
+        {policy.starts_on ? <Fact label="Starts" value={formatDate(policy.starts_on)} /> : null}
         <Fact label="Signed" value={formatDate(policy.signed_on)} />
         <Fact label="Expires" value={formatDate(policy.expires_on)} />
         <Fact label="Status" value={policy.status} />
