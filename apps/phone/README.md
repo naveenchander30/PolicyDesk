@@ -94,7 +94,6 @@ src/
   lib/               — Supabase client, rules for money and dates, error messages
   theme.ts           — Dark theme colours
 docs/database-contract.md — Tables and rules shared with the web app
-docs/superpowers/    — Design specs and implementation plans
 ```
 
 ## Theme
