@@ -44,6 +44,8 @@ Do not stop after `001`: on many projects its tables are open to anyone who has 
 
 All these files can safely be run again. `002` and `003` either finish completely or change nothing.
 
+**If agents already use the apps:** bring out the new web and phone apps together with `003`. Older phone apps cannot mark payments as paid after it.
+
 **If the tables already have records:** back them up first, then follow the same steps. With one user account, `002` gives it every existing record. With several accounts, or none, it stops with a message, because it cannot know whose the records are. Create the missing account if there is none. If there are several, add this line above everything else in the file, with the right email, and run it again:
 
 ```sql
@@ -95,7 +97,7 @@ npm run test:e2e
 
 `npm test` includes a check of the database rules: it runs the real migration files in a Postgres inside the test process, and a second agent then tries to reach the records of the first. It needs no Docker and no Supabase project.
 
-`npm run test:e2e` builds the app and drives it in a real browser against a small stand-in for Supabase, so it also needs no project. It uses ports 3130 and 3131. Install its browser once with `npx playwright install chromium`, or use the Chrome you have with `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`.
+`npm run test:e2e` builds the app and drives it in a real browser against a small stand-in for Supabase, so it also needs no project. It uses ports 3130 and 3131. Install its browser once with `npx playwright install chromium`, or use the Chrome you have with `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`. Its build points at the stand-in, so run `npm run build` again before you start or deploy the real app.
 
 ## Project Structure
 
@@ -115,7 +117,6 @@ src/proxy.ts         — Sends visitors who are not signed in to the login page
 supabase/            — Migrations, access check and database tests
 e2e/                 — Browser tests
 docs/database-contract.md — Tables and rules shared with the phone app
-docs/superpowers/    — Design specs and implementation plans
 ```
 
 ## Dark Theme
