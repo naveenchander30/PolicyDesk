@@ -1,3 +1,8 @@
+export const ALREADY_PAID = "This payment was already marked as paid.";
+
+export const SAVED_DIFFERENTLY =
+  "This was already saved when you pressed the button before, with other details. Go back to see it.";
+
 const OFFLINE = /failed to fetch|fetch failed|load failed|networkerror|network request failed/i;
 
 // When the server is down, whatever stands in front of it answers with a web

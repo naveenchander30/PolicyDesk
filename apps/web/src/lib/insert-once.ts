@@ -1,3 +1,4 @@
+import { SAVED_DIFFERENTLY } from "@policydesk/shared/errors";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 
 const ALREADY_EXISTS = "23505";
@@ -18,6 +19,6 @@ export async function insertOnce<Row extends { id: string }>(table: string, row:
   if (!saved) throw error;
 
   if (Object.entries(row).some(([column, value]) => saved[column] !== (value ?? null))) {
-    throw new Error("This was already saved when you pressed the button before, with other details. Go back to see it.");
+    throw new Error(SAVED_DIFFERENTLY);
   }
 }

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { useToast } from "@/components/toast-context";
-import { errorMessage } from "@policydesk/shared/errors";
+import { ALREADY_PAID, errorMessage } from "@policydesk/shared/errors";
 import { formatRupees } from "@policydesk/shared/money";
 import { markPaymentPaid, undoMarkPaid } from "./payment.queries";
 import { Payment } from "./payment.types";
@@ -31,7 +31,7 @@ export function MarkPaidButton({ payment, clientName }: MarkPaidButtonProps) {
         if (paidOn) {
           addToast(`Marked ${what} as paid.`, "success", { label: "Undo", onClick: () => handleUndo(paidOn) });
         } else {
-          addToast("This payment was already marked as paid.", "info");
+          addToast(ALREADY_PAID, "info");
         }
         router.refresh();
       } catch (error) {

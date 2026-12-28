@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Snackbar } from "react-native-paper";
-import { errorMessage } from "@policydesk/shared/errors";
+import { ALREADY_PAID, errorMessage } from "@policydesk/shared/errors";
 import { formatRupees } from "@policydesk/shared/money";
 import { withinLimit } from "@/lib/within-limit";
 import { markPaymentAsPaid, undoMarkAsPaid } from "./payment.queries";
@@ -34,7 +34,7 @@ export function useMarkPaid(reload: () => Promise<void>) {
     save(payment.id, async () => {
       try {
         const paidOn = await withinLimit((signal) => markPaymentAsPaid(payment, signal));
-        if (!paidOn) return { text: "This payment was already marked as paid." };
+        if (!paidOn) return { text: ALREADY_PAID };
         return { text: `Marked ${what} as paid.`, undo: () => undoPaid(payment, what, paidOn) };
       } catch (error) {
         const text = wasRefused(error)
