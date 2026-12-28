@@ -29,7 +29,7 @@ export function Chat({ talk, messages, total, client, options, composer, backHre
 
         <div className="chat-scroll" tabIndex={0} role="region" aria-label={`Messages with ${name}`}>
           {messages.length < total && <Link href={earlierHref}>Show earlier messages</Link>}
-          <ChatMessages messages={messages} />
+          <ChatMessages conversationId={talk.id} messages={messages} />
           <ChatEffects conversationId={talk.id} unread={talk.unread_count} newestId={messages.at(-1)?.id} />
         </div>
 

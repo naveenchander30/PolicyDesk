@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useCallback } from "react";
 import { useToast } from "@/components/toast-context";
 import { OpenQuestions } from "@/features/messages/open-questions";
+import { ChatVersion } from "@/features/messages/use-message-states";
 import { useMessagePulse } from "@/features/messages/use-message-pulse";
 import type { OpenQuestion } from "@/lib/messages/own-message.server";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
@@ -29,7 +30,7 @@ export function AppShell({ children, openQuestions = [] }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { addToast } = useToast();
-  const unread = useMessagePulse();
+  const { unread, chat } = useMessagePulse();
 
   function isActive(href: string) {
     if (href === "/dashboard") return pathname === "/dashboard";
@@ -84,7 +85,7 @@ export function AppShell({ children, openQuestions = [] }: AppShellProps) {
       </aside>
       <main className="app-main">
         <OpenQuestions questions={openQuestions} />
-        {children}
+        <ChatVersion value={chat}>{children}</ChatVersion>
       </main>
     </div>
   );

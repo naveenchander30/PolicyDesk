@@ -201,16 +201,51 @@ describe("messages", () => {
     expect(await asA("select count(*)::int as n from conversations")).toEqual([{ n: 100 }]);
   }, 30_000);
 
-  it("changes its pulse with every change", async () => {
-    const pulse = async () => (await asA("select message_pulse() as p"))[0].p as { version: string; unread: number };
-    const versions = [await pulse()];
+  it("asks for the list again only when the list changed", async () => {
     await deliver("a", [message()]);
-    versions.push(await pulse());
-    await sendFrom(asA, (await overview()).id, { external_id: "wamid.out", status: "sent" });
-    versions.push(await pulse());
+    const talk = (await overview()).id;
+    const pulse = async (id: unknown = talk) =>
+      (await asA("select message_pulse($1) as p", [id]))[0].p as { version: string; unread: number; chat: string | null };
+
+    const first = await pulse();
+    expect(first.unread).toBe(1);
+    const id = await sendFrom(asA, talk, { external_id: "wamid.out", status: "sent" });
+    const sent = await pulse();
+    expect(sent.version).not.toBe(first.version);
+
     await deliver("a", [status({ status: "delivered" })]);
-    versions.push(await pulse());
-    expect(new Set(versions.map((v) => v.version)).size).toBe(4);
-    expect(versions[3].unread).toBe(1);
+    const delivered = await pulse();
+    expect(delivered.version).toBe(sent.version);
+    expect(delivered.chat).not.toBe(sent.chat);
+    expect((await pulse(null)).chat).toBeNull();
+
+    await asA("update messages set file_saved = true where id = $1", [id]);
+    expect(await pulse()).toEqual(delivered);
+
+    const failing = await sendFrom(asA, talk, { status: "sent" });
+    const before = await pulse();
+    await asA("update messages set status = 'failed' where id = $1", [failing]);
+    expect((await pulse()).version).not.toBe(before.version);
   });
+
+  it("stays fast with 1,000 clients who all write", async () => {
+    await asA(`insert into clients (name, phone) select 'Client ' || i, '98' || lpad(i::text, 8, '0') from generate_series(1, 1000) i`);
+    await asA(
+      `insert into conversations (contact_phone, last_message_at)
+       select '+9198' || lpad(i::text, 8, '0'), now() - i * interval '1 minute' from generate_series(1, 1000) i`
+    );
+    await asA(
+      `insert into message_permissions (contact_phone, allowed, source)
+       select '+9198' || lpad(i::text, 8, '0'), true, 'client_message' from generate_series(1, 1000) i`
+    );
+    await db.exec("analyze");
+    const [{ id: last }] = await asA("select id from clients where name = 'Client 1000'");
+    const start = performance.now();
+    expect(await asA("select * from conversation_overview order by last_message_at desc nulls last limit 50")).toHaveLength(50);
+    expect(await asA("select count(*)::int as n from conversation_overview where client_name ilike '%client 77%'")).toEqual([{ n: 11 }]);
+    expect(await asA("select client_name from conversation_overview where client_id = $1", [last])).toEqual([{ client_name: "Client 1000" }]);
+    expect(await asA("select count(*)::int as n from client_permissions")).toEqual([{ n: 1000 }]);
+    // Well under a second. Without the index it takes over a minute.
+    expect(performance.now() - start).toBeLessThan(3000);
+  }, 120_000);
 });

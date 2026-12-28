@@ -13,13 +13,18 @@ const FAILURES_BEFORE_NOTICE = 3;
 /**
  * Asks every few seconds whether a conversation changed, and reloads the
  * Messages screen when one did. It pauses while nobody looks at the page.
- * Returns the number of conversations with unread messages.
+ * Returns the number of conversations with unread messages, and a text that
+ * changes with everything that happens in the open one. "Delivered" and "read"
+ * change only that text, because the whole screen is too much to load for them.
  */
-export function useMessagePulse(): number {
+export function useMessagePulse(): { unread: number; chat: string | null } {
   const router = useRouter();
   const { addToast } = useToast();
-  const isOnMessages = usePathname().startsWith("/messages");
+  const pathname = usePathname();
+  const isOnMessages = pathname.startsWith("/messages");
+  const conversationId = /^\/messages\/([0-9a-f-]{36})$/.exec(pathname)?.[1] ?? null;
   const [unread, setUnread] = useState(0);
+  const [chat, setChat] = useState<string | null>(null);
   const lastVersion = useRef<string | null>(null);
 
   useEffect(() => {
@@ -29,10 +34,11 @@ export function useMessagePulse(): number {
 
     async function look() {
       try {
-        const { version, unread } = await fetchPulse();
+        const { version, unread, chat } = await fetchPulse(conversationId);
         if (isStopped) return;
         failures = 0;
         setUnread(unread);
+        setChat(chat);
         if (isOnMessages && version !== lastVersion.current) {
           // The first look only learns the version. The page itself is fresh.
           if (lastVersion.current !== null) router.refresh();
@@ -62,7 +68,7 @@ export function useMessagePulse(): number {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [isOnMessages, router, addToast]);
+  }, [isOnMessages, conversationId, router, addToast]);
 
-  return unread;
+  return { unread, chat };
 }

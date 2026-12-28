@@ -1,9 +1,13 @@
+"use client";
+
 import { fileTypeOf } from "@/lib/messages/file-types";
 import { dayLabel, statusText, timeInIndia } from "@/lib/messages/message-rules";
 import type { Message } from "./message.types";
+import { useMessageStates } from "./use-message-states";
 
 /** The messages of one conversation, with a line for each new day in India. */
-export function ChatMessages({ messages }: { messages: Message[] }) {
+export function ChatMessages({ conversationId, messages: loaded }: { conversationId: string; messages: Message[] }) {
+  const messages = useMessageStates(conversationId, loaded);
   if (messages.length === 0) return <p>No messages yet.</p>;
 
   return (

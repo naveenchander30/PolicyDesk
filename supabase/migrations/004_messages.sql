@@ -39,8 +39,13 @@ as $$
   ) as cleaned
 $$;
 
-create index if not exists idx_clients_whatsapp_number
-  on public.clients (owner_id, public.whatsapp_number(phone));
+-- Kept in a column of its own. With access rules on, Postgres looks a function's
+-- result up in an index only for functions it knows to be harmless, and would
+-- otherwise work out every client's number again for every conversation.
+alter table public.clients add column if not exists
+  whatsapp_phone text generated always as (public.whatsapp_number(phone)) stored;
+
+create index if not exists idx_clients_whatsapp_phone on public.clients (owner_id, whatsapp_phone);
 
 -- =========================================================================
 -- 2. Tables
@@ -103,7 +108,9 @@ create table if not exists public.conversations (
   last_outbound_at       timestamptz,
   unread_count     integer not null default 0,
   created_at       timestamptz not null default now(),
-  updated_at       timestamptz not null default now(),
+  -- When something changed that the list shows, and when something changed inside.
+  updated_at          timestamptz not null default now(),
+  messages_changed_at timestamptz not null default now(),
   check (contact_phone is not null or contact_user_id is not null),
   unique (owner_id, channel, contact_phone),
   unique (owner_id, channel, contact_user_id),
@@ -176,8 +183,8 @@ create index if not exists idx_conversations_updated on public.conversations (ow
 create index if not exists idx_conversations_client  on public.conversations (client_id);
 create index if not exists idx_messages_conversation on public.messages (conversation_id, sent_at desc);
 create index if not exists idx_messages_opened       on public.messages (owner_id) where status = 'opened';
-create index if not exists idx_permissions_client    on public.message_permissions (owner_id, client_id);
-create index if not exists idx_permissions_phone     on public.message_permissions (owner_id, contact_phone);
+create index if not exists idx_permissions_client    on public.message_permissions (owner_id, client_id, recorded_at desc);
+create index if not exists idx_permissions_phone     on public.message_permissions (owner_id, contact_phone, recorded_at desc);
 create index if not exists idx_reminder_logs_message on public.reminder_logs (message_id);
 
 -- =========================================================================
@@ -218,9 +225,17 @@ declare
   -- A message that may never have been written does not count yet.
   is_new  boolean := new.status <> 'opened' and (tg_op = 'INSERT' or old.status = 'opened');
   arrived boolean := is_new and new.direction = 'in';
+  failed  boolean := tg_op = 'UPDATE' and new.status = 'failed' and old.status <> 'failed';
 begin
+  -- A saved file changes nothing that anybody sees.
+  if tg_op = 'UPDATE' and new.status = old.status and new.problem is not distinct from old.problem then
+    return null;
+  end if;
+
   update public.conversations c set
-    updated_at = clock_timestamp(),
+    messages_changed_at = clock_timestamp(),
+    -- "Delivered" and "read" are not in the list, so they do not make it load again.
+    updated_at = case when is_new or failed then clock_timestamp() else c.updated_at end,
     last_message_at = case when is_new then greatest(c.last_message_at, new.sent_at) else c.last_message_at end,
     last_message_text =
       case when is_new and c.last_message_at > new.sent_at is not true then left(new.body, 200) else c.last_message_text end,
@@ -238,7 +253,7 @@ begin
     last_outbound_at = case
       when is_new and new.direction = 'out' then greatest(c.last_outbound_at, new.sent_at)
       -- A reply that failed did not answer the client.
-      when tg_op = 'UPDATE' and new.status = 'failed' and old.status <> 'failed' then (
+      when failed then (
         select max(m.sent_at) from public.messages m
         where m.conversation_id = c.id and m.direction = 'out' and m.status not in ('opened', 'failed')
       )
@@ -276,7 +291,7 @@ left join public.clients chosen on chosen.id = c.client_id and chosen.owner_id =
 left join lateral (
   select count(*)::int as matches, min(k.id::text)::uuid as id, min(k.name) as name
   from public.clients k
-  where k.owner_id = c.owner_id and public.whatsapp_number(k.phone) = c.contact_phone
+  where k.owner_id = c.owner_id and k.whatsapp_phone = c.contact_phone
 ) same_number on c.client_id is null;
 
 -- The latest answer of each client. One given for a phone number counts for
@@ -285,24 +300,31 @@ create or replace view public.client_permissions with (security_invoker = true) 
 select k.id as client_id, k.owner_id, latest.allowed, latest.source, latest.note, latest.recorded_at
 from public.clients k
 cross join lateral (
-  select p.allowed, p.source, p.note, p.recorded_at
-  from public.message_permissions p
-  where p.owner_id = k.owner_id
-    and (p.client_id = k.id or p.contact_phone = public.whatsapp_number(k.phone))
+  select * from (
+    (select p.allowed, p.source, p.note, p.recorded_at from public.message_permissions p
+     where p.owner_id = k.owner_id and p.client_id = k.id
+     order by p.recorded_at desc, p.allowed limit 1)
+    union all
+    (select p.allowed, p.source, p.note, p.recorded_at from public.message_permissions p
+     where p.owner_id = k.owner_id and p.contact_phone = k.whatsapp_phone
+     order by p.recorded_at desc, p.allowed limit 1)
+  ) either
   -- If both answers carry the same time, "stop" wins.
-  order by p.recorded_at desc, p.allowed
+  order by recorded_at desc, allowed
   limit 1
 ) latest;
 
--- One small answer that changes whenever a conversation does. The screens ask
--- for it every few seconds and reload only when it changed.
-create or replace function public.message_pulse() returns jsonb
+-- One small answer that the screens ask for every few seconds. "version" changes
+-- when the list has to be loaded again. "chat" changes with every change inside
+-- the given conversation, such as "delivered".
+create or replace function public.message_pulse(p_conversation uuid default null) returns jsonb
 language sql stable
 set search_path = ''
 as $$
   select jsonb_build_object(
     'version', count(*) || ' ' || coalesce(max(updated_at)::text, ''),
-    'unread', count(*) filter (where unread_count > 0)
+    'unread', count(*) filter (where unread_count > 0),
+    'chat', max(messages_changed_at) filter (where id = p_conversation)
   )
   from public.conversations
   where owner_id = (select auth.uid())
@@ -578,7 +600,7 @@ grant select on table public.conversation_overview, public.client_permissions to
 -- Supabase lets everyone call a new function, so take that back first.
 revoke all on function
   public.whatsapp_number(text),
-  public.message_pulse(),
+  public.message_pulse(uuid),
   public.connect_channel(text, text, text, text, text, text, text, text, text),
   public.channel_secrets_for(text, text),
   public.receive_channel_events(text, text, jsonb),
@@ -588,7 +610,7 @@ revoke all on function
 
 grant execute on function
   public.whatsapp_number(text),
-  public.message_pulse(),
+  public.message_pulse(uuid),
   public.connect_channel(text, text, text, text, text, text, text, text, text),
   public.channel_secrets_for(text, text)
   to authenticated;

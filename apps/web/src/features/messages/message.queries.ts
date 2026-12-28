@@ -1,11 +1,32 @@
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import type { Message } from "./message.types";
 
-export type Pulse = { version: string; unread: number };
+export type Pulse = {
+  /** Changes when the list has to be loaded again. */
+  version: string;
+  unread: number;
+  /** Changes with everything that happens in the open conversation. */
+  chat: string | null;
+};
 
-export async function fetchPulse(): Promise<Pulse> {
-  const { data, error } = await createBrowserSupabaseClient().rpc("message_pulse");
+export async function fetchPulse(conversationId: string | null): Promise<Pulse> {
+  const { data, error } = await createBrowserSupabaseClient().rpc("message_pulse", { p_conversation: conversationId });
   if (error) throw error;
   return data as Pulse;
+}
+
+export type MessageState = Pick<Message, "id" | "status" | "problem">;
+
+/** What became of the latest messages. */
+export async function fetchLatestStates(conversationId: string): Promise<MessageState[]> {
+  const { data, error } = await createBrowserSupabaseClient()
+    .from("messages")
+    .select("id, status, problem")
+    .eq("conversation_id", conversationId)
+    .order("sent_at", { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return data;
 }
 
 export async function markRead(conversationId: string) {
