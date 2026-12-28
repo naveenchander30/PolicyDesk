@@ -5,7 +5,7 @@ PolicyDesk helps independent insurance agents in India keep track of clients, po
 It is one product with two apps that share one Supabase database:
 
 - **Web app** (`apps/web`): the full tool for the desk, with insurance types, WhatsApp messages and payment reminders. Built with **Next.js 16** (App Router) and plain CSS.
-- **Phone app** (`apps/phone`): clients, policies and payments on the go. Built with **Expo 56** and **React Native Paper** (Material Design 3).
+- **Phone app** (`apps/phone`): clients, policies and payments on the go. Built with **Expo 56**.
 
 ## Features
 
@@ -13,9 +13,9 @@ It is one product with two apps that share one Supabase database:
 |---|---|---|
 | **Sign-in** | Email and password. Each agent sees only their own records | The same account. The app stays signed in after it is closed. Signing out affects this phone only and works without a connection |
 | **Passwords** | "Forgot your password?" sends a link to choose a new one. An agent who knows the current one changes it in Settings | Only in the web app |
-| **Today** | What is late and what is due in the next 30 days, day by day, with "Mark paid" beside each payment. Every policy is a drawing: one band for each full year paid (a dot in the middle before the first one), and an outer ring that closes when the current payment is paid. Late payments are sorted by how many days are usually left to pay them. Below are overdue and pending payments, paid this month, clients and active policies, each linked to its list | A dashboard with the same five figures |
+| **Today** | What is late and what is due in the next 30 days, day by day, with "Mark paid" beside each payment. Every policy is a drawing: one band for each full year paid (a dot in the middle before the first one), and an outer ring that closes when the current payment is paid. Late payments are sorted by how many days are usually left to pay them. Below are overdue and pending payments, paid this month, clients and active policies, each linked to its list | The same, with the next two weeks as a line that swells on the days when money is due. A payment that is marked as paid fills the screen for a moment |
 | **Import and export** | Reads your own Excel or CSV file, finds the columns, and shows every row with its problems before anything is saved. One button takes an import back. Everything can be exported again as Excel or CSV | Only in the web app |
-| **Clients** | Add, edit, search by name, phone, policy or vehicle number. The list starts with what is due next. Delete a client after seeing exactly what goes. Put clients together as a family, with one contact | Add, edit, search by name or email, and see a client's policies and what they owe |
+| **Clients** | Add, edit, search by name, phone, policy or vehicle number. The list starts with what is due next. Delete a client after seeing exactly what goes. Put clients together as a family, with one contact | Add, edit, search by name or email, and see every policy of a client as a drawing, with its payments and what they owe |
 | **Policies** | Add and edit, linked to a client, an insurance type and an insurer. PolicyDesk can create the payments from the premium and how often it is paid, and shows them before you save. Policies that end soon are listed for renewal, and PDFs are kept with their policy | The same, with a status filter |
 | **Payments** | Unpaid, overdue and paid lists. "Mark paid" records the full amount and today's date, and can be undone for a few seconds. Payments can be corrected and deleted, with a history of every change | Lists and "Mark paid" |
 | **Due lists** | This or next week or month, by day or by person, to print or to send to yourself | Only in the web app |
@@ -28,14 +28,14 @@ It is one product with two apps that share one Supabase database:
 
 Amounts are in rupees, and every date is a day in India. There is no sign-up page: accounts are created in Supabase. The time that is left to pay late is a guide to the usual rules in India (`docs/grace-periods.md`) and can be set for each policy. It never says that somebody is insured.
 
-The phone app cannot show or save records without a connection. In a browser it does not use the address bar: Back leaves the app, and a reload opens the dashboard again.
+The phone app cannot show or save records without a connection. In a browser it does not use the address bar: Back leaves the app, and a reload opens Today again.
 
 ## Tech stack
 
 | Layer | Web | Phone |
 |---|---|---|
 | Framework | Next.js 16 App Router | Expo 56 (React Native) |
-| Screens | Plain CSS | React Native Paper (MD3), React Navigation (bottom tabs + native stacks) |
+| Screens | Plain CSS | Own components, React Navigation (bottom tabs + native stacks) |
 | Testing | Vitest + React Testing Library, Playwright for the browser | Jest + React Native Testing Library |
 
 Both use Supabase for sign-in (email/password) and the database (PostgreSQL). The database rules are tested with PGlite.
@@ -178,10 +178,11 @@ apps/web/
 apps/phone/
   src/screens/       — Login screen
   src/features/      — Feature modules with their screens and database queries
-  src/components/    — Shared components (auth gate, form fields)
+  src/components/    — Shared components (auth gate, buttons, text, form fields, policy drawing)
   src/navigation/    — Bottom tabs, each with its own stack
-  src/lib/           — Supabase client
-  src/theme.ts       — Dark theme colours
+  src/lib/           — Supabase client, animation and screen reader settings
+  src/theme.ts       — Light and dark colours, and fonts
+  assets/fonts/      — Fonts, with their licences
 packages/shared/     — Rules for money, dates, imports, due lists and commission, the drawings and colours, and all texts they produce (`texts.ts`, ready for a translation)
 supabase/            — Migrations, access check and database tests
 docs/database-contract.md — Tables and rules both apps rely on
@@ -195,15 +196,17 @@ There is one `package-lock.json`, but each part has its own `node_modules`: the 
 
 ## Design
 
-The web app is flat and printed: square corners, thin rules, two typefaces and no cards. Only what carries data is drawn. Everything else is a plain list, table or form.
+Both apps are flat and printed: square corners, thin rules, two typefaces and no cards. Only what carries data is drawn. Everything else is a plain list, table or form.
 
-The web app follows the light or dark setting of the device. Its colours are in `packages/shared/src/tokens.ts`, and `apps/web/src/lib/theme.ts` turns them into CSS custom properties. The fonts are part of the app, in `apps/web/src/app/fonts/` with their licences, so no page asks another company's server for them.
+Both follow the light or dark setting of the device. Their colours are in `packages/shared/src/tokens.ts`. In the web app, `apps/web/src/lib/theme.ts` turns them into CSS custom properties. The fonts are part of each app, in `apps/web/src/app/fonts/` and `apps/phone/assets/fonts/` with their licences, so nobody asks another company's server for them.
 
-The drawings are worked out in `packages/shared/src/rosette.ts` (one policy) and `ribbon.ts` (money by day). They return SVG paths and a description in words for screen readers, and need no browser, so the phone app can use them too. An insurance type always gets the same pattern from its name.
+The drawings are worked out in `packages/shared/src/rosette.ts` (one policy) and `ribbon.ts` (money by day). They return SVG paths and a description in words for screen readers, and need no browser. The phone app draws them with `react-native-svg`. An insurance type always gets the same pattern from its name.
 
 The icon and the picture that other apps show for a link are `icon.svg`, `apple-icon.png` and `opengraph-image.png` in `apps/web/src/app/`. Set `SITE_URL` when you build the app, so that the picture has a full address.
 
-The phone app still has its earlier dark colours, in `apps/phone/src/theme.ts`, which extends `MD3DarkTheme`.
+A phone needs one font file for each weight, so the ones in `apps/phone/assets/fonts/` were cut from the variable fonts of the web app. Hanken Grotesk has no rupee sign; the one in these files comes from Inter, which has the same licence.
+
+For somebody who asked their phone for less movement, every drawing is finished from the start. The size of the letters follows the phone's setting.
 
 ## Licence
 
