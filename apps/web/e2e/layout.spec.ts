@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { CLIENT, INSURANCE_TYPE, POLICY } from "./fake-supabase";
 import { signIn } from "./sign-in";
 
-const MAIN_PAGES = ["/dashboard", "/clients", "/policies", "/payments", "/messages", "/insurance-types"];
+const MAIN_PAGES = ["/today", "/clients", "/policies", "/payments", "/messages", "/insurance-types"];
 const OTHER_PAGES = [
   "/clients/new",
   `/clients/${CLIENT.id}`,
@@ -52,7 +52,7 @@ test.describe.configure({ timeout: 120_000 });
 test.beforeEach(async ({ page }) => {
   await page.goto("/login");
   await signIn(page);
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/today");
 });
 
 for (const width of [1024, 1280, 1920]) {
@@ -98,7 +98,7 @@ for (const width of [360, 390, 820]) {
 
 test("on a phone the menu is at the bottom, and the end of a page can be scrolled above it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await open(page, "/dashboard");
+  await open(page, "/today");
 
   const menu = page.getByRole("navigation", { name: "Main navigation" });
   const box = (await menu.boundingBox())!;
@@ -117,7 +117,7 @@ test("no page asks another server for its fonts", async ({ page }) => {
   page.on("request", (request) => {
     if (new URL(request.url()).hostname !== "localhost") elsewhere.push(request.url());
   });
-  await open(page, "/dashboard");
+  await open(page, "/today");
 
   expect(elsewhere).toEqual([]);
   const loaded = await page.evaluate(async () => [...(await document.fonts.ready)].filter((font) => font.status === "loaded").length);

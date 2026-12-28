@@ -13,10 +13,12 @@ export type OwnMessageButtonProps = {
   client: { id: string; name: string; phone: string };
   /** The payments to mention. A sent message pauses their reminders. */
   payments: PaymentToMention[];
+  /** Says only "Message", for lists that have this button in every row. */
+  isShort?: boolean;
 };
 
 /** "Message on WhatsApp": a ready text that opens in the agent's own WhatsApp. */
-export function OwnMessageButton({ client, payments }: OwnMessageButtonProps) {
+export function OwnMessageButton({ client, payments, isShort }: OwnMessageButtonProps) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -42,8 +44,8 @@ export function OwnMessageButton({ client, payments }: OwnMessageButtonProps) {
 
   return (
     <>
-      <button type="button" className="button-secondary" onClick={open} aria-label={`Message ${client.name} on WhatsApp`}>
-        Message on WhatsApp
+      <button type="button" className={isShort ? "quiet-button" : "button-secondary"} onClick={open} aria-label={`Message ${client.name} on WhatsApp`}>
+        {isShort ? "Message" : "Message on WhatsApp"}
       </button>
 
       <dialog ref={dialog} className="own-message" aria-labelledby={titleId} onClose={handleClose}>

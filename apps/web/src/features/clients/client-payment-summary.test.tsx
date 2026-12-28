@@ -40,7 +40,7 @@ describe("ClientPaymentSummary", () => {
       ["POL-001", "Motor", "₹15,000", "₹15,000", "₹5,000", "₹10,000"],
       ["POL-042", "Health", "₹15,000", "₹30,000", "₹15,000", "₹15,000"]
     ]);
-    expect(screen.getByText("Total Remaining: ₹25,000")).toBeInTheDocument();
+    expect(screen.getByText("Total remaining: ₹25,000")).toBeInTheDocument();
   });
 
   it("owes nothing for a payment marked as paid, whatever amount was recorded", () => {
@@ -51,7 +51,7 @@ describe("ClientPaymentSummary", () => {
     );
 
     expect(rows()[0].at(-1)).toBe("₹0");
-    expect(screen.getByText("Total Remaining: ₹0")).toBeInTheDocument();
+    expect(screen.getByText("Total remaining: ₹0")).toBeInTheDocument();
   });
 
   it("shows empty state when no policies", () => {

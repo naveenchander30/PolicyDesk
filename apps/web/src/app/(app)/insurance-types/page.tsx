@@ -7,7 +7,7 @@ export default async function InsuranceTypesPage() {
   return (
     <div>
       <div className="page-header">
-        <h1>Insurance Types</h1>
+        <h1>Insurance types</h1>
         <p>Configure and categorize insurance product offerings.</p>
       </div>
       <InsuranceTypeList types={types} />

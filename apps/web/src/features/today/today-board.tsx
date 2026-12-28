@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatDay } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
 import { dueInWords, rosetteInWords } from "@policydesk/shared/rosette";
@@ -14,12 +14,10 @@ const TITLES: Record<TodayGroup["key"], string> = { late: "Late", week: "This we
 type TodayBoardProps = {
   groups: TodayGroup[];
   today: string;
-  /** Shown below the list. */
-  children: ReactNode;
 };
 
 /** The payments to look after, and next to them the policy of the one that is chosen. */
-export function TodayBoard({ groups, today, children }: TodayBoardProps) {
+export function TodayBoard({ groups, today }: TodayBoardProps) {
   const rows = groups.flatMap((group) => group.rows);
   const [chosen, setChosen] = useState<{ row: TodayRow; status: "open" | "paid" | "undone" } | null>(null);
   const panelHeading = useRef<HTMLHeadingElement>(null);
@@ -51,7 +49,7 @@ export function TodayBoard({ groups, today, children }: TodayBoardProps) {
           <div className="empty-state">
             <h2 ref={listHeading} tabIndex={-1}>Nothing to collect</h2>
             <p>No payment is due in the next 30 days. Payments are added from a policy&apos;s page.</p>
-            <Link href="/policies" className="button">View Policies</Link>
+            <Link href="/policies" className="button">View policies</Link>
           </div>
         )}
 
@@ -88,8 +86,6 @@ export function TodayBoard({ groups, today, children }: TodayBoardProps) {
             )}
           </section>
         ))}
-
-        {children}
       </div>
 
       {row && (

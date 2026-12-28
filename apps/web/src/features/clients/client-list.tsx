@@ -105,7 +105,7 @@ export function ClientList({ clients, startsWithSearch }: ClientListProps) {
         <span className="result-count">
           Showing {filtered.length} of {clients.length} clients
         </span>
-        <Link href="/clients/new" className="button">Add Client</Link>
+        <Link href="/clients/new" className="button">Add client</Link>
       </div>
 
       {paged.length === 0 ? (

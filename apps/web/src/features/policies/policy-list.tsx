@@ -23,7 +23,7 @@ export function PolicyList({ policies }: PolicyListProps) {
             <th>Policy #</th>
             <th>Type</th>
             <th>Premium</th>
-            <th>Due Date</th>
+            <th>Due date</th>
             <th>Frequency</th>
             <th>Status</th>
             <th>Actions</th>
@@ -38,7 +38,7 @@ export function PolicyList({ policies }: PolicyListProps) {
               <td className="long-text" data-label="Policy #">{policy.policy_number || "—"}</td>
               <td className="long-text" data-label="Type">{policy.insurance_types.name}</td>
               <td data-label="Premium">{formatRupees(policy.premium_amount)}</td>
-              <td data-label="Due Date">{formatDate(policy.due_date)}</td>
+              <td data-label="Due date">{formatDate(policy.due_date)}</td>
               <td data-label="Frequency">{policy.frequency || "—"}</td>
               <td data-label="Status">{policy.status}</td>
               <td className="actions">

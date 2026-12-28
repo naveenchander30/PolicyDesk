@@ -51,8 +51,8 @@ describe("forms", () => {
       type("Amount due (₹)", "1,50,000");
       expect(screen.getByText("₹1,50,000")).toBeInTheDocument();
 
-      type("Due Date", "2027-01-15");
-      await press("Add Payment");
+      type("Due date", "2027-01-15");
+      await press("Add payment");
 
       expect(api.tables.payments).toMatchObject([{ policy_id: policy.id, amount_due: 150000, due_date: "2027-01-15" }]);
       expect(push).toHaveBeenCalledWith(`/policies/${policy.id}`);
@@ -60,8 +60,8 @@ describe("forms", () => {
 
     it.each(["", "-75", "15,00", "abc"])("refuses %j as an amount and saves nothing", async (amount) => {
       type("Amount due (₹)", amount);
-      type("Due Date", "2027-01-15");
-      await press("Add Payment");
+      type("Due date", "2027-01-15");
+      await press("Add payment");
 
       expect(screen.getByRole("alert")).toHaveTextContent(AMOUNT_HELP);
       expect(api.requests).toEqual([]);
@@ -69,7 +69,7 @@ describe("forms", () => {
 
     it("needs a due date", async () => {
       type("Amount due (₹)", "15000");
-      await press("Add Payment");
+      await press("Add payment");
 
       expect(screen.getByRole("alert")).toHaveTextContent("Due date is required.");
       expect(api.requests).toEqual([]);
@@ -79,8 +79,8 @@ describe("forms", () => {
   describe("policy", () => {
     it("can be added without a premium", async () => {
       render(<PolicyForm client={client} insuranceTypes={[motor]} />);
-      type("Insurance Type", motor.id);
-      await press("Create Policy");
+      type("Insurance type", motor.id);
+      await press("Create policy");
 
       expect(api.tables.policies[1]).toMatchObject({ client_id: client.id, premium_amount: null, due_date: null });
     });
@@ -90,7 +90,7 @@ describe("forms", () => {
       expect(screen.getByText("₹25,500.50")).toBeInTheDocument();
 
       type("Premium (₹)", "25.500");
-      await press("Save Changes");
+      await press("Save changes");
 
       expect(screen.getByRole("alert")).toHaveTextContent(AMOUNT_HELP);
       expect(api.requests).toEqual([]);
@@ -99,7 +99,7 @@ describe("forms", () => {
     it("saves changes to an existing policy", async () => {
       render(<PolicyForm client={client} insuranceTypes={[motor]} policy={policy} />);
       type("Premium (₹)", "30,000");
-      await press("Save Changes");
+      await press("Save changes");
 
       expect(api.tables.policies[0]).toMatchObject({ id: policy.id, premium_amount: 30000, due_date: "2027-03-04" });
     });
@@ -107,8 +107,8 @@ describe("forms", () => {
     it("leaves a missing frequency missing", async () => {
       api.tables.policies[0].frequency = null;
       render(<PolicyForm client={client} insuranceTypes={[motor]} policy={{ ...policy, frequency: null }} />);
-      type("Policy Number", "POL-2");
-      await press("Save Changes");
+      type("Policy number", "POL-2");
+      await press("Save changes");
 
       expect(api.tables.policies).toMatchObject([{ policy_number: "POL-2", frequency: null }]);
     });
@@ -120,22 +120,22 @@ describe("forms", () => {
   });
 
   describe.each([
-    ["client", "clients", <ClientForm key="c" />, "Create Client", { Name: "Asha", Phone: "98765 43210" }, "Name"],
-    ["insurance type", "insurance_types", <InsuranceTypeForm key="t" />, "Create Insurance Type", { Name: "Motor" }, "Name"],
+    ["client", "clients", <ClientForm key="c" />, "Create client", { Name: "Asha", Phone: "98765 43210" }, "Name"],
+    ["insurance type", "insurance_types", <InsuranceTypeForm key="t" />, "Create insurance type", { Name: "Motor" }, "Name"],
     [
       "policy",
       "policies",
       <PolicyForm key="p" client={client} insuranceTypes={[motor]} />,
-      "Create Policy",
-      { "Insurance Type": motor.id, "Premium (₹)": "1,500.50" },
-      "Policy Number"
+      "Create policy",
+      { "Insurance type": motor.id, "Premium (₹)": "1,500.50" },
+      "Policy number"
     ],
     [
       "payment",
       "payments",
       <PaymentForm key="y" policy={policy} />,
-      "Add Payment",
-      { "Amount due (₹)": "15,000", "Due Date": "2027-01-15" },
+      "Add payment",
+      { "Amount due (₹)": "15,000", "Due date": "2027-01-15" },
       "Amount due (₹)"
     ]
   ])("a new %s that was saved without an answer", (_name, table, form, button, entries, changed) => {
@@ -167,9 +167,9 @@ describe("forms", () => {
   });
 
   it.each([
-    ["client", <ClientForm key="c" client={client} />, "Save Changes"],
-    ["insurance type", <InsuranceTypeForm key="t" type={motor} />, "Save Changes"],
-    ["policy", <PolicyForm key="p" client={client} insuranceTypes={[motor]} policy={policy} />, "Save Changes"]
+    ["client", <ClientForm key="c" client={client} />, "Save changes"],
+    ["insurance type", <InsuranceTypeForm key="t" type={motor} />, "Save changes"],
+    ["policy", <PolicyForm key="p" client={client} insuranceTypes={[motor]} policy={policy} />, "Save changes"]
   ])("says why a %s was not saved and lets the agent try again", async (_name, form, button) => {
     api.failure = { status: 403, body: '{"code":"42501","message":"permission denied for table"}' };
     render(form);

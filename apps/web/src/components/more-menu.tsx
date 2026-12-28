@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 
 /** A button that opens a short list of links and buttons. It closes with Escape, or when anything else is used. */
-export function MoreMenu({ isActive, children }: { isActive: boolean; children: ReactNode }) {
+export function MoreMenu({ activeClass, children }: { /** Marks the button when the open page is in the list. */ activeClass?: string; children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [openedOn, setOpenedOn] = useState<string | null>(null);
   const pathname = usePathname();
@@ -39,7 +39,7 @@ export function MoreMenu({ isActive, children }: { isActive: boolean; children: 
     <div className="more" ref={container} onKeyDown={handleKeyDown} onBlur={handleBlur}>
       <button
         ref={button}
-        className={isActive ? "active" : undefined}
+        className={activeClass}
         aria-expanded={isOpen}
         aria-controls={listId}
         onClick={() => {

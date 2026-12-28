@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDataApi, uuid } from "@/test/fake-data-api";
-import { getDashboardStats } from "./dashboard-queries.server";
+import { getFigures } from "./figures-queries.server";
 import { Figures } from "./figures";
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
@@ -26,7 +26,7 @@ const tables = () => ({
   ]
 });
 
-describe("dashboard", () => {
+describe("figures", () => {
   beforeEach(() => {
     // Half past midnight on 1 January 2027 in India. In UTC it is still 31 December.
     vi.useFakeTimers({ now: new Date("2026-12-31T19:00:00Z"), toFake: ["Date"] });
@@ -40,7 +40,7 @@ describe("dashboard", () => {
   it("works out every figure from the dates, by the day in India", async () => {
     fakeDataApi(tables());
 
-    expect(await getDashboardStats()).toEqual({
+    expect(await getFigures()).toEqual({
       overduePayments: 2,
       pendingPayments: 3,
       paidThisMonth: 2,
@@ -53,11 +53,11 @@ describe("dashboard", () => {
     const api = fakeDataApi(tables());
 
     api.failure = { status: 500, body: '{"code":"XX000","message":"out of memory"}' };
-    await expect(getDashboardStats()).rejects.toBeDefined();
+    await expect(getFigures()).rejects.toBeDefined();
 
     // What the data API answers when the tables were never created.
     api.failure = { status: 404, body: '{"code":"PGRST205","message":"Could not find the table"}' };
-    await expect(getDashboardStats()).rejects.toBeDefined();
+    await expect(getFigures()).rejects.toBeDefined();
   });
 
   it("shows the figures in order, each leading to its list", () => {
@@ -67,7 +67,7 @@ describe("dashboard", () => {
       />
     );
 
-    const cards = screen.getAllByRole("link").slice(0, 5);
+    const cards = screen.getAllByRole("link");
     expect(cards.map((card) => [card.textContent, card.getAttribute("href")])).toEqual([
       ["Overdue payments 2", "/payments?view=overdue"],
       ["Pending payments 3", "/payments"],

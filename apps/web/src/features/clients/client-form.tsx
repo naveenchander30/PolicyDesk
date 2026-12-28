@@ -69,7 +69,7 @@ export function ClientForm({ client, name: knownName, phone: knownPhone, convers
 
   return (
     <form method="post" onSubmit={handleSubmit} noValidate>
-      <h1>{client ? `Edit ${client.name}` : "Add Client"}</h1>
+      <h1>{client ? `Edit ${client.name}` : "Add client"}</h1>
 
       {error && <p className="field-error" role="alert">{error}</p>}
 
@@ -121,7 +121,7 @@ export function ClientForm({ client, name: knownName, phone: knownPhone, convers
 
       <div className="form-actions">
         <button type="submit" disabled={isSaving}>
-          {isSaving ? "Saving..." : client ? "Save Changes" : "Create Client"}
+          {isSaving ? "Saving..." : client ? "Save changes" : "Create client"}
         </button>
         <button type="button" onClick={() => router.push(backTo)}>
           Cancel

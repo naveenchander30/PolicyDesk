@@ -47,7 +47,7 @@ export async function proxy(request: NextRequest) {
 
   if (pathname === "/login") {
     return withRenewedSession(
-      isSignedIn ? NextResponse.redirect(new URL("/dashboard", request.url)) : NextResponse.next({ request })
+      isSignedIn ? NextResponse.redirect(new URL("/today", request.url)) : NextResponse.next({ request })
     );
   }
 

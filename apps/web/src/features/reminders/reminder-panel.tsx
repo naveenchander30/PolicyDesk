@@ -3,33 +3,44 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { Pager } from "@/components/pager";
 import { OwnMessageButton } from "@/features/messages/own-message-button";
 import { PermissionForm } from "@/features/messages/permission-form";
 import { listPayments } from "@/lib/messages/own-message";
 import type { LeftOutClient, Reminder } from "@/lib/reminders/reminder-rules";
 import type { ReminderRun } from "@/lib/reminders/send-reminders";
 
+/** One page of a list. */
+export type Part<Row> = { rows: Row[]; total: number; page: number; lastPage: number };
+
 type ReminderPanelProps = {
-  due: Omit<Reminder, "payments">[];
-  leftOut: LeftOutClient[];
+  due: Part<Omit<Reminder, "payments">>;
+  needPermission: Part<LeftOutClient>;
+  others: Part<LeftOutClient>;
   /** Why the lists above could not be loaded. */
   loadError?: string;
   /** Whether the agent has connected a WhatsApp Business number. */
   isConnected: boolean;
+  /** What is wrong with that number. */
+  problem: string | null;
 };
 
 // The server carries on when its answer gets lost on the way back.
 const NO_ANSWER = "Some reminders may have gone out. You can send again: nobody gets a second message.";
 
-export function ReminderPanel({ due, leftOut, loadError, isConnected }: ReminderPanelProps) {
+export function ReminderPanel({ due, needPermission, others, loadError, isConnected, problem }: ReminderPanelProps) {
   const router = useRouter();
   const [isSending, setIsSending] = useState(false);
   const [isReloading, startReload] = useTransition();
   const [run, setRun] = useState<ReminderRun | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
 
-  const needPermission = leftOut.filter((client) => client.needsPermission);
-  const others = leftOut.filter((client) => !client.needsPermission);
+  const hasNobody = due.total + needPermission.total + others.total === 0;
+  // The other lists stay where they are.
+  const hrefOf = (list: "ready" | "permission" | "other") => (page: number) =>
+    `/reminders?${new URLSearchParams({
+      ready: `${due.page}`, permission: `${needPermission.page}`, other: `${others.page}`, [list]: `${page}`
+    })}`;
 
   function reload() {
     startReload(() => router.refresh());
@@ -43,7 +54,7 @@ export function ReminderPanel({ due, leftOut, loadError, isConnected }: Reminder
       const response = await fetch("/api/reminders/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientIds: due.map((reminder) => reminder.clientId) })
+        body: JSON.stringify({ clientIds: due.rows.map((reminder) => reminder.clientId) })
       });
       const body = await response.json().catch(() => null);
       if (response.ok && body) {
@@ -61,11 +72,13 @@ export function ReminderPanel({ due, leftOut, loadError, isConnected }: Reminder
 
   return (
     <section className="reminder-card" aria-labelledby="reminder-heading">
-      <h2 id="reminder-heading">Payment reminders</h2>
-      <p>
-        One WhatsApp message per client with a payment that is overdue or due in the next 7 days.
-        Clients reminded in the last 3 days are left out.
-      </p>
+      <div className="page-header">
+        <h1 id="reminder-heading">Payment reminders</h1>
+        <p>
+          One WhatsApp message per client with a payment that is overdue or due in the next 7 days.
+          Clients reminded in the last 3 days are left out.
+        </p>
+      </div>
 
       {loadError && (
         <>
@@ -78,34 +91,33 @@ export function ReminderPanel({ due, leftOut, loadError, isConnected }: Reminder
         </>
       )}
 
-      {!loadError && due.length === 0 && leftOut.length === 0 && (
-        <p>Nobody needs a reminder right now.</p>
-      )}
-
-      {due.length > 0 && (
-        <ul className="reminder-list">
-          {due.map(({ clientId, clientName, phone, text, mentions }) => (
-            <li key={clientId}>
-              <Link href={`/clients/${clientId}`}>{clientName}</Link> {phone}
-              <br />
-              {text}
-              <OwnMessageButton client={{ id: clientId, name: clientName, phone }} payments={mentions} />
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {!isConnected && due.length > 0 && (
-        <p>
-          To send them all at once, <Link href="/settings">connect a WhatsApp Business number</Link>. Until then, message each
-          client from your own WhatsApp.
+      {problem && (
+        <p className="reminder-error" role="alert">
+          {problem} <Link href="/settings">Open Settings</Link>
         </p>
       )}
 
-      {isConnected && due.length > 0 && (
-        <button type="button" onClick={handleSend} disabled={isSending || isReloading}>
-          {isSending ? "Sending..." : `Send ${count(due.length, "reminder")}`}
-        </button>
+      {!loadError && hasNobody && <p>Nobody needs a reminder right now.</p>}
+
+      {due.total > 0 && (
+        <>
+          <div className="group-heading">
+            <h2>Ready to send</h2>
+            <i>{due.total.toLocaleString("en-IN")}</i>
+            {isConnected && (
+              <button type="button" onClick={handleSend} disabled={isSending || isReloading}>
+                {isSending ? "Sending..." : `Send ${count(due.rows.length, "reminder")}`}
+              </button>
+            )}
+          </div>
+          {isConnected && due.lastPage > 1 && <p>Sends to the {due.rows.length} clients on this page.</p>}
+          {!isConnected && (
+            <p>
+              To send them all at once, <Link href="/settings">connect a WhatsApp Business number</Link>. Until then, message
+              each client from your own WhatsApp.
+            </p>
+          )}
+        </>
       )}
 
       <div className="reminder-result" role="status">
@@ -113,45 +125,67 @@ export function ReminderPanel({ due, leftOut, loadError, isConnected }: Reminder
         {run && <RunResult run={run} />}
       </div>
 
-      {needPermission.length > 0 && (
+      {due.total > 0 && (
         <>
-          <h3>Permission not recorded</h3>
+          <ul className="reminder-list">
+            {due.rows.map(({ clientId, clientName, phone, text, mentions }) => (
+              <li key={clientId}>
+                <p><Link href={`/clients/${clientId}`}>{clientName}</Link> <i>{phone}</i></p>
+                <p>{text}</p>
+                <OwnMessageButton client={{ id: clientId, name: clientName, phone }} payments={mentions} isShort />
+              </li>
+            ))}
+          </ul>
+          <Pager {...due} hrefOf={hrefOf("ready")} label="Pages of Ready to send" />
+        </>
+      )}
+
+      {needPermission.total > 0 && (
+        <>
+          <div className="group-heading">
+            <h2>Permission not recorded</h2>
+            <i>{needPermission.total.toLocaleString("en-IN")}</i>
+          </div>
           <p>These clients are due a reminder. WhatsApp requires that they agreed to it first.</p>
           <ul className="reminder-list">
-            {needPermission.map(({ clientId, clientName, needsPermission }) => (
+            {needPermission.rows.map(({ clientId, clientName, needsPermission }) => (
               <li key={clientId}>
-                <Link href={`/clients/${clientId}`}>{clientName}</Link> {needsPermission!.phone}
-                <br />
-                {listPayments(needsPermission!.mentions)}
+                <p><Link href={`/clients/${clientId}`}>{clientName}</Link> <i>{needsPermission!.phone}</i></p>
+                <p>{listPayments(needsPermission!.mentions)}</p>
                 <OwnMessageButton
                   client={{ id: clientId, name: clientName, phone: needsPermission!.phone }}
                   payments={needsPermission!.mentions}
+                  isShort
                 />
               </li>
             ))}
           </ul>
-          <details>
-            <summary>All of them have agreed</summary>
+          <details className="fold">
+            <summary>{needPermission.lastPage > 1 ? "All clients on this page have agreed" : "All of them have agreed"}</summary>
             <PermissionForm
-              clientIds={needPermission.map(({ clientId }) => clientId)}
-              label={`Record permission for ${count(needPermission.length, "client")}`}
+              clientIds={needPermission.rows.map(({ clientId }) => clientId)}
+              label={`Record permission for ${count(needPermission.rows.length, "client")}`}
             />
           </details>
+          <Pager {...needPermission} hrefOf={hrefOf("permission")} label="Pages of Permission not recorded" />
         </>
       )}
 
-      {others.length > 0 && (
+      {others.total > 0 && (
         <>
-          <h3>Cannot be messaged</h3>
+          <div className="group-heading">
+            <h2>Cannot be messaged</h2>
+            <i>{others.total.toLocaleString("en-IN")}</i>
+          </div>
           <ul className="reminder-list">
-            {others.map(({ clientId, clientName, reason }) => (
+            {others.rows.map(({ clientId, clientName, reason }) => (
               <li key={clientId}>
-                <Link href={`/clients/${clientId}`}>{clientName}</Link>
-                <br />
-                {reason}
+                <p><Link href={`/clients/${clientId}`}>{clientName}</Link></p>
+                <p>{reason}</p>
               </li>
             ))}
           </ul>
+          <Pager {...others} hrefOf={hrefOf("other")} label="Pages of Cannot be messaged" />
         </>
       )}
     </section>

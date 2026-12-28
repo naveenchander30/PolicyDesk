@@ -71,6 +71,6 @@ describe("ClientPolicies", () => {
   it("says so when there are no policies, and offers to add one", () => {
     show([]);
     expect(screen.getByText("No policies yet.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Add Policy" })).toHaveAttribute("href", `/clients/${uuid(2)}/policies/new`);
+    expect(screen.getByRole("link", { name: "Add policy" })).toHaveAttribute("href", `/clients/${uuid(2)}/policies/new`);
   });
 });

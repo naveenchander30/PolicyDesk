@@ -43,7 +43,7 @@ export function InsuranceTypeForm({ type }: InsuranceTypeFormProps) {
 
   return (
     <form method="post" onSubmit={handleSubmit} noValidate>
-      <h1>{type ? `Edit ${type.name}` : "Add Insurance Type"}</h1>
+      <h1>{type ? `Edit ${type.name}` : "Add insurance type"}</h1>
 
       {error && <p className="field-error" role="alert">{error}</p>}
 
@@ -61,7 +61,7 @@ export function InsuranceTypeForm({ type }: InsuranceTypeFormProps) {
 
       <div className="form-actions">
         <button type="submit" disabled={isSaving}>
-          {isSaving ? "Saving..." : type ? "Save Changes" : "Create Insurance Type"}
+          {isSaving ? "Saving..." : type ? "Save changes" : "Create insurance type"}
         </button>
         <button type="button" onClick={() => router.push("/insurance-types")}>
           Cancel

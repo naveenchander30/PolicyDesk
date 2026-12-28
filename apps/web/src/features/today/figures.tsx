@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { DashboardStats } from "./dashboard-queries.server";
+import { BookFigures } from "./figures-queries.server";
 
-const FIGURES: { key: keyof DashboardStats; label: string; href: string }[] = [
+const FIGURES: { key: keyof BookFigures; label: string; href: string }[] = [
   { key: "overduePayments", label: "Overdue payments", href: "/payments?view=overdue" },
   { key: "pendingPayments", label: "Pending payments", href: "/payments" },
   { key: "paidThisMonth", label: "Paid this month", href: "/payments?view=paid" },
@@ -10,16 +10,14 @@ const FIGURES: { key: keyof DashboardStats; label: string; href: string }[] = [
 ];
 
 /** The five figures of the whole book, each leading to its list. */
-export function Figures({ stats }: { stats: DashboardStats }) {
+export function Figures({ stats }: { stats: BookFigures }) {
   return (
     <nav className="figures" aria-label="Figures">
       {FIGURES.map(({ key, label, href }) => (
         <Link key={key} href={href}>
-          {label} <b>{stats[key]}</b>
+          {label} <b>{stats[key].toLocaleString("en-IN")}</b>
         </Link>
       ))}
-      {/* The reminders are below the list, which can be long. */}
-      <a href="#reminder-heading">Payment reminders</a>
     </nav>
   );
 }

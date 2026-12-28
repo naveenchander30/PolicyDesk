@@ -40,7 +40,7 @@ describe("proxy", () => {
   it("guards every page except the start page", () => {
     const guarded = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path);
 
-    expect(["/dashboard", "/insurance-types", "/a-page-added-later"].filter(guarded)).toHaveLength(3);
+    expect(["/today", "/insurance-types", "/a-page-added-later"].filter(guarded)).toHaveLength(3);
     expect(["/", "/_next/static/chunks/main.js", "/favicon.ico"].filter(guarded)).toHaveLength(0);
   });
 

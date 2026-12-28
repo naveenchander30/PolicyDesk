@@ -37,7 +37,7 @@ export default async function ClientDetailPage({
 
   return (
     <div className="client-page">
-      <Link href="/clients" className="back-link">&larr; Back to Clients</Link>
+      <Link href="/clients" className="back-link">&larr; Back to clients</Link>
       <div className="client-heading">
         <div>
           <h1>{client.name}</h1>
@@ -47,7 +47,7 @@ export default async function ClientDetailPage({
           <OwnMessageButton client={client} payments={openPayments} />
           {connection && <StartChatButton clientId={id} />}
           <Link href={`/clients/${id}/edit`} className="button button-secondary">
-            Edit Client
+            Edit client
           </Link>
         </div>
       </div>

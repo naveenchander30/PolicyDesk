@@ -22,7 +22,7 @@ export default async function PolicyDetailPage({
   return (
     <div>
       <Link href={`/clients/${policy.client_id}`} className="back-link">
-        &larr; Back to Client
+        &larr; Back to client
       </Link>
       <h1>Policy {policy.policy_number || "Details"}</h1>
 
@@ -36,7 +36,7 @@ export default async function PolicyDetailPage({
         <dt>Premium</dt>
         <dd>{formatRupees(policy.premium_amount)}</dd>
 
-        <dt>Due Date</dt>
+        <dt>Due date</dt>
         <dd>{formatDate(policy.due_date)}</dd>
 
         <dt>Frequency</dt>

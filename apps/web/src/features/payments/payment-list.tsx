@@ -17,7 +17,7 @@ export function PaymentList({ payments, policy }: PaymentListProps) {
   const client = policy.clients;
   const addPayment = (
     <Link href={`/policies/${policy.id}/payments/new`} className="button">
-      Add Payment
+      Add payment
     </Link>
   );
 
@@ -37,10 +37,10 @@ export function PaymentList({ payments, policy }: PaymentListProps) {
         <table>
           <thead>
             <tr>
-              <th>Due Date</th>
-              <th>Amount Due</th>
-              <th>Amount Paid</th>
-              <th>Paid On</th>
+              <th>Due date</th>
+              <th>Amount due</th>
+              <th>Amount paid</th>
+              <th>Paid on</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
@@ -50,10 +50,10 @@ export function PaymentList({ payments, policy }: PaymentListProps) {
               const state = paymentState(payment);
               return (
                 <tr key={payment.id}>
-                  <td data-label="Due Date">{formatDate(payment.due_date)}</td>
-                  <td data-label="Amount Due">{formatRupees(payment.amount_due)}</td>
-                  <td data-label="Amount Paid">{formatRupees(payment.amount_paid || null)}</td>
-                  <td data-label="Paid On">{formatDate(payment.paid_on)}</td>
+                  <td data-label="Due date">{formatDate(payment.due_date)}</td>
+                  <td data-label="Amount due">{formatRupees(payment.amount_due)}</td>
+                  <td data-label="Amount paid">{formatRupees(payment.amount_paid || null)}</td>
+                  <td data-label="Paid on">{formatDate(payment.paid_on)}</td>
                   <td data-label="Status">
                     <span className={`payment-status status-${state}`}>{state}</span>
                   </td>

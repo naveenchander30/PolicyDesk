@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import TodayPage from "@/app/(app)/dashboard/page";
+import TodayPage from "@/app/(app)/today/page";
 import { ToastProvider } from "@/components/toast-context";
 import { fakeDataApi, uuid } from "@/test/fake-data-api";
 import { getToday } from "./today-queries.server";
@@ -10,7 +10,7 @@ const refresh = vi.fn();
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 // It loads its own data and has its own tests.
-vi.mock("@/features/reminders/reminder-card", () => ({ ReminderCard: () => null }));
+vi.mock("@/features/reminders/reminder-line", () => ({ ReminderLine: () => null, ReminderLineLoading: () => null }));
 
 const asha = { id: uuid(1), name: "Asha" };
 const ravi = { id: uuid(2), name: "Ravi" };

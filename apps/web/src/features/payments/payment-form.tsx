@@ -51,7 +51,7 @@ export function PaymentForm({ policy }: PaymentFormProps) {
 
   return (
     <form method="post" onSubmit={handleSubmit} noValidate>
-      <h1>Add Payment</h1>
+      <h1>Add payment</h1>
       <p>
         {policy.clients.name}, {policy.insurance_types.name} {policy.policy_number}
       </p>
@@ -67,7 +67,7 @@ export function PaymentForm({ policy }: PaymentFormProps) {
       />
 
       <label>
-        <span>Due Date</span>
+        <span>Due date</span>
         <input
           name="due_date"
           onChange={(e) => setDueDate(e.target.value)}
@@ -80,7 +80,7 @@ export function PaymentForm({ policy }: PaymentFormProps) {
 
       <div className="form-actions">
         <button type="submit" disabled={isSaving}>
-          {isSaving ? "Saving..." : "Add Payment"}
+          {isSaving ? "Saving..." : "Add payment"}
         </button>
         <button type="button" onClick={() => router.push(backTo)}>
           Cancel

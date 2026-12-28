@@ -41,7 +41,7 @@ const logs = () =>
   app.asA(`select l.*, p.policy_number from reminder_logs l join payments a on a.id = l.payment_id
            join policies p on p.id = a.policy_id order by l.created_at`);
 
-/** Presses the button on a dashboard that shows these clients. */
+/** Presses the button on a list that shows these clients. */
 async function press(...names: string[]) {
   let isDone = false;
   const response = POST(ask("POST", { clientIds: names.map((name) => ids[name]) })).finally(() => {

@@ -52,9 +52,9 @@ describe('safeRedirectPath', () => {
     expect(safeRedirectPath('/payments?view=overdue&page=2')).toBe('/payments?view=overdue&page=2');
   });
 
-  it('falls back to the dashboard when nothing was asked for', () => {
-    expect(safeRedirectPath(null)).toBe('/dashboard');
-    expect(safeRedirectPath('')).toBe('/dashboard');
+  it('falls back to Today when nothing was asked for', () => {
+    expect(safeRedirectPath(null)).toBe('/today');
+    expect(safeRedirectPath('')).toBe('/today');
   });
 
   it.each([
@@ -67,6 +67,6 @@ describe('safeRedirectPath', () => {
     'javascript:alert(1)',
     'evil.example'
   ])('does not leave the app for %j', (target) => {
-    expect(safeRedirectPath(target)).toBe('/dashboard');
+    expect(safeRedirectPath(target)).toBe('/today');
   });
 });

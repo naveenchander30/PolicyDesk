@@ -13,7 +13,7 @@ export function InsuranceTypeList({ types }: InsuranceTypeListProps) {
       <div>
         <p>No insurance types yet. Add your first category.</p>
         <Link href="/insurance-types/new" className="button">
-          Add Insurance Type
+          Add insurance type
         </Link>
       </div>
     );
@@ -23,7 +23,7 @@ export function InsuranceTypeList({ types }: InsuranceTypeListProps) {
     <div>
       <div className="list-header">
         <Link href="/insurance-types/new" className="button">
-          Add Insurance Type
+          Add insurance type
         </Link>
       </div>
       <div className="table-wrap">

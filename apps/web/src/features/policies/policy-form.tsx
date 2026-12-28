@@ -71,7 +71,7 @@ export function PolicyForm({ client, insuranceTypes, policy }: PolicyFormProps) 
 
   return (
     <form method="post" onSubmit={handleSubmit} noValidate>
-      <h1>{policy ? "Edit Policy" : "Add Policy"}</h1>
+      <h1>{policy ? "Edit policy" : "Add policy"}</h1>
       <p>Client: {client.name}</p>
 
       {insuranceTypes.length === 0 && (
@@ -84,7 +84,7 @@ export function PolicyForm({ client, insuranceTypes, policy }: PolicyFormProps) 
       {error && <p className="field-error" role="alert">{error}</p>}
 
       <label>
-        <span>Insurance Type</span>
+        <span>Insurance type</span>
         <select
           name="insurance_type_id"
           onChange={(e) => setInsuranceTypeId(e.target.value)}
@@ -100,7 +100,7 @@ export function PolicyForm({ client, insuranceTypes, policy }: PolicyFormProps) 
       </label>
 
       <label>
-        <span>Policy Number</span>
+        <span>Policy number</span>
         <input
           name="policy_number"
           onChange={(e) => setPolicyNumber(e.target.value)}
@@ -119,7 +119,7 @@ export function PolicyForm({ client, insuranceTypes, policy }: PolicyFormProps) 
       />
 
       <label>
-        <span>Due Date</span>
+        <span>Due date</span>
         <input
           name="due_date"
           onChange={(e) => setDueDate(e.target.value)}
@@ -161,7 +161,7 @@ export function PolicyForm({ client, insuranceTypes, policy }: PolicyFormProps) 
 
       <div className="form-actions">
         <button type="submit" disabled={isSaving}>
-          {isSaving ? "Saving..." : policy ? "Save Changes" : "Create Policy"}
+          {isSaving ? "Saving..." : policy ? "Save changes" : "Create policy"}
         </button>
         <button type="button" onClick={() => router.push(backTo)}>
           Cancel

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, dayInIndia, formatDate } from "@policydesk/shared/dates";
 import { ReminderCard } from "./reminder-card";
+import { ReminderLine } from "./reminder-line";
 
 const refresh = vi.fn();
 const supabase = createClient("http://database.test", "public-key", {
@@ -39,19 +40,21 @@ function payment(client: string, phone: string) {
 
 let answerFromDatabase: () => Response;
 let isConnected: boolean;
+let problem: string | null;
 let permissions: { client_id: string; allowed: boolean }[];
 const answerFromRoute = vi.fn<(body: string) => Promise<Response>>();
 
 async function network(input: string | URL | Request, init?: RequestInit) {
   if (input === "/api/reminders/send") return answerFromRoute(String(init?.body));
   const url = new Request(input, init).url;
-  if (url.includes("/channel_connections")) return Response.json(isConnected ? [{ id: "connection" }] : []);
+  if (url.includes("/channel_connections")) return Response.json(isConnected ? [{ id: "connection", problem }] : []);
   if (url.includes("/client_permissions")) return Response.json(permissions);
   return answerFromDatabase();
 }
 
 beforeEach(() => {
   isConnected = true;
+  problem = null;
   permissions = ["asha", "ravi", "john"].map((client_id) => ({ client_id, allowed: true }));
   vi.stubGlobal("fetch", network);
   refresh.mockReset();
@@ -71,7 +74,7 @@ describe("ReminderCard", () => {
     render(await ReminderCard());
 
     const [due, notPossible] = screen.getAllByRole("list");
-    expect(within(due).getAllByRole("listitem").map((item) => item.firstChild!.textContent + item.textContent!.slice(4).split("Message")[0])).toEqual([
+    expect(within(due).getAllByRole("listitem").map((item) => item.textContent!.split("Message")[0])).toEqual([
       `Asha +919876543210Motor policy POL-1: ₹12,000 due ${formatDate(yesterday)}`,
       `Ravi +919845012345Motor policy POL-1: ₹12,000 due ${formatDate(yesterday)}`
     ]);
@@ -144,6 +147,25 @@ describe("ReminderCard", () => {
     expect(screen.getByText("Record permission for 1 client")).toBeInTheDocument();
   });
 
+  it("shows 50 clients at a time, and sends only to those it shows", async () => {
+    const many = Array.from({ length: 120 }, (_, i) => `Client ${String(i + 1).padStart(3, "0")}`);
+    permissions = many.slice(0, 60).map((name) => ({ client_id: name.toLowerCase(), allowed: true }));
+    answerFromDatabase = () => Response.json(many.map((name) => payment(name, "98765 43210")));
+    answerFromRoute.mockResolvedValue(Response.json({ sent: 10, failed: [], skipped: 0 }));
+    render(await ReminderCard({ ready: 2, permission: 99 }));
+
+    const [ready, permission] = screen.getAllByRole("list");
+    expect(within(ready).getAllByRole("listitem")).toHaveLength(10);
+    expect(within(permission).getAllByRole("listitem")).toHaveLength(10);
+    // Paging one list leaves the other where it is.
+    const pages = screen.getByRole("navigation", { name: "Pages of Ready to send" });
+    expect(within(pages).getByRole("link", { name: "‹ Prev" })).toHaveAttribute("href", "/reminders?ready=1&permission=2&other=1");
+
+    await userEvent.click(screen.getByRole("button", { name: "Send 10 reminders" }));
+    expect(JSON.parse(answerFromRoute.mock.calls[0][0]).clientIds).toEqual(many.slice(50, 60).map((name) => name.toLowerCase()));
+    expect(screen.getByText("Record permission for 10 clients")).toBeInTheDocument();
+  });
+
   it("says so when nobody is due", async () => {
     answerFromDatabase = () => Response.json([]);
     render(await ReminderCard());
@@ -160,5 +182,35 @@ describe("ReminderCard", () => {
     expect(screen.queryByText(/nobody/i)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(refresh).toHaveBeenCalledOnce();
+  });
+});
+
+describe("ReminderLine", () => {
+  it("counts who can be reminded and who cannot, and leads to the list", async () => {
+    permissions = [{ client_id: "asha", allowed: true }];
+    problem = "WhatsApp refused the access token.";
+    render(await ReminderLine());
+
+    expect(screen.getByText(/can be reminded/).parentElement).toHaveTextContent(
+      "1 client can be reminded. 1 client must agree to messages first. 1 client cannot be messaged."
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("WhatsApp refused the access token.");
+    expect(screen.getByRole("link", { name: "Review reminders" })).toHaveAttribute("href", "/reminders");
+    // The names belong to the list, not to Today.
+    expect(screen.queryByText("Asha")).not.toBeInTheDocument();
+  });
+
+  it("has no button when nobody is due", async () => {
+    answerFromDatabase = () => Response.json([]);
+    render(await ReminderLine());
+    expect(screen.getByText("Nobody needs a reminder right now.")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("shows why it could not be worked out", async () => {
+    answerFromDatabase = () => Response.json({ message: "fetch failed" }, { status: 500 });
+    render(await ReminderLine());
+    expect(screen.getByRole("alert")).toHaveTextContent(/could not work out who needs a reminder/i);
+    expect(screen.getByRole("link", { name: "Try again" })).toBeInTheDocument();
   });
 });

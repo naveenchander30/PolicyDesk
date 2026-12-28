@@ -81,7 +81,7 @@ export function AuthForm() {
     <form className="auth-form" method="post" onSubmit={handleSubmit} noValidate>
       <div>
         <h1>Log in</h1>
-        <p>Access your client book and payment dashboard.</p>
+        <p>Your clients, their policies and what is due.</p>
       </div>
 
       {errors.submit && <p className="field-error" role="alert">{errors.submit}</p>}

@@ -94,13 +94,13 @@ describe("pages", () => {
 
     const summary = screen.getByRole("table");
     expect(within(summary).getAllByRole("columnheader").map((th) => th.textContent)).toEqual([
-      "Policy #", "Type", "Premium", "Total Due", "Paid", "Remaining"
+      "Policy #", "Type", "Premium", "Total due", "Paid", "Remaining"
     ]);
     expect(within(summary).getAllByRole("row").slice(1).map((row) => row.textContent)).toEqual([
       "POL-1Motor₹1,50,000₹32,500.50₹5,000₹12,500.50",
       "—Home—₹0₹0₹0"
     ]);
-    expect(screen.getByText("Total Remaining: ₹12,500.50")).toBeInTheDocument();
+    expect(screen.getByText("Total remaining: ₹12,500.50")).toBeInTheDocument();
     // Half past midnight on the 15th in India.
     expect(screen.getByText("15 Dec 2026")).toBeInTheDocument();
     // One request for the client, one for all policies with their payments, and two about messages.
@@ -116,7 +116,7 @@ describe("pages", () => {
     fakeDataApi(book());
     show(await PolicyPage(of(motor.id)));
 
-    expect(screen.getByText("Due Date").nextSibling).toHaveTextContent("4 Mar 2027");
+    expect(screen.getByText("Due date").nextSibling).toHaveTextContent("4 Mar 2027");
     expect(screen.getByText("Signed").nextSibling).toHaveTextContent("5 Mar 2026");
     expect(screen.queryByText("Expires")).not.toBeInTheDocument();
   });

@@ -15,7 +15,7 @@ test.beforeAll(async ({ browser }) => {
   phones = await context.newPage();
   await page.goto("/login");
   await signIn(page);
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/today");
 });
 
 test.afterAll(() => page.context().close());
@@ -167,7 +167,7 @@ test("without a message from the client only a template can be sent, after permi
 });
 
 test("a reminder goes out from the dashboard once the permission is recorded", async () => {
-  await page.goto("/dashboard");
+  await page.goto("/today");
   const card = page.getByRole("region", { name: "Payment reminders" });
   await expect(card.getByRole("button", { name: /^Send/ })).toHaveCount(0);
   await card.getByText("All of them have agreed").click();
@@ -205,7 +205,7 @@ test("a message in the agent's own WhatsApp is asked about, also later", async (
 test("an unclear request to stop is asked about, and stops messages after a yes", async () => {
   await write("919811111111", "Ravi Kumar", "stop this now yaar");
   await page.bringToFront();
-  await page.goto("/dashboard");
+  await page.goto("/today");
   const question = page.getByRole("region", { name: "Questions about messages" });
   await expect(question).toContainText("Does Ravi Kumar want no more WhatsApp messages?");
   await expectNothingOverflows();

@@ -2,15 +2,15 @@ import Link from "next/link";
 import { Suspense, type CSSProperties } from "react";
 import { formatDay } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
-import { getDashboardStats } from "@/features/dashboard/dashboard-queries.server";
-import { Figures } from "@/features/dashboard/figures";
-import { RibbonChart } from "@/features/dashboard/ribbon-chart";
-import { TodayBoard } from "@/features/dashboard/today-board";
-import { getToday, type Today } from "@/features/dashboard/today-queries.server";
-import { ReminderCard } from "@/features/reminders/reminder-card";
+import { getFigures } from "@/features/today/figures-queries.server";
+import { Figures } from "@/features/today/figures";
+import { RibbonChart } from "@/features/today/ribbon-chart";
+import { TodayBoard } from "@/features/today/today-board";
+import { getToday, type Today } from "@/features/today/today-queries.server";
+import { ReminderLine, ReminderLineLoading } from "@/features/reminders/reminder-line";
 
 export default async function TodayPage() {
-  const [stats, today] = await Promise.all([getDashboardStats(), getToday()]);
+  const [stats, today] = await Promise.all([getFigures(), getToday()]);
   const isNew = stats.clients === 0;
 
   return (
@@ -25,11 +25,10 @@ export default async function TodayPage() {
       ) : (
         <>
           <Figures stats={stats} />
-          <TodayBoard groups={today.groups} today={today.today}>
-            <Suspense fallback={null}>
-              <ReminderCard />
-            </Suspense>
-          </TodayBoard>
+          <Suspense fallback={<ReminderLineLoading />}>
+            <ReminderLine />
+          </Suspense>
+          <TodayBoard groups={today.groups} today={today.today} />
         </>
       )}
     </div>

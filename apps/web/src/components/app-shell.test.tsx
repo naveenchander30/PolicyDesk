@@ -9,7 +9,7 @@ const signOut = vi.fn();
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, refresh: vi.fn() }),
-  usePathname: () => "/dashboard"
+  usePathname: () => "/today"
 }));
 
 vi.mock("@/lib/supabase/browser", () => ({
@@ -20,7 +20,7 @@ function renderShell() {
   render(
     <ToastProvider>
       <AppShell>
-        <h1>Dashboard</h1>
+        <h1>Some page</h1>
       </AppShell>
     </ToastProvider>
   );
@@ -43,9 +43,9 @@ describe("AppShell", () => {
     expect(screen.getByText("PolicyDesk")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute(
       "href",
-      "/dashboard"
+      "/today"
     );
-    expect(screen.getByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Some page" })).toBeInTheDocument();
   });
 
   it("says which page is open", () => {
@@ -58,19 +58,19 @@ describe("AppShell", () => {
   it("keeps rarely needed pages in a menu that Escape and a click elsewhere close", async () => {
     renderShell();
     const more = screen.getByRole("button", { name: "More" });
-    expect(screen.queryByRole("link", { name: "Insurance Types" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Insurance types" })).not.toBeInTheDocument();
 
     await userEvent.click(more);
     expect(more).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("link", { name: "Insurance Types" })).toHaveAttribute("href", "/insurance-types");
+    expect(screen.getByRole("link", { name: "Insurance types" })).toHaveAttribute("href", "/insurance-types");
 
     await userEvent.tab();
     await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("link", { name: "Insurance Types" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Insurance types" })).not.toBeInTheDocument();
     expect(more).toHaveFocus();
 
     await userEvent.click(more);
-    await userEvent.click(screen.getByRole("heading", { name: "Dashboard" }));
+    await userEvent.click(screen.getByRole("heading", { name: "Some page" }));
     expect(more).toHaveAttribute("aria-expanded", "false");
   });
 

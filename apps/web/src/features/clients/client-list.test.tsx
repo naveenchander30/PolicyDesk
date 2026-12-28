@@ -76,9 +76,9 @@ describe("ClientList", () => {
     expect(screen.getAllByRole("row")).toHaveLength(6);
   });
 
-  it.each([["some clients", mockClients], ["no clients", []]])("offers Add Client with %s", (_name, clients) => {
+  it.each([["some clients", mockClients], ["no clients", []]])("offers Add client with %s", (_name, clients) => {
     render(<ClientList clients={clients} />);
-    expect(screen.getByRole("link", { name: "Add Client" })).toHaveAttribute("href", "/clients/new");
+    expect(screen.getByRole("link", { name: "Add client" })).toHaveAttribute("href", "/clients/new");
   });
 
   it("links each client's name, View and Edit", () => {

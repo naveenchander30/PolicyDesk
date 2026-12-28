@@ -23,7 +23,7 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
           {isRetrying ? "Trying again..." : "Try again"}
         </button>
         {/* A full page load, so that it also works when Today itself is what failed. */}
-        <a href="/dashboard" className="button-secondary">Go to Today</a>
+        <a href="/today" className="button-secondary">Go to Today</a>
       </div>
     </div>
   );

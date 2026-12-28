@@ -24,7 +24,7 @@ async function changeSession(context: BrowserContext, changes: object) {
 test("signing in shows the agent's records", async ({ page }) => {
   await page.goto("/login");
   await signIn(page);
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/today");
 
   await page.getByRole("link", { name: "Clients", exact: true }).click();
   await expect(page.getByRole("main")).toContainText(CLIENT.name);
@@ -49,7 +49,7 @@ test("a signed-out visitor returns to the page they asked for", async ({ page })
 
 test("nothing works without signing in", async ({ page }) => {
   for (const path of [
-    "/dashboard",
+    "/today",
     "/clients",
     `/clients/${CLIENT.id}`,
     "/policies",
@@ -71,7 +71,7 @@ test("nothing works without signing in", async ({ page }) => {
 test("an edited session cookie does not get in", async ({ page, context }) => {
   await page.goto("/login");
   await signIn(page);
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/today");
 
   const session = await readSession(context);
 
@@ -123,7 +123,7 @@ test("signing out ends access, also with the Back button", async ({ page, contex
 test("a signed-in agent stays signed in while the server does not answer", async ({ page, context }) => {
   await page.goto("/login");
   await signIn(page);
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/today");
 
   await answerRenewals(false);
   try {

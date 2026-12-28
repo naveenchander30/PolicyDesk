@@ -2,7 +2,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchCount } from "@/lib/database";
 import { dayInIndia, monthRange } from "@policydesk/shared/dates";
 
-export type DashboardStats = {
+export type BookFigures = {
   overduePayments: number;
   pendingPayments: number;
   paidThisMonth: number;
@@ -10,7 +10,7 @@ export type DashboardStats = {
   activePolicies: number;
 };
 
-export async function getDashboardStats(): Promise<DashboardStats> {
+export async function getFigures(): Promise<BookFigures> {
   const supabase = await createServerSupabaseClient();
   const today = dayInIndia();
   const month = monthRange(today);

@@ -88,7 +88,7 @@ async function remind(
   { clientId, clientName, phone, text, payments }: Reminder
 ): Promise<"sent" | "skipped" | Failure> {
   const values = [clientName, text];
-  // Two runs can overlap: a double click, or the dashboard open in two tabs.
+  // Two runs can overlap: a double click, or the list open in two tabs.
   // Both then work out the same ids here, and the database accepts an id only
   // once, so only one of them gets to send.
   const messageId = nextId("message", payments[0]);

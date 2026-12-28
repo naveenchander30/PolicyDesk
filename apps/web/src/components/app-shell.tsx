@@ -18,18 +18,22 @@ type AppShellProps = {
   openQuestions?: OpenQuestion[];
 };
 
-// On a phone these, and "More", are the tabs at the bottom of the screen. Five fit there.
+// On a phone these, and "More", are the tabs at the bottom of the screen. Only five fit there, so Policies moves into
+// the menu.
+const POLICIES = { href: "/policies", label: "Policies" };
 const navLinks = [
-  { href: "/dashboard", label: "Today" },
+  { href: "/today", label: "Today" },
   { href: "/clients", label: "Clients" },
-  { href: "/policies", label: "Policies" },
+  { ...POLICIES, className: "is-wide" },
   { href: "/payments", label: "Payments" },
   { href: "/messages", label: "Messages" },
 ];
 
 // Pages that are rarely needed.
 const moreLinks = [
-  { href: "/insurance-types", label: "Insurance Types" },
+  { ...POLICIES, className: "is-narrow" },
+  { href: "/reminders", label: "Payment reminders" },
+  { href: "/insurance-types", label: "Insurance types" },
   { href: "/settings", label: "Settings" },
 ];
 
@@ -40,8 +44,7 @@ export function AppShell({ children, openQuestions = [] }: AppShellProps) {
   const { unread, chat } = useMessagePulse();
 
   function isActive(href: string) {
-    if (href === "/dashboard") return pathname === "/dashboard";
-    return pathname.startsWith(href);
+    return pathname === href || pathname.startsWith(`${href}/`);
   }
 
   const handleSignOut = useCallback(async () => {
@@ -59,8 +62,8 @@ export function AppShell({ children, openQuestions = [] }: AppShellProps) {
     router.refresh();
   }, [router, addToast]);
 
-  const toLink = ({ href, label }: { href: string; label: string }) => (
-    <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}>
+  const toLink = ({ href, label, className }: { href: string; label: string; className?: string }) => (
+    <Link key={href} href={href} className={className} aria-current={isActive(href) ? "page" : undefined}>
       {label}
       {href === "/messages" && unread > 0 && (
         <span className="count">
@@ -74,22 +77,25 @@ export function AppShell({ children, openQuestions = [] }: AppShellProps) {
     <>
       <a href="#main" className="skip-link">Skip to the page</a>
       <header className="app-bar stage">
-        <Link className="brand" href="/dashboard">
+        <Link className="brand" href="/today">
           <Brand />
         </Link>
 
         <nav aria-label="Main navigation">
           {navLinks.map(toLink)}
-          <MoreMenu isActive={moreLinks.some(({ href }) => isActive(href))}>
+          <MoreMenu activeClass={isActive(POLICIES.href) ? "active-narrow" : moreLinks.some(({ href }) => isActive(href)) ? "active" : undefined}>
             {moreLinks.map(toLink)}
             <button onClick={handleSignOut}>Sign out</button>
           </MoreMenu>
         </nav>
 
-        <div className="app-bar-actions">
-          <Link href="/clients?find" className="button button-secondary find">Find</Link>
-          <Link href="/clients/new" className="button">Add client</Link>
-        </div>
+        {/* The list of clients has both of its own. */}
+        {pathname !== "/clients" && (
+          <div className="app-bar-actions">
+            <Link href="/clients?find" className="button button-secondary find">Find</Link>
+            <Link href="/clients/new" className="button">Add client</Link>
+          </div>
+        )}
       </header>
       <main id="main" className="app-main" tabIndex={-1}>
         <OpenQuestions questions={openQuestions} />

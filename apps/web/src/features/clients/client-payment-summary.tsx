@@ -16,7 +16,7 @@ export function ClientPaymentSummary({ policies }: Props) {
 
   return (
     <div>
-      <h2>Payment Summary</h2>
+      <h2>Payment summary</h2>
       <div className="table-wrap">
         <table>
           <thead>
@@ -24,7 +24,7 @@ export function ClientPaymentSummary({ policies }: Props) {
               <th>Policy #</th>
               <th>Type</th>
               <th>Premium</th>
-              <th>Total Due</th>
+              <th>Total due</th>
               <th>Paid</th>
               <th>Remaining</th>
             </tr>
@@ -35,7 +35,7 @@ export function ClientPaymentSummary({ policies }: Props) {
                 <td className="long-text" data-label="Policy #">{policy.policy_number || "—"}</td>
                 <td className="long-text" data-label="Type">{policy.insurance_types.name}</td>
                 <td data-label="Premium">{formatRupees(policy.premium_amount)}</td>
-                <td data-label="Total Due">{formatRupees(sum(policy.payments.map((p) => p.amount_due)))}</td>
+                <td data-label="Total due">{formatRupees(sum(policy.payments.map((p) => p.amount_due)))}</td>
                 <td data-label="Paid">{formatRupees(sum(policy.payments.map((p) => p.amount_paid)))}</td>
                 <td data-label="Remaining">{formatRupees(sum(policy.payments.map(amountOwed)))}</td>
               </tr>
@@ -45,7 +45,7 @@ export function ClientPaymentSummary({ policies }: Props) {
       </div>
       <p>
         <strong>
-          Total Remaining: {formatRupees(sum(policies.flatMap((policy) => policy.payments.map(amountOwed))))}
+          Total remaining: {formatRupees(sum(policies.flatMap((policy) => policy.payments.map(amountOwed))))}
         </strong>
       </p>
     </div>

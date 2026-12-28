@@ -21,7 +21,7 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
     return (
       <div className="empty-state">
         <p>{EMPTY_TEXT[view]} Payments are added from a policy&apos;s page.</p>
-        <Link href="/policies" className="button">View Policies</Link>
+        <Link href="/policies" className="button">View policies</Link>
       </div>
     );
   }
@@ -40,10 +40,10 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
             <tr>
               <th>Client</th>
               <th>Policy</th>
-              <th>Due Date</th>
+              <th>Due date</th>
               <th>Amount</th>
               <th>Status</th>
-              <th>{view === "paid" ? "Paid On" : "Actions"}</th>
+              <th>{view === "paid" ? "Paid on" : "Actions"}</th>
             </tr>
           </thead>
           <tbody>
@@ -60,13 +60,13 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
                       {policy.insurance_types.name} {policy.policy_number}
                     </Link>
                   </td>
-                  <td data-label="Due Date">{formatDate(payment.due_date)}</td>
+                  <td data-label="Due date">{formatDate(payment.due_date)}</td>
                   <td data-label="Amount">{formatRupees(payment.amount_due)}</td>
                   <td data-label="Status">
                     <span className={`payment-status status-${state}`}>{state}</span>
                   </td>
                   {view === "paid" ? (
-                    <td data-label="Paid On">{formatDate(payment.paid_on)}</td>
+                    <td data-label="Paid on">{formatDate(payment.paid_on)}</td>
                   ) : (
                     <td className="actions">
                       <MarkPaidButton payment={payment} clientName={client.name} isQuiet={state !== "overdue"} />
