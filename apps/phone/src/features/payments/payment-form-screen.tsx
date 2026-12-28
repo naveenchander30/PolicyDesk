@@ -1,98 +1,73 @@
-import { useState, useEffect } from "react";
-import { View, ScrollView, StyleSheet, TouchableOpacity, Platform } from "react-native";
-import { TextInput, Button, Text, Switch, Snackbar, Menu, useTheme } from "react-native-paper";
-import DateTimePicker from "@react-native-community/datetimepicker";
-import { useNavigation, useRoute, NavigationProp, RouteProp } from "@react-navigation/native";
-import { createPayment } from "./payment.queries";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { Switch, Text, useTheme } from "react-native-paper";
+import { AmountField } from "@/components/amount-field";
+import { ChoiceField } from "@/components/choice-field";
+import { DateField, isDay } from "@/components/date-field";
+import { Form } from "@/components/form";
+import { Loaded, useLoad } from "@/components/load";
+import { dayInIndia } from "@/lib/dates";
+import { AMOUNT_HELP, parseRupees } from "@/lib/money";
 import { fetchPolicies } from "@/features/policies/policy.queries";
+import { policyDetail, policyLabel } from "@/features/policies/policy-label";
 import { PolicyWithDetails } from "@/features/policies/policy.types";
-
-type Nav = NavigationProp<Record<string, { policyId?: string }>>;
-type PayRoute = RouteProp<Record<string, { policyId?: string }>>;
+import { useAppRoute } from "@/navigation/routes";
+import { createPayment } from "./payment.queries";
 
 export default function PaymentFormScreen() {
-  const [policyId, setPolicyId] = useState("");
-  const [amountDue, setAmountDue] = useState("");
-  const [paidOn, setPaidOn] = useState(new Date().toISOString().slice(0, 10));
-  const [markPaid, setMarkPaid] = useState(false);
-  const [policies, setPolicies] = useState<PolicyWithDetails[]>([]);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [showPolicyMenu, setShowPolicyMenu] = useState(false);
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const navigation = useNavigation<Nav>();
-  const route = useRoute<PayRoute>();
-  const theme = useTheme();
-  const prefillPolicyId = route.params?.policyId;
+  const { params } = useAppRoute<"PaymentCreate">();
+  const load = useLoad(fetchPolicies);
 
-  useEffect(() => {
-    fetchPolicies().then(setPolicies);
-    if (prefillPolicyId) setPolicyId(prefillPolicyId);
-  }, []);
+  return <Loaded load={load}>{(policies) => <PaymentForm policies={policies} forPolicyId={params?.policyId} />}</Loaded>;
+}
 
-  async function handleSubmit() {
-    if (!policyId || !amountDue) {
-      setError("Policy and Amount are required");
-      return;
-    }
+function PaymentForm({ policies, forPolicyId = "" }: { policies: PolicyWithDetails[]; forPolicyId?: string }) {
+  const [policyId, setPolicyId] = useState(forPolicyId);
+  const [amount, setAmount] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [alreadyPaid, setAlreadyPaid] = useState(false);
+  const [paidOn, setPaidOn] = useState(dayInIndia());
+  const { colors } = useTheme();
 
-    setSubmitting(true);
-    try {
-      await createPayment({
-        policy_id: policyId,
-        amount_due: parseFloat(amountDue),
-        paid_on: paidOn,
-        status: markPaid ? "paid" : "pending",
-      });
-      navigation.goBack();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setSubmitting(false);
-    }
+  async function save() {
+    const amountDue = parseRupees(amount);
+    if (!policyId) throw new Error("Choose a policy.");
+    if (amountDue === null) throw new Error(AMOUNT_HELP);
+    if (!isDay(dueDate)) throw new Error("Enter a valid due date.");
+    if (alreadyPaid && !isDay(paidOn)) throw new Error("Enter a valid date for the payment.");
+
+    await createPayment({
+      policy_id: policyId,
+      amount_due: amountDue,
+      due_date: dueDate,
+      ...(alreadyPaid ? { status: "paid", amount_paid: amountDue, paid_on: paidOn } : { status: "pending" }),
+    });
   }
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Text variant="titleMedium" style={[styles.label, { color: theme.colors.onSurface }]}>Policy</Text>
-      <Menu visible={showPolicyMenu} onDismiss={() => setShowPolicyMenu(false)} anchor={<Button mode="outlined" onPress={() => setShowPolicyMenu(true)} textColor={theme.colors.primary}>{policies.find((p) => p.id === policyId)?.clients?.name || "Select Policy"}</Button>}>
-        {policies.map((p) => (
-          <Menu.Item key={p.id} title={`${p.clients?.name || "Unknown"} — $${p.premium_amount}`} onPress={() => { setPolicyId(p.id); setShowPolicyMenu(false); }} />
-        ))}
-      </Menu>
-
-      <TextInput label="Amount Due *" value={amountDue} onChangeText={setAmountDue} mode="outlined" keyboardType="decimal-pad" style={styles.input} />
-
-      <TouchableOpacity onPress={() => setShowDatePicker(true)}>
-        <TextInput label="Date" value={paidOn} mode="outlined" style={styles.input} editable={false} />
-      </TouchableOpacity>
-      {showDatePicker && (
-        <DateTimePicker
-          value={new Date(paidOn)}
-          mode="date"
-          display={Platform.OS === "ios" ? "spinner" : "default"}
-          onChange={(event, date) => {
-            setShowDatePicker(Platform.OS !== "ios");
-            if (date) setPaidOn(date.toISOString().split("T")[0]);
-          }}
-        />
-      )}
-
+    <Form saveLabel="Create Payment" onSave={save}>
+      <ChoiceField
+        label="Policy"
+        choices={policies.map((policy) => ({
+          id: policy.id,
+          label: `${policy.clients.name} - ${policyLabel(policy)}`,
+          detail: policyDetail(policy),
+        }))}
+        emptyText="There are no policies yet. Add the policy first."
+        value={policyId}
+        onChange={setPolicyId}
+      />
+      <AmountField label="Amount due (₹)" value={amount} onChange={setAmount} />
+      <DateField label="Due date" value={dueDate} onChange={setDueDate} />
       <View style={styles.switchRow}>
-        <Text style={{ color: theme.colors.onSurface }}>Mark as paid</Text>
-        <Switch value={markPaid} onValueChange={setMarkPaid} />
+        <Text style={{ color: colors.onSurface }}>Already paid</Text>
+        <Switch accessibilityLabel="Already paid" value={alreadyPaid} onValueChange={setAlreadyPaid} />
       </View>
-      <Button mode="contained" onPress={handleSubmit} loading={submitting} disabled={submitting}>
-        Create Payment
-      </Button>
-      <Snackbar visible={!!error} onDismiss={() => setError(null)} style={{ backgroundColor: theme.colors.surface }}>{error}</Snackbar>
-    </ScrollView>
+      {alreadyPaid ? <DateField label="Paid on" value={paidOn} onChange={setPaidOn} /> : null}
+    </Form>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  label: { marginTop: 12, marginBottom: 4, fontWeight: "700" },
-  input: { marginBottom: 12 },
-  switchRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
+  switchRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
 });
