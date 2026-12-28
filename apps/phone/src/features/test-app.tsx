@@ -61,6 +61,23 @@ export function answerAfter(seconds: number) {
   };
 }
 
+/** Leaves every request from now on without an answer. Returns how many of them were given up. */
+export function neverAnswer() {
+  const given = { up: 0 };
+  globalThis.fetch = (_input, init) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => {
+        given.up++;
+        reject(Object.assign(new Error("Aborted"), { name: "AbortError" }));
+      });
+    });
+  return given;
+}
+
+export function answer() {
+  globalThis.fetch = fakeServer;
+}
+
 const OPERATORS: Record<string, (value: unknown, wanted: string) => boolean> = {
   eq: (value, wanted) => String(value) === wanted,
   neq: (value, wanted) => String(value) !== wanted,

@@ -11,7 +11,7 @@ import { ClientWithPolicies } from "./client.types";
 
 export default function ClientDetailScreen() {
   const { id } = useAppRoute<"ClientDetail">().params;
-  const load = useLoad(useCallback(() => fetchClient(id), [id]));
+  const load = useLoad(useCallback((signal: AbortSignal) => fetchClient(id, signal), [id]));
 
   return <Loaded load={load}>{(client) => <ClientDetail client={client} />}</Loaded>;
 }

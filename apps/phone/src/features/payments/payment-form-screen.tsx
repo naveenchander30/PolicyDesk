@@ -13,6 +13,7 @@ import { policyDetail, policyLabel } from "@/features/policies/policy-label";
 import { PolicyWithDetails } from "@/features/policies/policy.types";
 import { useAppRoute } from "@/navigation/routes";
 import { createPayment } from "./payment.queries";
+import { PaymentInput } from "./payment.types";
 
 export default function PaymentFormScreen() {
   const { params } = useAppRoute<"PaymentCreate">();
@@ -29,19 +30,20 @@ function PaymentForm({ policies, forPolicyId = "" }: { policies: PolicyWithDetai
   const [paidOn, setPaidOn] = useState(dayInIndia());
   const { colors } = useTheme();
 
-  async function save() {
+  async function save(signal: AbortSignal) {
     const amountDue = parseRupees(amount);
     if (!policyId) throw new Error("Choose a policy.");
     if (amountDue === null) throw new Error(AMOUNT_HELP);
     if (!isDay(dueDate)) throw new Error("Enter a valid due date.");
     if (alreadyPaid && !isDay(paidOn)) throw new Error("Enter a valid date for the payment.");
 
-    await createPayment({
+    const input: PaymentInput = {
       policy_id: policyId,
       amount_due: amountDue,
       due_date: dueDate,
       ...(alreadyPaid ? { status: "paid", amount_paid: amountDue, paid_on: paidOn } : { status: "pending" }),
-    });
+    };
+    await createPayment(input, signal);
   }
 
   return (

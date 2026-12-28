@@ -8,7 +8,7 @@ import { Client } from "./client.types";
 
 export default function ClientFormScreen() {
   const id = useAppRoute<"ClientCreate" | "ClientEdit">().params?.id;
-  const load = useLoad(useCallback(async () => (id ? fetchClient(id) : null), [id]));
+  const load = useLoad(useCallback(async (signal: AbortSignal) => (id ? fetchClient(id, signal) : null), [id]));
 
   return <Loaded load={load}>{(client) => <ClientForm client={client} />}</Loaded>;
 }
@@ -19,7 +19,7 @@ function ClientForm({ client }: { client: Client | null }) {
   const [phone, setPhone] = useState(client?.phone ?? "");
   const [notes, setNotes] = useState(client?.notes ?? "");
 
-  async function save() {
+  async function save(signal: AbortSignal) {
     if (!name.trim()) throw new Error("Name is required.");
     if (!phone.trim()) throw new Error("Phone is required.");
 
@@ -29,7 +29,7 @@ function ClientForm({ client }: { client: Client | null }) {
       email: email.trim() || null,
       notes: notes.trim() || null,
     };
-    await (client ? updateClient(client.id, input) : createClient(input));
+    await (client ? updateClient(client.id, input, signal) : createClient(input, signal));
   }
 
   return (

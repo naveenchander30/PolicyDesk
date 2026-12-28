@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { ActivityIndicator, ProgressBar } from "react-native-paper";
 import { useFocusEffect } from "@react-navigation/native";
 import { errorMessage } from "@/lib/errors";
+import { withinLimit } from "@/lib/within-limit";
 import { Problem } from "./problem";
 
 type State<T> = { data?: T; error?: unknown; loading: boolean };
@@ -12,18 +13,20 @@ type Load<T> = State<T> & { reload: () => Promise<void> };
  * Runs `load` when the screen opens, when the agent comes back to it, and when `load` itself changes.
  * The previous result stays available until a newer one has arrived.
  */
-export function useLoad<T>(load: () => Promise<T>): Load<T> {
+export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>): Load<T> {
   const [state, setState] = useState<State<T>>({ loading: true });
   const currentLoad = useRef(load);
-  const latestRun = useRef(0);
+  const latestRun = useRef<AbortController>(null);
 
   const reload = useCallback(async () => {
-    const run = ++latestRun.current;
+    latestRun.current?.abort();
+    const run = new AbortController();
+    latestRun.current = run;
     setState(({ data }) => ({ data, loading: true }));
 
     let result: Pick<State<T>, "data" | "error">;
     try {
-      result = { data: await currentLoad.current() };
+      result = { data: await withinLimit(currentLoad.current, run) };
     } catch (error) {
       result = { error };
     }

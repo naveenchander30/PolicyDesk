@@ -1,6 +1,8 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { FlatList } from "react-native";
-import { breakDown, openApp, openTab, press, repair, sent, sentWith, tables, type, useTestApp } from "../test-app";
+import {
+  answer, answerAfter, breakDown, neverAnswer, openApp, openTab, pass, press, repair, sent, sentWith, tables, type, useTestApp,
+} from "../test-app";
 
 const asha = () => ({
   id: "c1",
@@ -129,6 +131,51 @@ describe("clients", () => {
     repair();
     await press("Try again");
     expect(screen.getByText("No clients yet")).toBeTruthy();
+  });
+
+  const UNREACHABLE = "Could not reach the server. Check your connection and try again.";
+
+  it("gives up a request that is never answered, and tries again when asked", async () => {
+    tables.clients = [asha()];
+    await openApp();
+    const given = neverAnswer();
+    await openTab("Clients");
+    await pass(20);
+    expect(screen.getByText(UNREACHABLE)).toBeTruthy();
+    expect(screen.queryByLabelText("Loading")).toBeNull();
+    expect(given.up).toBe(1);
+
+    answer();
+    await press("Try again");
+    expect(screen.queryByText(UNREACHABLE)).toBeNull();
+    expect(screen.getByText("Asha Patel")).toBeTruthy();
+  });
+
+  it("does not let an old answer replace a newer one", async () => {
+    await openApp();
+    answerAfter(10);
+    await openTab("Clients");
+    await openTab("Dashboard");
+    tables.clients = [asha()];
+    answer();
+    await openTab("Clients");
+    expect(screen.getByText("Asha Patel")).toBeTruthy();
+    tables.clients = [];
+    await pass(15);
+    expect(screen.getByText("Asha Patel")).toBeTruthy();
+    expect(screen.queryByText(UNREACHABLE)).toBeNull();
+  });
+
+  it("stops waiting for a save that is never answered", async () => {
+    await openClients();
+    await press("Add Client");
+    type("Name", "Jane Doe");
+    type("Phone", "98111 22334");
+    neverAnswer();
+    await press("Create");
+    await pass(20);
+    expect(screen.getByText(UNREACHABLE)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Create" })).toBeEnabled();
   });
 
   it("shows why a client's page could not load", async () => {

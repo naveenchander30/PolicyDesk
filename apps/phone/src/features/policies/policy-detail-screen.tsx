@@ -12,7 +12,7 @@ import { fetchPolicy } from "./policy.queries";
 export default function PolicyDetailScreen() {
   const navigation = useAppNavigation<"PolicyDetail">();
   const { id } = useAppRoute<"PolicyDetail">().params;
-  const load = useLoad(useCallback(() => fetchPolicy(id), [id]));
+  const load = useLoad(useCallback((signal: AbortSignal) => fetchPolicy(id, signal), [id]));
   const marking = useMarkPaid(load.reload);
   const { colors } = useTheme();
   const muted = { color: colors.onSurfaceVariant };

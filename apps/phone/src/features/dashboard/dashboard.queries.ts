@@ -4,15 +4,16 @@ import { dayInIndia, monthRange } from "@/lib/dates";
 // A request for nothing but the count gets no reason back when it fails, so this asks for one row as well.
 const rowsOf = (table: string) => supabase.from(table).select("id", { count: "exact" }).limit(1);
 
-async function count(query: ReturnType<typeof rowsOf>): Promise<number> {
-  const { count, error } = await query;
+async function countRows(query: ReturnType<typeof rowsOf>, signal: AbortSignal): Promise<number> {
+  const { count, error } = await query.abortSignal(signal);
   if (error || count === null) throw error ?? new Error();
   return count;
 }
 
-export async function fetchDashboardStats() {
+export async function fetchDashboardStats(signal: AbortSignal) {
   const today = dayInIndia();
   const month = monthRange(today);
+  const count = (query: ReturnType<typeof rowsOf>) => countRows(query, signal);
 
   const [overdue, pending, paidThisMonth, clients, activePolicies] = await Promise.all([
     count(rowsOf("payments").neq("status", "paid").lt("due_date", today)),

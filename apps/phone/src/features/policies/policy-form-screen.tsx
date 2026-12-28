@@ -18,11 +18,11 @@ export default function PolicyFormScreen() {
   const id = params?.id;
 
   const load = useLoad(
-    useCallback(async () => {
+    useCallback(async (signal: AbortSignal) => {
       const [clients, types, policy] = await Promise.all([
-        fetchClients(),
-        fetchInsuranceTypes(),
-        id ? fetchPolicy(id) : null,
+        fetchClients(signal),
+        fetchInsuranceTypes(signal),
+        id ? fetchPolicy(id, signal) : null,
       ]);
       return { clients, types, policy };
     }, [id]),
@@ -45,7 +45,7 @@ function PolicyForm({ clients, types, policy, forClientId }: Props) {
   const [signedOn, setSignedOn] = useState(policy?.signed_on ?? "");
   const [expiresOn, setExpiresOn] = useState(policy?.expires_on ?? "");
 
-  async function save() {
+  async function save(signal: AbortSignal) {
     const premiumAmount = parseRupees(premium);
     if (!clientId) throw new Error("Choose a client.");
     if (!typeId) throw new Error("Choose an insurance type.");
@@ -61,7 +61,7 @@ function PolicyForm({ clients, types, policy, forClientId }: Props) {
       expires_on: expiresOn || null,
       status: policy?.status ?? "active",
     };
-    await (policy ? updatePolicy(policy.id, input) : createPolicy(input));
+    await (policy ? updatePolicy(policy.id, input, signal) : createPolicy(input, signal));
   }
 
   return (

@@ -3,12 +3,13 @@ import { ScrollView, StyleSheet } from "react-native";
 import { Button } from "react-native-paper";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { errorMessage } from "@/lib/errors";
+import { withinLimit } from "@/lib/within-limit";
 import { Problem } from "./problem";
 
 type Props = {
   saveLabel: string;
   /** Checks and saves what was entered. Whatever it throws is shown above the button. */
-  onSave: () => Promise<void>;
+  onSave: (signal: AbortSignal) => Promise<void>;
   children: ReactNode;
 };
 
@@ -23,7 +24,7 @@ export function Form({ saveLabel, onSave, children }: Props) {
     setSaving(true);
     setProblem(null);
     try {
-      await onSave();
+      await withinLimit(onSave);
       // The agent may have closed the form while it was saving. Going back again would then skip a screen.
       if (navigation.getState()?.routes.at(-1)?.key === key) navigation.goBack();
     } catch (error) {

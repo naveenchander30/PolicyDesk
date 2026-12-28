@@ -202,6 +202,32 @@ describe("signing in and staying signed in", () => {
     expect(loginIsShown()).toBe(true);
   });
 
+  it.each(["failing", "silent"] as const)(
+    "says so within 20 seconds when the session expires in the open app and the network is %s",
+    async (trouble) => {
+      const unanswered = "Could not reach the server. Check your connection and try again.";
+      storeSession(3600);
+      startApp();
+      await pass(1);
+      storeSession(-60);
+      network = trouble;
+      fireEvent.press(screen.getAllByText("Clients").at(-1)!);
+
+      // Each of these leaves requests behind that wait for the session.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await pass(20);
+        expect(screen.getByText(unanswered)).toBeTruthy();
+        expect(screen.queryByLabelText("Loading")).toBeNull();
+        fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+      }
+
+      network = "working";
+      await pass(20);
+      expect(screen.queryByText(unanswered)).toBeNull();
+      expect(screen.getByText("No clients yet")).toBeTruthy();
+    },
+  );
+
   // A failing network refuses every request at once. A silent one never answers.
   describe.each(["failing", "silent"] as const)("when an expired session meets a %s network", (trouble) => {
     // The library pauses up to 13 seconds between two attempts, and an attempt without an answer lasts 15.

@@ -26,7 +26,10 @@ export default function PaymentListScreen() {
   // Loading more reads the list again from its start. Payments move up when an earlier one is marked as
   // paid, so asking only for the next rows would skip some.
   const load = useLoad(
-    useCallback(async () => ({ view, limit, payments: await fetchPayments(view, limit) }), [view, limit]),
+    useCallback(
+      async (signal: AbortSignal) => ({ view, limit, payments: await fetchPayments(view, limit, signal) }),
+      [view, limit],
+    ),
   );
   // The previous view stays loaded until the new one arrives, but must not be shown as if it were the new one.
   const data = load.data?.view === view ? load.data : undefined;
