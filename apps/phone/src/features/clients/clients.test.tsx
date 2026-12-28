@@ -155,7 +155,7 @@ describe("clients", () => {
     await openApp();
     answerAfter(10);
     await openTab("Clients");
-    await openTab("Dashboard");
+    await openTab("Today");
     tables.clients = [asha()];
     answer();
     await openTab("Clients");

@@ -1,91 +1,85 @@
-import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
-import { Button, Card, Chip, FAB, Text, useTheme } from "react-native-paper";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { memo } from "react";
+import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { Choices, Empty, ListHeader } from "@/components/list-parts";
 import { Loaded, useLoad } from "@/components/load";
+import { Text } from "@/components/text";
 import { formatRupees } from "@policydesk/shared/money";
 import { useAppNavigation, useAppRoute } from "@/navigation/routes";
+import { COLUMN, EDGE, useColors } from "@/theme";
 import { fetchPolicies } from "./policy.queries";
 import { policyLabel } from "./policy-label";
+import type { Policy, PolicyWithDetails } from "./policy.types";
 
-const FILTERS = [
-  { label: "All", status: undefined },
-  { label: "Active", status: "active" },
-  { label: "Inactive", status: "inactive" },
-] as const;
+const FILTERS: { label: string; value: Policy["status"] | undefined }[] = [
+  { label: "All", value: undefined },
+  { label: "Active", value: "active" },
+  { label: "Inactive", value: "inactive" },
+];
 
 export default function PolicyListScreen() {
   const navigation = useAppNavigation<"PolicyList">();
   const status = useAppRoute<"PolicyList">().params?.status;
   const load = useLoad(fetchPolicies);
-  const { colors } = useTheme();
+  const colors = useColors();
+  const add = { title: "Add Policy", onPress: () => navigation.navigate("PolicyCreate") };
 
   return (
     <View style={styles.container}>
-      <View style={styles.filters}>
-        {FILTERS.map((filter) => (
-          <Chip
-            key={filter.label}
-            selected={status === filter.status}
-            onPress={() => navigation.setParams({ status: filter.status })}
-          >
-            {filter.label}
-          </Chip>
-        ))}
-      </View>
+      <ListHeader title="Policies" action={add} />
+      <Choices choices={FILTERS} value={status} onChange={(status) => navigation.setParams({ status })} />
       <Loaded load={load}>
         {(policies) => (
           <FlatList
             data={status ? policies.filter((policy) => policy.status === status) : policies}
             keyExtractor={(policy) => policy.id}
             contentContainerStyle={styles.list}
-            // The bar above the list already shows that it is loading.
-            refreshControl={<RefreshControl refreshing={false} onRefresh={load.reload} tintColor={colors.primary} />}
+            // The line above the list already shows that it is loading.
+            refreshControl={<RefreshControl refreshing={false} onRefresh={load.reload} tintColor={colors.text} />}
             ListEmptyComponent={
-              <View style={styles.empty}>
-                <MaterialCommunityIcons name="file-document-outline" size={64} color={colors.outline} />
-                <Text style={{ color: colors.onSurfaceVariant }}>
-                  {policies.length > 0 ? "No policies match this filter" : "No policies yet"}
-                </Text>
-                {policies.length === 0 ? (
-                  <Button mode="contained" onPress={() => navigation.navigate("PolicyCreate")}>Add Policy</Button>
-                ) : null}
-              </View>
+              policies.length > 0 ? (
+                <Empty text="No policies match this filter" />
+              ) : (
+                <Empty text="No policies yet" action={add} />
+              )
             }
-            renderItem={({ item }) => (
-              <Card
-                style={{ backgroundColor: colors.surface }}
-                onPress={() => navigation.navigate("PolicyDetail", { id: item.id })}
-              >
-                <Card.Content>
-                  <Text variant="titleMedium" style={{ color: colors.onSurface }}>{item.clients.name}</Text>
-                  <Text variant="bodyMedium" style={{ color: colors.onSurfaceVariant }}>
-                    {policyLabel(item)}, premium {formatRupees(item.premium_amount)}
-                  </Text>
-                  <Text variant="bodySmall" style={{ color: item.status === "active" ? colors.primary : colors.error }}>
-                    {item.status === "active" ? "Active" : "Inactive"}
-                  </Text>
-                </Card.Content>
-              </Card>
-            )}
+            renderItem={({ item }) => <PolicyRow policy={item} />}
           />
         )}
       </Loaded>
-      <FAB
-        icon="plus"
-        accessibilityLabel="Add Policy"
-        style={[styles.fab, { backgroundColor: colors.primary }]}
-        color={colors.onPrimary}
-        onPress={() => navigation.navigate("PolicyCreate")}
-      />
     </View>
   );
 }
 
+const PolicyRow = memo(function PolicyRow({ policy }: { policy: PolicyWithDetails }) {
+  const navigation = useAppNavigation<"PolicyList">();
+  const colors = useColors();
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => navigation.navigate("PolicyDetail", { id: policy.id })}
+      style={({ pressed }) => [styles.row, { borderBottomColor: colors.rule }, pressed && { backgroundColor: colors.panel }]}
+    >
+      <View style={styles.facts}>
+        <Text variant="name">{policy.clients.name}</Text>
+        <Text color="dim">{`${policyLabel(policy)}, premium ${formatRupees(policy.premium_amount)}`}</Text>
+      </View>
+      <Text variant="quiet" color="dim">{policy.status === "active" ? "Active" : "Inactive"}</Text>
+    </Pressable>
+  );
+});
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  filters: { flexDirection: "row", padding: 8, gap: 8 },
-  // Room at the end so that the round button never covers the last policy.
-  list: { padding: 8, paddingBottom: 88, gap: 8 },
-  empty: { alignItems: "center", padding: 48, gap: 16 },
-  fab: { position: "absolute", right: 16, bottom: 16 },
+  list: { ...COLUMN, paddingBottom: 24 },
+  row: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 14,
+    minHeight: 72,
+    paddingHorizontal: EDGE,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  facts: { flex: 1, gap: 1 },
 });

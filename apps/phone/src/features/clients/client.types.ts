@@ -15,6 +15,6 @@ export type ClientInput = Pick<Client, "name" | "phone" | "email" | "notes">;
 export interface ClientWithPolicies extends Client {
   policies: (Policy & {
     insurance_types: { name: string };
-    payments: Pick<Payment, "status" | "amount_due" | "amount_paid">[];
+    payments: Payment[];
   })[];
 }

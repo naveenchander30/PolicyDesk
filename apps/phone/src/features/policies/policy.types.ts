@@ -8,11 +8,12 @@ export interface Policy {
   premium_amount: number | null;
   signed_on: string | null;
   expires_on: string | null;
+  frequency: "monthly" | "quarterly" | "yearly" | null;
   status: "active" | "inactive";
   created_at: string;
 }
 
-export type PolicyInput = Omit<Policy, "id" | "policy_number" | "created_at">;
+export type PolicyInput = Omit<Policy, "id" | "policy_number" | "frequency" | "created_at">;
 
 export interface PolicyWithDetails extends Policy {
   insurance_types: { name: string };

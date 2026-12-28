@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
-import { TextInput } from "react-native-paper";
 import { Form } from "@/components/form";
 import { Loaded, useLoad } from "@/components/load";
+import { TextField } from "@/components/text-field";
 import { newId } from "@/lib/new-id";
 import { useAppRoute } from "@/navigation/routes";
 import { createClient, fetchClient, updateClient } from "./client.queries";
@@ -36,33 +36,17 @@ function ClientForm({ client }: { client: Client | null }) {
 
   return (
     <Form saveLabel={client ? "Update" : "Create"} onSave={save}>
-      <TextInput accessibilityLabel="Name" label="Name *" value={name} onChangeText={setName} mode="outlined" />
-      <TextInput
-        accessibilityLabel="Phone"
-        label="Phone *"
-        value={phone}
-        onChangeText={setPhone}
-        mode="outlined"
-        keyboardType="phone-pad"
-      />
-      <TextInput
-        accessibilityLabel="Email"
+      <TextField label="Name" isRequired value={name} onChangeText={setName} autoCapitalize="words" />
+      <TextField label="Phone" isRequired value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+      <TextField
         label="Email"
         value={email}
         onChangeText={setEmail}
-        mode="outlined"
         keyboardType="email-address"
         autoCapitalize="none"
+        autoCorrect={false}
       />
-      <TextInput
-        accessibilityLabel="Notes"
-        label="Notes"
-        value={notes}
-        onChangeText={setNotes}
-        mode="outlined"
-        multiline
-        numberOfLines={3}
-      />
+      <TextField label="Notes" value={notes} onChangeText={setNotes} multiline />
     </Form>
   );
 }

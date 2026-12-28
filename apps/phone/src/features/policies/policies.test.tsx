@@ -133,7 +133,7 @@ describe("policies", () => {
   it.each(["policies", "insurance_types"])("shows why a page could not load its %s", async (table) => {
     await openPolicies();
     breakDown(`GET ${table}`);
-    await (table === "policies" ? openTab("Dashboard").then(() => openTab("Policies")) : press("Add Policy"));
+    await (table === "policies" ? openTab("Today").then(() => openTab("Policies")) : press("Add Policy"));
     expect(screen.getAllByText("The database is being repaired.").length).toBeGreaterThan(0);
     expect(screen.queryByText("There are no insurance types yet. Add them in the PolicyDesk web app.")).toBeNull();
 
