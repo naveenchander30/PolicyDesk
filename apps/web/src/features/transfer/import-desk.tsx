@@ -5,7 +5,7 @@ import { type ChangeEvent, type DragEvent, type ReactNode, useEffect, useRef, us
 import { ImportPayments } from "./import-payments";
 import { ImportRows } from "./import-rows";
 import { ImportSheet } from "./import-sheet";
-import { addedInWords, asksAboutExcel, listInWords, resultOf } from "./import-words";
+import { addedInWords, excelDoubtOf, listInWords, resultOf } from "./import-words";
 import { UndoImport } from "./undo-import";
 import { useImport } from "./use-import";
 
@@ -57,6 +57,8 @@ export function ImportDesk({ isNew, children }: ImportDeskProps) {
 
   const sheetsOpen = preview.sheets.filter(({ kind, missing }, i) => kind === null || missing.length > 0 || current.openFields(i).length > 0).length;
   const problems = preview.rows.filter(({ status }) => status === "problem").length;
+  const doubts = preview.sheets.map((_, i) => preview.rows.filter(({ sheet }) => sheet === i).map(excelDoubtOf).find(Boolean));
+  const isInDoubt = doubts.some(Boolean);
   const names = [
     { what: "insurance types", list: preview.adds.insurance_types },
     { what: "insurers", list: preview.adds.insurers }
@@ -77,14 +79,14 @@ export function ImportDesk({ isNew, children }: ImportDeskProps) {
           sheet={sheet}
           open={current.openFields(i)}
           hasSeveralSheets={preview.sheets.length > 1}
-          asksAboutExcel={preview.rows.some((row) => row.sheet === i && row.problems.some(asksAboutExcel))}
+          doubt={doubts[i]}
           disabled={busy !== null}
           onChange={(change) => current.changeSheet(i, change)}
           onColumn={(field, column) => current.changeColumn(i, field, column)}
         />
       ))}
 
-      <ImportRows preview={preview} leaveOut={leaveOut} disabled={busy !== null} onLeaveOut={current.changeLeaveOut} />
+      <ImportRows preview={preview} isInDoubt={isInDoubt} leaveOut={leaveOut} disabled={busy !== null} onLeaveOut={current.changeLeaveOut} />
 
       <div className="import-confirm">
         {names.map(({ what, list }) => (
@@ -98,6 +100,8 @@ export function ImportDesk({ isNew, children }: ImportDeskProps) {
             ? "Reading the file again..."
             : sheetsOpen > 0
               ? "First say above which column is which."
+              : isInDoubt
+              ? "First say above whether Excel swapped day and month."
               : problems > 0
                 ? `${problems === 1 ? "1 row has a problem" : `${problems.toLocaleString("en-IN")} rows have problems`}. Correct or leave out first.`
                 : !preview.isReady && "Everything in this file is already in PolicyDesk."}

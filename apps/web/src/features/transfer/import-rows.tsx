@@ -21,12 +21,14 @@ const keyOf = ({ sheet, row }: PlannedRow) => `${sheet}:${row}`;
 type ImportRowsProps = {
   preview: ImportPreview;
   leaveOut: string[];
+  /** While the agent has to say whether Excel swapped its dates. */
+  isInDoubt: boolean;
   disabled: boolean;
   onLeaveOut: (rows: string[]) => void;
 };
 
 /** Every row of the file as it was understood. Rows with problems come first, because nothing works before they are settled. */
-export function ImportRows({ preview, leaveOut, disabled, onLeaveOut }: ImportRowsProps) {
+export function ImportRows({ preview, isInDoubt, leaveOut, disabled, onLeaveOut }: ImportRowsProps) {
   const rowsOf = (status: RowStatus) => preview.rows.filter((row) => row.status === status);
   const views = VIEWS.map((view) => ({ ...view, rows: rowsOf(view.status) })).filter(({ rows }) => rows.length > 0);
   const [chosen, setChosen] = useState<RowStatus | null>(null);
@@ -58,7 +60,9 @@ export function ImportRows({ preview, leaveOut, disabled, onLeaveOut }: ImportRo
         ))}
       </div>
 
-      {view.status === "problem" && (
+      {/* Leaving them all out now would lose rows that one answer puts right. */}
+      {view.status === "problem" && isInDoubt && <p className="import-help">First say above whether Excel swapped day and month. That settles its dates in all rows.</p>}
+      {view.status === "problem" && !isInDoubt && (
         <p className="import-help">
           Correct these rows in your file and choose it again, or leave them out.{" "}
           <button className="quiet-button" disabled={disabled} onClick={() => onLeaveOut([...leaveOut, ...view.rows.map(keyOf)])}>

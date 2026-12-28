@@ -146,12 +146,14 @@ describe("ImportDesk", () => {
     answers = [show(null) as never, show("swapped") as never];
     await choose(HEADINGS, GOOD);
     expect(screen.getByText(/^Due date: Excel shows 5 Mar 2027 here/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "Day and month are swapped" }));
+    expect(screen.queryByRole("button", { name: "Leave out this row" })).not.toBeInTheDocument();
+    expect(screen.getByText("First say above whether Excel swapped day and month.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "It should be 3 May 2027" }));
 
-    await waitFor(() => expect(screen.getByRole("radio", { name: "Day and month are swapped" })).toBeChecked());
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Yes, swap them back" })).toBeChecked());
     expect(sent.at(-1)!.options.sheets![0].excelDates).toBe("swapped");
     // The answer goes along with every later request.
-    await userEvent.click(screen.getByRole("radio", { name: /^Month first/ }));
+    await userEvent.click(screen.getByRole("radio", { name: /Month first/, hidden: true }));
     await waitFor(() => expect(sent.at(-1)!.options.sheets![0]).toMatchObject({ monthFirst: true, excelDates: "swapped" }));
   });
 

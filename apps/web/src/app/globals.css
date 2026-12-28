@@ -1944,6 +1944,23 @@ form h2 {
   padding: 24px 0 16px;
 }
 
+/* The one question that decides many rows at once. */
+.excel-dates {
+  max-width: 76ch;
+  margin: 20px 0 24px;
+  border: 1.5px solid var(--text);
+  padding: 14px 18px 10px;
+}
+
+.excel-dates legend {
+  float: left;
+  width: 100%;
+}
+
+.excel-dates legend + * {
+  clear: both;
+}
+
 .import-sheet > .field {
   max-width: 420px;
   margin-bottom: 6px;
