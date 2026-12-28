@@ -30,6 +30,7 @@ jest.mock("@/lib/supabase", () => ({
 let network: "working" | "failing" | "silent";
 let acceptedRefreshToken: string;
 let dataRequestTokens: (string | null)[];
+let signOutScopes: (string | null)[];
 
 function reply(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), { status, headers });
@@ -62,7 +63,10 @@ async function fakeServer(input: RequestInfo | URL, init?: RequestInit): Promise
     return reply(200, [], { "content-range": "*/0" });
   }
 
-  if (url.pathname === "/auth/v1/logout") return new Response(null, { status: 204 });
+  if (url.pathname === "/auth/v1/logout") {
+    signOutScopes.push(url.searchParams.get("scope"));
+    return new Response(null, { status: 204 });
+  }
 
   const sent = JSON.parse(String(init?.body));
   const accepted =
@@ -113,6 +117,7 @@ describe("signing in and staying signed in", () => {
     mockPhoneStorage.clear();
     network = "working";
     dataRequestTokens = [];
+    signOutScopes = [];
   });
 
   afterEach(() => {
@@ -160,15 +165,18 @@ describe("signing in and staying signed in", () => {
     expect(new Set(dataRequestTokens)).toEqual(new Set([`Bearer ${access_token}`]));
   });
 
-  it("returns to the login form after signing out", async () => {
+  it("returns to the login form after signing out, and leaves other devices signed in", async () => {
     storeSession(3600);
     startApp();
     await pass(1);
     expect(appIsShown()).toBe(true);
 
-    await act(() => mockSupabaseModule.supabase.auth.signOut());
+    fireEvent.press(screen.getByRole("button", { name: "Sign Out" }));
+    await pass(1);
     expect(loginIsShown()).toBe(true);
     expect(appIsShown()).toBe(false);
+    expect(mockPhoneStorage.has(SESSION_KEY)).toBe(false);
+    expect(signOutScopes).toEqual(["local"]);
   });
 
   it("opens with a stored session that is still valid when there is no connection", async () => {

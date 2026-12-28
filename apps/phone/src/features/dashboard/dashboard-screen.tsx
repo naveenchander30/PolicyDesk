@@ -17,7 +17,8 @@ export default function DashboardScreen() {
   const { colors } = useTheme();
 
   async function handleSignOut() {
-    const { error } = await supabase.auth.signOut();
+    // Without this scope the agent would also be signed out of the web app.
+    const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) setSignOutProblem(`You are still signed in. ${errorMessage(error)}`);
   }
 
