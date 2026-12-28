@@ -4,7 +4,7 @@ import { Button, Card, Chip, Snackbar, Text, useTheme } from "react-native-paper
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Loaded, useLoad } from "@/components/load";
 import { errorMessage } from "@/lib/errors";
-import { supabase } from "@/lib/supabase";
+import { signOut } from "@/lib/supabase";
 import { useAppNavigation } from "@/navigation/routes";
 import { fetchDashboardStats } from "./dashboard.queries";
 
@@ -13,13 +13,20 @@ type Stats = Awaited<ReturnType<typeof fetchDashboardStats>>;
 export default function DashboardScreen() {
   const navigation = useAppNavigation<"DashboardHome">();
   const load = useLoad(fetchDashboardStats);
+  const [signingOut, setSigningOut] = useState(false);
   const [signOutProblem, setSignOutProblem] = useState("");
   const { colors } = useTheme();
 
   async function handleSignOut() {
-    // Without this scope the agent would also be signed out of the web app.
-    const { error } = await supabase.auth.signOut({ scope: "local" });
-    if (error) setSignOutProblem(`You are still signed in. ${errorMessage(error)}`);
+    setSigningOut(true);
+    setSignOutProblem("");
+    try {
+      await signOut();
+    } catch (error) {
+      setSignOutProblem(`You are still signed in. ${errorMessage(error)}`);
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   return (
@@ -44,7 +51,14 @@ export default function DashboardScreen() {
           </Chip>
         </View>
 
-        <Button mode="outlined" onPress={handleSignOut} style={{ borderColor: colors.error }} textColor={colors.error}>
+        <Button
+          mode="outlined"
+          onPress={handleSignOut}
+          loading={signingOut}
+          disabled={signingOut}
+          style={{ borderColor: colors.error }}
+          textColor={colors.error}
+        >
           Sign Out
         </Button>
       </ScrollView>

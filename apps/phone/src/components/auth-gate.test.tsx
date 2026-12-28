@@ -25,6 +25,7 @@ jest.mock("@/lib/supabase", () => ({
   get supabase() {
     return mockSupabaseModule.supabase;
   },
+  signOut: () => mockSupabaseModule.signOut(),
 }));
 
 let network: "working" | "failing" | "silent" | "cannot renew";
@@ -179,6 +180,53 @@ describe("signing in and staying signed in", () => {
     expect(appIsShown()).toBe(false);
     expect(mockPhoneStorage.has(SESSION_KEY)).toBe(false);
     expect(signOutScopes).toEqual(["local"]);
+  });
+
+  it("shows that it is signing out, and does so once", async () => {
+    storeSession(3600);
+    startApp();
+    await pass(1);
+    network = "silent";
+    fireEvent.press(screen.getByRole("button", { name: "Sign Out" }));
+    await pass(1);
+    expect(screen.getByRole("button", { name: "Sign Out" })).toBeDisabled();
+    fireEvent.press(screen.getByRole("button", { name: "Sign Out" }));
+    expect(loginIsShown()).toBe(false);
+    await pass(5);
+    expect(loginIsShown()).toBe(true);
+  });
+
+  describe.each(["failing", "silent", "cannot renew"] as const)("signing out on a %s network", (trouble) => {
+    it.each([
+      ["valid", 3600, 0],
+      ["expired", -60, 0],
+      // The app has been trying to renew the session for a while.
+      ["expired", -60, 14],
+      ["expired", -60, 40],
+    ])("removes a session that is %s (%i s, %i s later) within seconds, for good", async (_, expiresIn, wait) => {
+      storeSession(3600);
+      startApp();
+      await pass(1);
+      storeSession(expiresIn);
+      network = trouble;
+      if (wait) fireEvent.press(screen.getAllByText("Clients").at(-1)!);
+      await pass(wait);
+      if (wait) fireEvent.press(screen.getAllByText("Dashboard").at(-1)!);
+      await pass(1);
+      fireEvent.press(screen.getByRole("button", { name: "Sign Out" }));
+      await pass(6);
+      expect(loginIsShown()).toBe(true);
+      expect(mockPhoneStorage.has(SESSION_KEY)).toBe(false);
+
+      // Nothing that was still under way brings the session back.
+      network = "working";
+      await pass(60);
+      expect(loginIsShown()).toBe(true);
+      expect(mockPhoneStorage.has(SESSION_KEY)).toBe(false);
+
+      await signIn(EMAIL, PASSWORD);
+      expect(appIsShown()).toBe(true);
+    });
   });
 
   it("opens with a stored session that is still valid when there is no connection", async () => {
