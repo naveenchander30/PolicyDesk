@@ -12,9 +12,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const row = (n: number, client_name: string, due_date: string, facts: Partial<DueRow> = {}): DueRow => ({
   payment_id: uuid(n), due_date, owed: 1000.5, policy_id: uuid(50 + n), policy_number: `POL-${n}`, vehicle_number: null, insurance_type: "Motor",
-  client_id: uuid(100 + n), client_name, client_phone: "98765 43210", family_id: null, family_name: null, contact_name: null, contact_phone: null, ...facts
+  client_id: uuid(100 + n), client_name, client_phone: "98765 43210", family_id: null, family_name: null, contact_id: null, contact_name: null, contact_phone: null, ...facts
 });
-const rao = { family_id: uuid(9), family_name: "Rao", contact_name: "Meena Rao", contact_phone: "98765 43219" };
+const rao = { family_id: uuid(9), family_name: "Rao", contact_id: uuid(77), contact_name: "Meena Rao", contact_phone: "98765 43219" };
 const range = { from: "2026-12-28", until: "2027-01-03" };
 
 let api: ReturnType<typeof fakeDataApi>;
@@ -29,7 +29,7 @@ describe("due lists", () => {
     // jsdom knows the element but not how to open it.
     HTMLDialogElement.prototype.showModal = function () { this.open = true; };
     list = [row(1, "Asha Rao", "2026-12-28", rao), row(2, "Bilal", "2026-12-30"), row(3, "Bela Rao", "2027-01-02", rao)];
-    api = fakeDataApi({ families: [{ id: rao.family_id, name: "Rao", contact_client_id: uuid(77), clients: [] }], client_permissions: [] });
+    api = fakeDataApi({ client_permissions: [] });
     api.functions.due_list = () => list;
   });
   afterEach(() => {

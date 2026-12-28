@@ -4,7 +4,6 @@ import { type DueGroup, dueListTexts, dueMessage, type DueRange, type DueRow, gr
 import { formatRupees } from "@policydesk/shared/money";
 import { fill, TEXTS } from "@policydesk/shared/texts";
 import { Pager } from "@/components/pager";
-import { fetchFamilies } from "@/features/clients/families";
 import { OwnMessageButton } from "@/features/messages/own-message-button";
 import { instalmentsReady } from "@/features/policies/instalments-ready.server";
 import { pageOf } from "@/lib/list-page";
@@ -24,14 +23,13 @@ type DueResultsProps = {
 export async function DueResults({ range, withOverdue, byPerson, page, hrefOf }: DueResultsProps) {
   await instalmentsReady();
   const supabase = await createServerSupabaseClient();
-  const [rows, families] = await Promise.all([fetchDueList(supabase, range, withOverdue), byPerson ? fetchFamilies(supabase) : []]);
+  const rows = await fetchDueList(supabase, range, withOverdue);
   const today = dayInIndia();
   const days = { from: formatDate(range.from), until: formatDate(range.until) };
 
   if (rows.length === 0) return <div className="empty-state"><p>{fill(TEXTS.due.none, days)}</p></div>;
 
   const total = rows.reduce((paise, { owed }) => paise + Math.round(owed * 100), 0) / 100;
-  const contacts = new Map(families.map(({ id, contact_client_id }) => [id, contact_client_id]));
 
   return (
     <>
@@ -44,7 +42,7 @@ export async function DueResults({ range, withOverdue, byPerson, page, hrefOf }:
         <DueActions texts={dueListTexts(rows, range, { withOverdue, today })} />
       </div>
       {byPerson
-        ? <People groups={groupDue(rows)} contacts={contacts} page={page} hrefOf={hrefOf} />
+        ? <People groups={groupDue(rows)} page={page} hrefOf={hrefOf} />
         : <Days rows={rows} today={today} />}
     </>
   );
@@ -89,13 +87,11 @@ function Days({ rows, today }: { rows: DueRow[]; today: string }) {
 
 type PeopleProps = {
   groups: DueGroup[];
-  /** The client who is the contact, for each family. */
-  contacts: Map<string, string | null>;
   page: number;
   hrefOf: (page: number) => string;
 };
 
-function People({ groups, contacts, page: requested, hrefOf }: PeopleProps) {
+function People({ groups, page: requested, hrefOf }: PeopleProps) {
   const { rows, page, lastPage } = pageOf(groups, requested);
   return (
     <>
@@ -111,15 +107,13 @@ function People({ groups, contacts, page: requested, hrefOf }: PeopleProps) {
           </thead>
           <tbody>
             {rows.map((group) => {
-              const isFamily = group.familyName !== null;
-              const clientId = isFamily ? contacts.get(group.id) : group.id;
               // The contact alone needs no word about whose payments these are.
-              const namesOthers = isFamily && group.rows.some((row) => row.client_id !== clientId);
+              const namesOthers = group.rows.some((row) => row.client_id !== group.clientId);
               const names = namesInWords(group.rows.map((row) => row.client_name));
               return (
                 <tr key={group.id}>
                   <td className="row-name long-text">
-                    {clientId ? <Link href={`/clients/${clientId}`}>{group.name}</Link> : group.name}
+                    <Link href={`/clients/${group.clientId}`}>{group.name}</Link>
                     {namesOthers && <i>for the family {group.familyName}: {names}</i>}
                   </td>
                   <td className="row-note">
@@ -127,15 +121,13 @@ function People({ groups, contacts, page: requested, hrefOf }: PeopleProps) {
                   </td>
                   <td className="row-amount amount">{formatRupees(group.total)}</td>
                   <td className="actions">
-                    {clientId && (
-                      <OwnMessageButton
-                        client={{ id: clientId, name: group.name, phone: group.phone }}
-                        payments={group.rows.map((row) => ({ id: row.payment_id, label: row.insurance_type, owed: row.owed, due_date: row.due_date }))}
-                        text={dueMessage(group)}
-                        note={namesOthers ? `Goes to ${group.name} and names payments of ${names}.` : undefined}
-                        isShort
-                      />
-                    )}
+                    <OwnMessageButton
+                      client={{ id: group.clientId, name: group.name, phone: group.phone }}
+                      payments={group.rows.map((row) => ({ id: row.payment_id, label: row.insurance_type, owed: row.owed, due_date: row.due_date }))}
+                      text={dueMessage(group)}
+                      note={namesOthers ? `Goes to ${group.name} and names payments of ${names}.` : undefined}
+                      isShort
+                    />
                   </td>
                 </tr>
               );
