@@ -53,7 +53,12 @@ npm start
 
 Then press `w` for a browser or `a` for an Android emulator. `npm start` can only be reached from this computer. For a phone in the same network, run `npx expo start --lan` instead and open it in Expo Go, in a version that supports SDK 56.
 
-The two Supabase settings become part of the app, so restart or build again after changing them.
+The two Supabase settings become part of the app. After changing them, start or build once with `--clear`; otherwise Expo reuses the old ones from its cache without saying so:
+
+```bash
+npx expo start --clear
+npx expo export --platform web --clear
+```
 
 ### 3. Build it for the browser
 
