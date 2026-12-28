@@ -8,6 +8,10 @@
 
 begin;
 
+-- All of them at once and always in this order, so that this file cannot stand in
+-- the way of another one that waits for the rest.
+lock table public.policies in access exclusive mode;
+
 create table if not exists public.policy_files (
   -- The file is stored as "<owner_id>/<id>".
   id         uuid primary key default gen_random_uuid(),
@@ -61,36 +65,6 @@ create or replace trigger note_added_file
   after insert on public.policy_files
   for each row execute function public.note_added_file();
 
--- As in 005, and the documents are named as well.
-create or replace function public.client_contents(p_client_id uuid) returns jsonb
-language sql stable
-set search_path = ''
-as $$
-  select jsonb_build_object(
-    'policies', (select count(*) from public.policies p where p.client_id = c.id),
-    'payments', count(a.id),
-    'unpaid', count(a.id) filter (where a.status <> 'paid'),
-    'owed', coalesce(sum(greatest(coalesce(a.amount_due, 0) - coalesce(a.amount_paid, 0), 0)) filter (where a.status <> 'paid'), 0),
-    'received', coalesce(sum(a.amount_paid) filter (where a.status = 'paid'), 0),
-    'reminders', (
-      select count(*) from public.reminder_logs r
-      join public.payments a2 on a2.id = r.payment_id
-      join public.policies p2 on p2.id = a2.policy_id
-      where p2.client_id = c.id
-    ),
-    'permissions', (select count(*) from public.message_permissions m where m.client_id = c.id),
-    'files', (
-      select count(*) from public.policy_files f join public.policies p3 on p3.id = f.policy_id
-      where p3.client_id = c.id and f.size is not null
-    )
-  )
-  from public.clients c
-  left join public.policies p on p.client_id = c.id
-  left join public.payments a on a.policy_id = p.id
-  where c.id = p_client_id
-  group by c.id
-$$;
-
 do $$
 declare
   t text;
@@ -109,9 +83,7 @@ begin
 end
 $$;
 
-revoke all on function public.note_removed_file(), public.note_added_file(), public.client_contents(uuid)
-  from public, anon, authenticated;
-grant execute on function public.client_contents(uuid) to authenticated;
+revoke all on function public.note_removed_file(), public.note_added_file() from public, anon, authenticated;
 
 -- The folder. Size and type are the same as in src/features/policies/policy-files.ts.
 do $$

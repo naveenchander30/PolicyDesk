@@ -63,6 +63,68 @@ describe("payments", () => {
     expect(await history()).toEqual([]);
   });
 
+  describe("from before the rules: paid, without the day", () => {
+    const facts = { amount_due: 1200, due_date: "2026-12-01", status: "paid", amount_paid: 1200, paid_on: null as string | null };
+    const undo = async (seen: object, run: Run = asA) => (await one(run, "select undo_payment_change($1, $2) as r", [payment, seen])).r;
+    const now = async () => (await one(asA, "select payment_facts(to_jsonb(p)) as f from payments p")).f;
+    beforeEach(async () => {
+      await db.exec(`
+        alter table payments drop constraint payments_paid_has_amount_and_date;
+        update payments set status = 'paid', amount_paid = 1200;
+        delete from payment_history;
+        alter table payments add constraint payments_paid_has_amount_and_date
+          check (is_from_before or (status <> 'paid' or (coalesce(amount_paid, 0) > 0 and paid_on is not null))) not valid;
+      `);
+    });
+
+    it("comes back when it was deleted", async () => {
+      await asA("delete from payments");
+      expect(await one(asB, "select restore_payment($1) as r", [payment])).toEqual({ r: false });
+      expect(await one(asA, "select restore_payment($1) as r", [payment])).toEqual({ r: true });
+      expect(await now()).toEqual(facts);
+    });
+
+    it("can be corrected, and the correction taken back", async () => {
+      await asA("update payments set paid_on = '2026-12-02'");
+      const corrected = { ...facts, paid_on: "2026-12-02" };
+      expect(await undo(corrected, asB)).toBe(false);
+      expect(await undo(facts)).toBe(false);
+      await expect(undo(corrected, publicKey)).rejects.toThrow("permission denied");
+      expect(await now()).toEqual(corrected);
+      expect(await undo(corrected)).toBe(true);
+      expect(await now()).toEqual(facts);
+      // And that as well.
+      expect(await undo(facts)).toBe(true);
+      expect(await now()).toEqual(corrected);
+    });
+
+    it("does not let an agent leave out the day", async () => {
+      await asA("delete from payments");
+      await asA("select restore_payment($1)", [payment]);
+      expect(await asA("select is_from_before from payments")).toEqual([{ is_from_before: true }]);
+      const missing = "payments_paid_has_amount_and_date";
+      await expect(asA("update payments set amount_paid = 5, is_from_before = true")).rejects.toThrow(missing);
+      await expect(asA(
+        "insert into payments (policy_id, amount_due, amount_paid, status, is_from_before) values ($1, 1, 1, 'paid', true)", [policy]
+      )).rejects.toThrow(missing);
+      await asA("update payments set paid_on = '2026-12-02'");
+      expect(await asA("select is_from_before from payments")).toEqual([{ is_from_before: false }]);
+    });
+  });
+
+  it("takes back only the last change, and only while nothing else changed", async () => {
+    const facts = { amount_due: 1200, due_date: "2026-12-01", status: "pending", amount_paid: 0, paid_on: null };
+    const undo = async (seen: object) => (await one(asA, "select undo_payment_change($1, $2) as r", [payment, seen])).r;
+    expect(await undo(facts)).toBe(false);
+    await asA("update payments set amount_due = 1300");
+    await asA("update payments set amount_due = 1400");
+    expect(await undo({ ...facts, amount_due: 1300 })).toBe(false);
+    expect(await undo({ ...facts, amount_due: 1400 })).toBe(true);
+    expect(await asA("select amount_due::int from payments")).toEqual([{ amount_due: 1300 }]);
+    await asA("delete from payments");
+    expect(await undo({ ...facts, amount_due: 1300 })).toBe(false);
+  });
+
   it("lets nobody change what happened", async () => {
     await asA("update payments set amount_due = 1");
     for (const run of [asA, asB, publicKey]) {
@@ -126,6 +188,24 @@ describe("deleting a client", () => {
     await asA("delete from clients");
     const rows = await asA("select allowed from message_permissions where client_id is null and contact_phone = $1", [PHONE]);
     expect(rows).toEqual([{ allowed: false }]);
+  });
+
+  it("keeps the stop for former numbers and for numbers that WhatsApp cannot use as they were typed", async () => {
+    await asA("insert into message_permissions (client_id, allowed, source) values ($1, false, 'phone_call')", [asha]);
+    await asA("update clients set phone = '98450 12345'");
+    await asA("update clients set phone = '98450 12346 / 98450 12347'");
+    await asA("delete from clients");
+    const stopped = (await asA("select contact_phone as p from message_permissions where not allowed order by 1")).map(({ p }) => p);
+    expect(stopped).toEqual([PHONE, "+919845012345", "+919845012346", "+919845012347"].sort());
+  });
+
+  it("does not stop another client who has a former number by now", async () => {
+    await asA("insert into message_permissions (client_id, allowed, source) values ($1, false, 'phone_call')", [asha]);
+    await asA("update clients set phone = '9845012345'");
+    const dev = await one(asA, "insert into clients (name, phone) values ('Dev', '9876543210') returning id");
+    await asA("delete from clients where id = $1", [asha]);
+    expect(await asA("select contact_phone from message_permissions")).toEqual([{ contact_phone: "+919845012345" }]);
+    expect(await permissionOf(dev.id as string)).not.toBe(false);
   });
 
   it("keeps the stop for a linked conversation without a phone number", async () => {
