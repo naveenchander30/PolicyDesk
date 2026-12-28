@@ -1,0 +1,322 @@
+import { memo, useState, type ReactNode } from "react";
+import { Pressable, RefreshControl, SectionList, StyleSheet, useWindowDimensions, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { useIsFocused } from "@react-navigation/native";
+import { formatDay } from "@policydesk/shared/dates";
+import { errorMessage } from "@policydesk/shared/errors";
+import { formatRupees } from "@policydesk/shared/money";
+import { dueInWords } from "@policydesk/shared/rosette";
+import { Brand } from "@/components/brand";
+import { Button } from "@/components/button";
+import { GroupHeading } from "@/components/list-parts";
+import { Loaded, useLoad } from "@/components/load";
+import { Problem } from "@/components/problem";
+import { Rosette } from "@/components/rosette";
+import { Sheet, SheetRow } from "@/components/sheet";
+import { Text } from "@/components/text";
+import { MarkPaidButton, type Marking } from "@/features/payments/payment-row";
+import { useMarkPaid } from "@/features/payments/use-mark-paid";
+import { useInsets } from "@/lib/insets";
+import { signOut } from "@/lib/supabase";
+import { useAppNavigation } from "@/navigation/routes";
+import { COLUMN, EDGE, FONTS, useColors } from "@/theme";
+import { Figures } from "./figures";
+import { RibbonChart } from "./ribbon-chart";
+import { fetchToday, type Today, type TodayRow } from "./today.queries";
+
+type Group = Today["groups"][number];
+
+const TITLES: Record<Group["key"], string> = { late: "Late", week: "This week", later: "Later" };
+
+export default function TodayScreen() {
+  const load = useLoad(fetchToday);
+  const marking = useMarkPaid(load.reload);
+  const colors = useColors();
+  const isFocused = useIsFocused();
+  const { data } = load;
+  const isNew = data?.stats.clients === 0;
+
+  return (
+    <View style={styles.container}>
+      {/* The band at the top is dark in both themes. */}
+      {isFocused ? <StatusBar style="light" /> : null}
+      <SectionList<TodayRow, Group>
+        sections={data?.groups ?? []}
+        keyExtractor={({ payment }) => payment.id}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={styles.content}
+        extraData={marking.savingId}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={load.reload} tintColor={colors.stageText} />}
+        ListHeaderComponent={
+          <>
+            <Stage data={data} />
+            <Loaded load={load}>{({ stats }) => (isNew ? <FirstSteps /> : <Figures stats={stats} />)}</Loaded>
+          </>
+        }
+        ListEmptyComponent={data && !isNew ? <NothingDue /> : null}
+        ListFooterComponent={<Footer />}
+        renderSectionHeader={({ section }) => (
+          <View style={styles.column}>
+            <GroupHeading title={TITLES[section.key]} fact={formatRupees(section.owed)} />
+          </View>
+        )}
+        renderSectionFooter={({ section }) => <More group={section} />}
+        renderItem={({ item, section }) => (
+          <DueRow row={item} today={data!.today} isLate={section.key === "late"} marking={marking} />
+        )}
+      />
+      {marking.notice}
+    </View>
+  );
+}
+
+/** The dark band: what is late in one line, and the days around today. */
+function Stage({ data }: { data?: Today }) {
+  const colors = useColors();
+  const { top } = useInsets();
+  const [isAdding, setIsAdding] = useState(false);
+
+  return (
+    <View style={{ backgroundColor: colors.stage, paddingTop: top + 12 }}>
+      {/* Pulling the list down must not show the page above the band. */}
+      <View style={[styles.above, { backgroundColor: colors.stage }]} />
+      <View style={[styles.column, styles.brand]}>
+        <Brand />
+        <Button title="Add" on="stage" onPress={() => setIsAdding(true)} />
+      </View>
+      <View style={styles.column}>
+        <Headline data={data} />
+      </View>
+      {data ? <RibbonChart {...data.ribbon} today={data.today} /> : <View style={styles.noRibbon} />}
+      {isAdding ? <AddSheet onClose={() => setIsAdding(false)} /> : null}
+    </View>
+  );
+}
+
+function Headline({ data }: { data?: Today }) {
+  if (!data) return <BigLine text="Today" />;
+  if (data.stats.clients === 0) {
+    return (
+      <>
+        <BigLine text="No clients" serif="yet" />
+        <Text color="stageDim" style={styles.sub}>This line swells on the days when money is due.</Text>
+      </>
+    );
+  }
+
+  const late = data.groups.find(({ key }) => key === "late");
+  const week = data.groups.find(({ key }) => key === "week");
+  const by = formatDay(data.weekEnd);
+
+  return (
+    <>
+      {late ? <BigLine text={formatRupees(late.owed)} serif="late" isLate /> : <BigLine text="Nothing" serif="late" />}
+      <Text color="stageDim" style={styles.sub}>
+        {late ? `from ${data.lateClients === 1 ? "1 client" : `${data.lateClients.toLocaleString("en-IN")} clients`}.\n` : ""}
+        {week ? (
+          <>
+            <Text color="stageText" style={styles.sum}>{formatRupees(week.owed)}</Text>
+            {` ${late ? "more" : "due"} by ${by}.`}
+          </>
+        ) : (
+          `Nothing ${late ? "more " : ""}is due by ${by}.`
+        )}
+      </Text>
+    </>
+  );
+}
+
+/** One line as large as fits, with its last word in the serif. */
+function BigLine({ text, serif = "", isLate = false }: { text: string; serif?: string; isLate?: boolean }) {
+  const { width } = useWindowDimensions();
+  const letters = text.length + (serif ? serif.length + 1 : 0);
+  const fontSize = Math.min(60, (Math.min(width, 640) - 2 * EDGE) / (letters * 0.46));
+
+  return (
+    <Text
+      accessibilityRole="header"
+      color="stageText"
+      numberOfLines={1}
+      // It fills the width already.
+      allowFontScaling={false}
+      style={[styles.big, { fontSize, lineHeight: fontSize * 1.15, letterSpacing: fontSize * -0.04 }]}
+    >
+      {text}
+      {serif ? (
+        <Text
+          color={isLate ? "stageLate" : "stageText"}
+          allowFontScaling={false}
+          style={[styles.serif, { fontSize: fontSize * 1.04, lineHeight: fontSize * 1.15, letterSpacing: fontSize * -0.03 }]}
+        >
+          {` ${serif}`}
+        </Text>
+      ) : null}
+    </Text>
+  );
+}
+
+function AddSheet({ onClose }: { onClose: () => void }) {
+  const navigation = useAppNavigation<"TodayHome">();
+  const open = (screen: "ClientCreate" | "PolicyCreate" | "PaymentCreate") => () => {
+    onClose();
+    navigation.navigate(screen);
+  };
+
+  return (
+    <Sheet title="What do you want to add?" onClose={onClose}>
+      <SheetRow title="Record Payment" detail="due, or already paid" onPress={open("PaymentCreate")} />
+      <SheetRow title="Add Policy" detail="for a client you have" onPress={open("PolicyCreate")} />
+      <SheetRow title="Add Client" detail="a name and a phone number" onPress={open("ClientCreate")} />
+    </Sheet>
+  );
+}
+
+function FirstSteps() {
+  const navigation = useAppNavigation<"TodayHome">();
+  const colors = useColors();
+  const step = (title: string, text: string, action?: ReactNode) => (
+    <View style={[styles.step, { borderBottomColor: colors.rule }]}>
+      <Text variant="name">{title}</Text>
+      <Text color="dim">{text}</Text>
+      {action}
+    </View>
+  );
+
+  return (
+    <View style={styles.column}>
+      <GroupHeading title="Three steps to begin" />
+      {step("Name what you sell", "Insurance types such as Motor, Health or Life. Add them in the PolicyDesk web app.")}
+      {step(
+        "Add a client",
+        "A name and a phone number are enough.",
+        <Button title="Add Client" onPress={() => navigation.navigate("ClientCreate")} style={styles.stepAction} />,
+      )}
+      {step(
+        "Add their policy and its next payment",
+        "Both start from the client's page. The payment then appears here, on the day it is due.",
+      )}
+    </View>
+  );
+}
+
+function NothingDue() {
+  return (
+    <View style={[styles.column, styles.nothing]}>
+      <Text variant="heading">Nothing to collect</Text>
+      <Text color="dim">No payment is due in the next 30 days. Payments are added from a policy&apos;s page.</Text>
+    </View>
+  );
+}
+
+type RowProps = { row: TodayRow; today: string; isLate: boolean; marking: Marking };
+
+const DueRow = memo(
+  function DueRow({ row, today, isLate, marking }: RowProps) {
+    const { payment, client, typeName, facts, owed } = row;
+    const navigation = useAppNavigation<"TodayHome">();
+    const colors = useColors();
+    const when = isLate
+      ? dueInWords(payment.due_date, today)
+      : payment.due_date === today ? "today" : formatDay(payment.due_date!);
+
+    return (
+      <View style={styles.column}>
+        <View style={[styles.row, { borderBottomColor: colors.rule }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Opens the client"
+            onPress={() => navigation.navigate("ClientDetail", { id: client.id })}
+            style={({ pressed }) => [styles.who, pressed && styles.pressed]}
+          >
+            <Rosette facts={facts} typeName={typeName} size={52} />
+            <View style={styles.name}>
+              <Text variant="name">{client.name}</Text>
+              <Text variant="quiet" color="dim">
+                {typeName}, <Text variant="quiet" color={isLate ? "lateText" : "dim"}>{when}</Text>
+              </Text>
+            </View>
+          </Pressable>
+          <View style={styles.side}>
+            <Text variant="amount">{payment.amount_due ? formatRupees(owed) : "No amount"}</Text>
+            <MarkPaidButton payment={payment} client={client.name} marking={marking} isQuiet={!isLate} />
+          </View>
+        </View>
+      </View>
+    );
+  },
+  (a, b) => a.row === b.row && a.today === b.today && a.isLate === b.isLate && a.marking.savingId === b.marking.savingId,
+);
+
+function More({ group }: { group: Group }) {
+  const navigation = useAppNavigation<"TodayHome">();
+  if (group.count <= group.data.length) return null;
+  const view = group.key === "late" ? "overdue" : "unpaid";
+
+  return (
+    <View style={[styles.column, styles.more]}>
+      <Text color="dim">{`The first ${group.data.length} of ${group.count.toLocaleString("en-IN")}.`}</Text>
+      <Button
+        title={view === "overdue" ? "All late payments" : "All unpaid payments"}
+        onPress={() => navigation.navigate("Payments", { screen: "PaymentList", params: { view }, pop: true })}
+        isQuiet
+      />
+    </View>
+  );
+}
+
+function Footer() {
+  const navigation = useAppNavigation<"TodayHome">();
+  const [signingOut, setSigningOut] = useState(false);
+  const [problem, setProblem] = useState("");
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    setProblem("");
+    try {
+      await signOut();
+    } catch (error) {
+      setProblem(`You are still signed in. ${errorMessage(error)}`);
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
+  return (
+    <View style={[styles.column, styles.footer]}>
+      {problem ? <Problem message={problem} /> : null}
+      <View style={styles.actions}>
+        <Button
+          title="View Policies"
+          onPress={() => navigation.navigate("Policies", { screen: "PolicyList", pop: true })}
+          isQuiet
+        />
+        <Button title="Sign Out" onPress={handleSignOut} isBusy={signingOut} isQuiet />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  // Room at the end so that the notice never covers the last row.
+  content: { paddingBottom: 88 },
+  column: { ...COLUMN, paddingHorizontal: EDGE },
+  above: { position: "absolute", left: 0, right: 0, top: -1000, height: 1000 },
+  brand: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  big: { fontFamily: FONTS.heavy, marginTop: 14 },
+  serif: { fontFamily: FONTS.serif },
+  sub: { marginTop: 8, marginBottom: 8, fontSize: 17, lineHeight: 25 },
+  sum: { fontFamily: FONTS.bold, fontSize: 17, lineHeight: 25 },
+  noRibbon: { height: 60 },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 13, borderBottomWidth: 1 },
+  who: { flex: 1, flexDirection: "row", alignItems: "center", gap: 13, minHeight: 64 },
+  pressed: { opacity: 0.6 },
+  name: { flex: 1 },
+  side: { alignItems: "flex-end", gap: 6 },
+  step: { paddingVertical: 15, gap: 4, borderBottomWidth: 1 },
+  stepAction: { alignSelf: "flex-start", marginTop: 8 },
+  nothing: { paddingTop: 34, gap: 8 },
+  more: { paddingTop: 14, gap: 10, alignItems: "flex-start" },
+  footer: { paddingTop: 40, gap: 16 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+});

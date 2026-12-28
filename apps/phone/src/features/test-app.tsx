@@ -1,10 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { PaperProvider } from "react-native-paper";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ScreenStackItem } from "react-native-screens";
 import type { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import AppNavigator from "@/navigation/app-navigator";
-import { policyDeskDarkTheme } from "@/theme";
 
 // Runs the real screens, navigator and Supabase library in a test. Only the network, the clock, the
 // phone's storage and the system's date picker are replaced. Import this before any screen.
@@ -168,6 +166,11 @@ async function answerTo(input: RequestInfo | URL, init: RequestInit): Promise<Re
   const conditions = [...url.searchParams].filter(([name]) => !SETTINGS.test(name));
   const found = tables[table].filter((row) => conditions.every(([column, value]) => meets(row, column, value)));
 
+  // A payment always belongs to a policy, and a policy to a client, also where a test leaves them out.
+  if (table === "payments") {
+    for (const row of found) row.policies = { client_id: "c1", clients: {}, insurance_types: { name: "Motor" }, payments: [], ...(row.policies as Row) };
+  }
+
   if (method === "PATCH") {
     found.forEach((row) => Object.assign(row, body));
     return reply(200, selected(found, select));
@@ -212,11 +215,7 @@ export function useTestApp() {
 export const pass = (seconds: number) => act(() => jest.advanceTimersByTimeAsync(seconds * 1000));
 
 export async function openApp() {
-  render(
-    <PaperProvider theme={policyDeskDarkTheme}>
-      <AppNavigator />
-    </PaperProvider>,
-  );
+  render(<AppNavigator />);
   await pass(1);
 }
 

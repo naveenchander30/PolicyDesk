@@ -1,10 +1,9 @@
-import type { ComponentProps, ComponentType } from "react";
-import { useTheme } from "react-native-paper";
+import type { ComponentType } from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { DarkTheme, NavigationContainer } from "@react-navigation/native";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
-import DashboardScreen from "@/features/dashboard/dashboard-screen";
+import { NavigationContainer, type Theme } from "@react-navigation/native";
+import { DARK } from "@policydesk/shared/tokens";
+import TodayScreen from "@/features/dashboard/today-screen";
 import ClientListScreen from "@/features/clients/client-list-screen";
 import ClientDetailScreen from "@/features/clients/client-detail-screen";
 import ClientFormScreen from "@/features/clients/client-form-screen";
@@ -13,18 +12,19 @@ import PolicyDetailScreen from "@/features/policies/policy-detail-screen";
 import PolicyFormScreen from "@/features/policies/policy-form-screen";
 import PaymentListScreen from "@/features/payments/payment-list-screen";
 import PaymentFormScreen from "@/features/payments/payment-form-screen";
+import { FONTS, useColors } from "@/theme";
 import type { Screens, Tabs } from "./routes";
-
-type TabName = keyof Tabs;
+import { TabBar } from "./tab-bar";
 
 const Tab = createBottomTabNavigator<Tabs>();
 const Stack = createNativeStackNavigator<Screens>();
 
-const ICONS: Record<TabName, ComponentProps<typeof MaterialCommunityIcons>["name"]> = {
-  Dashboard: "view-dashboard",
-  Clients: "account-group",
-  Policies: "file-document",
-  Payments: "currency-inr",
+const font = (fontFamily: string) => ({ fontFamily, fontWeight: "normal" }) as const;
+const fonts: Theme["fonts"] = {
+  regular: font(FONTS.medium),
+  medium: font(FONTS.medium),
+  bold: font(FONTS.bold),
+  heavy: font(FONTS.heavy),
 };
 
 /**
@@ -33,17 +33,19 @@ const ICONS: Record<TabName, ComponentProps<typeof MaterialCommunityIcons>["name
  */
 function tabStack(name: keyof Screens, component: ComponentType, title: string) {
   return function TabStack() {
-    const { colors } = useTheme();
+    const colors = useColors();
     return (
       <Stack.Navigator
         screenOptions={{
-          contentStyle: { backgroundColor: colors.background },
-          headerStyle: { backgroundColor: colors.surface },
-          headerTitleStyle: { color: colors.onSurface },
-          headerTintColor: colors.primary,
+          contentStyle: { backgroundColor: colors.ground },
+          headerStyle: { backgroundColor: colors.ground },
+          headerTitleStyle: { ...font(FONTS.bold), fontSize: 17 },
+          headerTintColor: colors.text,
+          headerShadowVisible: false,
         }}
       >
-        <Stack.Screen name={name} component={component} options={{ title }} />
+        {/* The first screen of a tab has its name in large letters itself. */}
+        <Stack.Screen name={name} component={component} options={{ title, headerShown: false }} />
         <Stack.Screen name="ClientDetail" component={ClientDetailScreen} options={{ title: "Client" }} />
         <Stack.Screen name="ClientCreate" component={ClientFormScreen} options={{ title: "New Client" }} />
         <Stack.Screen name="ClientEdit" component={ClientFormScreen} options={{ title: "Edit Client" }} />
@@ -56,27 +58,30 @@ function tabStack(name: keyof Screens, component: ComponentType, title: string) 
   };
 }
 
-const DashboardTab = tabStack("DashboardHome", DashboardScreen, "Dashboard");
+const TodayTab = tabStack("TodayHome", TodayScreen, "Today");
 const ClientsTab = tabStack("ClientList", ClientListScreen, "Clients");
 const PoliciesTab = tabStack("PolicyList", PolicyListScreen, "Policies");
 const PaymentsTab = tabStack("PaymentList", PaymentListScreen, "Payments");
 
 export default function AppNavigator() {
-  const { colors } = useTheme();
+  const colors = useColors();
+  const theme: Theme = {
+    dark: colors === DARK,
+    colors: {
+      primary: colors.text,
+      background: colors.ground,
+      card: colors.ground,
+      text: colors.text,
+      border: colors.rule,
+      notification: colors.late,
+    },
+    fonts,
+  };
+
   return (
-    <NavigationContainer theme={DarkTheme}>
-      <Tab.Navigator
-        screenOptions={({ route }) => ({
-          tabBarIcon: ({ color, size }) => <MaterialCommunityIcons name={ICONS[route.name]} size={size} color={color} />,
-          headerShown: false,
-          tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.outlineVariant },
-          tabBarActiveTintColor: colors.primary,
-          tabBarInactiveTintColor: colors.outline,
-          // In a browser the usual 28 leaves too little height for the label, which is then cut off.
-          tabBarIconStyle: { height: 24 },
-        })}
-      >
-        <Tab.Screen name="Dashboard" component={DashboardTab} />
+    <NavigationContainer theme={theme}>
+      <Tab.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
+        <Tab.Screen name="Today" component={TodayTab} />
         <Tab.Screen name="Clients" component={ClientsTab} />
         <Tab.Screen name="Policies" component={PoliciesTab} />
         <Tab.Screen name="Payments" component={PaymentsTab} />

@@ -95,12 +95,14 @@ describe("moving between screens", () => {
     expect(screen.getByLabelText("Client: Asha")).toBeTruthy();
   });
 
-  it("opens the right screen from each chip on the dashboard", async () => {
+  it("opens the right screen from what can be added on Today", async () => {
     await openApp();
+    await press("Add");
     await press("Add Client");
     expect(screen.getByLabelText("Phone")).toBeTruthy();
     await goBack();
 
+    await press("Add");
     await press("Record Payment");
     expect(screen.getByText("Create Payment")).toBeTruthy();
     await goBack();

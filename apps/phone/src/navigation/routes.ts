@@ -4,7 +4,7 @@ import type { PaymentView } from "@/features/payments/payment.queries";
 import type { Policy } from "@/features/policies/policy.types";
 
 export type Screens = {
-  DashboardHome: undefined;
+  TodayHome: undefined;
   ClientList: undefined;
   ClientDetail: { id: string };
   ClientCreate: undefined;
@@ -17,7 +17,7 @@ export type Screens = {
   PaymentCreate: { policyId: string } | undefined;
 };
 
-export type Tabs = Record<"Dashboard" | "Clients" | "Policies" | "Payments", NavigatorScreenParams<Screens> | undefined>;
+export type Tabs = Record<"Today" | "Clients" | "Policies" | "Payments", NavigatorScreenParams<Screens> | undefined>;
 
 export function useAppNavigation<Name extends keyof Screens>() {
   return useNavigation<NavigationProp<Screens & Tabs, Name>>();

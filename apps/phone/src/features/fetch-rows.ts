@@ -2,7 +2,7 @@
 const MAX_ROWS = 1000;
 
 type Page<T> = { data: T[] | null; error: unknown };
-type Query<T> = { abortSignal: (signal: AbortSignal) => PromiseLike<Page<T>> };
+export type Query<T> = { abortSignal: (signal: AbortSignal) => PromiseLike<Page<T>> };
 
 /**
  * Reads the first `limit` rows of a query, or all of them, in as many requests as that takes.
