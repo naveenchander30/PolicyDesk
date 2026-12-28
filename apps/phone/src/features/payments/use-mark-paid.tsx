@@ -6,8 +6,10 @@ import { withinLimit } from "@/lib/within-limit";
 import { markPaymentAsPaid, undoMarkAsPaid } from "./payment.queries";
 import { Payment } from "./payment.types";
 
-type Marked = { payment: Payment; client: string };
-type Notice = { text: string; undo?: Marked };
+type Notice = { text: string; undo?: () => void };
+
+/** Without an answer from the database, a change may have been saved all the same. */
+const wasRefused = (error: unknown) => Boolean((error as { code?: string }).code);
 
 /**
  * Marks payments as paid, one at a time, and offers to undo it. `reload` brings the screen up to date;
@@ -17,41 +19,53 @@ export function useMarkPaid(reload: () => Promise<void>) {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
 
-  async function save(id: string, change: (signal: AbortSignal) => Promise<void>, done: Notice, undo?: Marked) {
+  /** `change` saves something and returns what to say about it. */
+  async function save(id: string, change: () => Promise<Notice>) {
     setSavingId(id);
     setNotice(null);
-    try {
-      await withinLimit(change);
-      setNotice(done);
-      await reload();
-    } catch (error) {
-      setNotice({ text: `${undo ? "Could not undo. " : ""}${errorMessage(error)}`, undo });
-      reload();
-    } finally {
-      setSavingId(null);
-    }
+    setNotice(await change());
+    await reload();
+    setSavingId(null);
   }
 
   function markPaid(payment: Payment, client: string) {
-    save(payment.id, (signal) => markPaymentAsPaid(payment, signal), {
-      text: `Marked ${formatRupees(payment.amount_due)} from ${client} as paid.`,
-      undo: { payment, client },
+    const what = `${formatRupees(payment.amount_due)} from ${client}`;
+
+    save(payment.id, async () => {
+      try {
+        const paidOn = await withinLimit((signal) => markPaymentAsPaid(payment, signal));
+        if (!paidOn) return { text: "This payment was already marked as paid." };
+        return { text: `Marked ${what} as paid.`, undo: () => undoPaid(payment, what, paidOn) };
+      } catch (error) {
+        const text = wasRefused(error)
+          ? `Could not mark ${what} as paid. ${errorMessage(error)}`
+          : `Not sure whether ${what} was marked as paid. ${errorMessage(error)} Pressing "Mark paid" again is safe.`;
+        return { text };
+      }
     });
   }
 
-  function undoPaid(marked: Marked) {
-    const { payment, client } = marked;
-    const done = { text: `${formatRupees(payment.amount_due)} from ${client} is unpaid again.` };
-    save(payment.id, (signal) => undoMarkAsPaid(payment, signal), done, marked);
+  function undoPaid(payment: Payment, what: string, paidOn: string) {
+    save(payment.id, async () => {
+      try {
+        return (await withinLimit((signal) => undoMarkAsPaid(payment, paidOn, signal)))
+          ? { text: `Undone. ${what} is unpaid again.` }
+          : { text: "Nothing to undo, because this payment was changed in the meantime." };
+      } catch (error) {
+        const text = wasRefused(error)
+          ? `Could not undo. ${what} is still marked as paid. ${errorMessage(error)}`
+          : `Not sure whether ${what} is unpaid again. ${errorMessage(error)} Pressing "Undo" again is safe.`;
+        return { text, undo: () => undoPaid(payment, what, paidOn) };
+      }
+    });
   }
 
-  const undo = notice?.undo;
   const snackbar = notice ? (
     <Snackbar
       visible
       duration={8000}
       onDismiss={() => setNotice(null)}
-      action={undo ? { label: "Undo", onPress: () => undoPaid(undo) } : undefined}
+      action={notice.undo ? { label: "Undo", onPress: notice.undo } : undefined}
     >
       {notice.text}
     </Snackbar>

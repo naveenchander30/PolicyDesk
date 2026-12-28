@@ -37,26 +37,39 @@ export async function createPayment(input: PaymentInput, signal: AbortSignal): P
   if (error) throw error;
 }
 
-export async function markPaymentAsPaid(payment: Payment, signal: AbortSignal): Promise<void> {
+/**
+ * Returns the date it recorded, or null when the payment was already marked as paid, for example in the
+ * web app. Nothing is changed then.
+ */
+export async function markPaymentAsPaid({ id, amount_due }: Payment, signal: AbortSignal): Promise<string | null> {
+  const paidOn = dayInIndia();
   const { data, error } = await supabase
     .from("payments")
-    .update({ status: "paid", amount_paid: payment.amount_due, paid_on: dayInIndia() })
-    .eq("id", payment.id)
+    .update({ status: "paid", amount_paid: amount_due, paid_on: paidOn })
+    .eq("id", id)
     .eq("status", "pending")
     .select("id")
     .abortSignal(signal);
   if (error) throw error;
-  if (data.length === 0) throw new Error("This payment was already marked as paid.");
+  return data.length > 0 ? paidOn : null;
 }
 
-/** Puts a payment back to what it was before it was marked as paid. */
-export async function undoMarkAsPaid(before: Payment, signal: AbortSignal): Promise<void> {
+/**
+ * Puts back what the payment said before it was marked as paid on `paidOn`. Returns false when somebody
+ * has changed it since; their change is kept.
+ */
+export async function undoMarkAsPaid(
+  { id, status, amount_due, amount_paid, paid_on }: Payment,
+  paidOn: string,
+  signal: AbortSignal,
+): Promise<boolean> {
   const { data, error } = await supabase
     .from("payments")
-    .update({ status: before.status, amount_paid: before.amount_paid, paid_on: before.paid_on })
-    .eq("id", before.id)
+    .update({ status, amount_paid, paid_on })
+    .eq("id", id)
+    .match({ status: "paid", amount_paid: amount_due, paid_on: paidOn })
     .select("id")
     .abortSignal(signal);
   if (error) throw error;
-  if (data.length === 0) throw new Error("This payment no longer exists.");
+  return data.length > 0;
 }

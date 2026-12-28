@@ -42,16 +42,23 @@ export let tables: Record<string, Row[]>;
 /** Every request that was sent, oldest first. */
 export let sent: Sent[];
 let failures: Failure[];
+let lost: string[];
 
 export const sentWith = (method: string) => sent.filter((request) => request.method === method);
 
 /** Makes requests such as "GET payments" fail until `repair` is called. */
 export function breakDown(on: string, message = "The database is being repaired.") {
-  failures.push({ on, status: 500, body: { message } });
+  failures.push({ on, status: 500, body: { code: "XX000", message } });
+}
+
+/** Makes requests such as "POST payments" reach the server, but not its answer, until `repair` is called. */
+export function loseAnswers(on: string) {
+  lost.push(on);
 }
 
 export function repair() {
   failures = [];
+  lost = [];
 }
 
 /** Makes every request from now on take this long. */
@@ -121,8 +128,15 @@ function selected(rows: Row[], select: string): unknown {
 
 const SETTINGS = /^(select|columns|limit|offset)$|order$/;
 
-/** Answers like the data API of a Supabase project, including its limit of 1,000 rows. */
 async function fakeServer(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const response = await answerTo(input, init);
+  const { method, table } = sent[sent.length - 1];
+  if (lost.includes(`${method} ${table}`)) throw new TypeError("Network request failed");
+  return response;
+}
+
+/** Answers like the data API of a Supabase project, including its limit of 1,000 rows. */
+async function answerTo(input: RequestInfo | URL, init: RequestInit): Promise<Response> {
   const url = new URL(String(input));
   const reply = (status: number, body: unknown, headers = {}) =>
     new Response(JSON.stringify(body), { status, headers });
@@ -183,6 +197,7 @@ export function useTestApp() {
     tables = { clients: [], policies: [], payments: [], insurance_types: [] };
     sent = [];
     failures = [];
+    lost = [];
   });
 
   afterEach(() => {

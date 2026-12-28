@@ -1,6 +1,8 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { FlatList } from "react-native";
-import { breakDown, openApp, openTab, pass, press, repair, sentWith, tables, useTestApp } from "../test-app";
+import {
+  breakDown, loseAnswers, openApp, openTab, pass, press, repair, sentWith, tables, useTestApp,
+} from "../test-app";
 
 const policies = { policy_number: "POL-1", insurance_types: { name: "Motor" }, clients: { name: "Asha" } };
 
@@ -67,10 +69,10 @@ describe("payment list", () => {
 
     await press("Undo");
     expect(sentWith("PATCH")[1]).toMatchObject({
-      params: { id: "eq.a" },
+      params: { id: "eq.a", status: "eq.paid", amount_paid: "eq.12000", paid_on: "eq.2026-12-23" },
       body: { status: "pending", amount_paid: 2000, paid_on: null },
     });
-    expect(screen.getByText("₹12,000 from Asha is unpaid again.")).toBeTruthy();
+    expect(screen.getByText("Undone. ₹12,000 from Asha is unpaid again.")).toBeTruthy();
     expect(shownDates()).toEqual(["Due 15 Dec 2026"]);
   });
 
@@ -86,19 +88,48 @@ describe("payment list", () => {
     expect(shownDates()).toEqual([]);
   });
 
+  it("does not undo a change that was made in the meantime", async () => {
+    tables.payments = [payment("a", "2026-12-15")];
+    await openList();
+    await press("Mark paid");
+    Object.assign(tables.payments[0], { amount_paid: 8500, paid_on: "2026-12-20" });
+    await press("Undo");
+
+    expect(screen.getByText("Nothing to undo, because this payment was changed in the meantime.")).toBeTruthy();
+    expect(tables.payments[0]).toMatchObject({ status: "paid", amount_paid: 8500, paid_on: "2026-12-20" });
+  });
+
+  it("admits when it is not certain whether marking or undoing was saved", async () => {
+    tables.payments = [payment("a", "2026-12-15"), payment("b", "2026-12-16", { amount_due: 500 })];
+    await openList();
+    loseAnswers("PATCH payments");
+    await press(/^Mark paid/);
+    expect(screen.getByText(/^Not sure whether ₹500 from Asha was marked as paid\. Could not reach the server\./)).toBeTruthy();
+    expect(screen.queryByText("Undo")).toBeNull();
+    // The list was read again and shows how it really is.
+    expect(shownDates()).toEqual(["Due 15 Dec 2026"]);
+
+    repair();
+    await press("Mark paid");
+    loseAnswers("PATCH payments");
+    await press("Undo");
+    expect(screen.getByText(/^Not sure whether ₹12,000 from Asha is unpaid again\./)).toBeTruthy();
+    expect(shownDates()).toEqual(["Due 15 Dec 2026"]);
+  });
+
   it("says so when marking or undoing fails, and offers Undo again", async () => {
     tables.payments = [payment("a", "2026-12-15")];
     await openList();
     breakDown("PATCH payments");
     await press("Mark paid");
-    expect(screen.getByText("The database is being repaired.")).toBeTruthy();
+    expect(screen.getByText("Could not mark ₹12,000 from Asha as paid. The database is being repaired.")).toBeTruthy();
     expect(shownDates()).toEqual(["Due 15 Dec 2026"]);
 
     repair();
     await press("Mark paid");
     breakDown("PATCH payments");
     await press("Undo");
-    expect(screen.getByText("Could not undo. The database is being repaired.")).toBeTruthy();
+    expect(screen.getByText("Could not undo. ₹12,000 from Asha is still marked as paid. The database is being repaired.")).toBeTruthy();
 
     repair();
     await press("Undo");
