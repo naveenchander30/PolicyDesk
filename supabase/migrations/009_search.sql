@@ -9,6 +9,10 @@
 
 begin;
 
+-- All of them at once and always in this order, so that this file cannot stand in
+-- the way of another one that waits for the rest.
+lock table public.clients, public.policies in access exclusive mode;
+
 alter table public.policies add column if not exists vehicle_number text;
 
 -- What is compared: small letters without spaces and signs. The signs are written

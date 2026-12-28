@@ -47,15 +47,27 @@ alter table public.payments
   drop constraint if exists payments_paid_has_amount_and_date,
   drop constraint if exists payments_dates_are_real;
 
-alter table public.payments
-  add constraint payments_amount_due_positive
-    check (amount_due > 0 and amount_due <> 'NaN') not valid,
-  add constraint payments_amount_paid_not_negative
-    check (amount_paid >= 0 and amount_paid <> 'NaN') not valid,
-  add constraint payments_paid_has_amount_and_date
-    check (status <> 'paid' or (coalesce(amount_paid, 0) > 0 and paid_on is not null)) not valid,
-  add constraint payments_dates_are_real
-    check (isfinite(due_date) and isfinite(paid_on)) not valid;
+-- 005 adds a mark for older rows that were deleted or corrected and came back as
+-- they were. When this file runs again after it, these rows stay allowed.
+do $$
+declare
+  or_older constant text := case when exists (
+    select 1 from pg_attribute where attrelid = 'public.payments'::regclass and attname = 'is_from_before' and not attisdropped
+  ) then 'is_from_before or ' else '' end;
+begin
+  execute format($add$
+    alter table public.payments
+      add constraint payments_amount_due_positive
+        check (%1$s(amount_due > 0 and amount_due <> 'NaN')) not valid,
+      add constraint payments_amount_paid_not_negative
+        check (%1$s(amount_paid >= 0 and amount_paid <> 'NaN')) not valid,
+      add constraint payments_paid_has_amount_and_date
+        check (%1$s(status <> 'paid' or (coalesce(amount_paid, 0) > 0 and paid_on is not null))) not valid,
+      add constraint payments_dates_are_real
+        check (%1$s(isfinite(due_date) and isfinite(paid_on))) not valid
+  $add$, or_older);
+end
+$$;
 
 alter table public.policies
   drop constraint if exists policies_premium_positive,

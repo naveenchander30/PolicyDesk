@@ -8,6 +8,10 @@
 
 begin;
 
+-- All of them at once and always in this order, so that this file cannot stand in
+-- the way of another one that waits for the rest.
+lock table public.clients in access exclusive mode;
+
 create table if not exists public.families (
   id                uuid primary key default gen_random_uuid(),
   owner_id          uuid not null default auth.uid() references auth.users (id),

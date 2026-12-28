@@ -112,6 +112,12 @@ begin
     select conname, conrelid::regclass as table_name
     from pg_constraint
     where contype = 'f'
+      -- Later migrations add other links between these tables, which stay.
+      and exists (
+        select 1 from pg_attribute a
+        where a.attrelid = conrelid and a.attnum = any (conkey)
+          and a.attname in ('client_id', 'insurance_type_id', 'policy_id', 'payment_id')
+      )
       and conrelid in (
         'public.policies'::regclass,
         'public.payments'::regclass,
