@@ -78,10 +78,31 @@ describe("MarkPaidButton", () => {
     await markPaid();
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Could not mark ₹12,000 from Asha as paid. The server is not responding."
+      "Not sure whether ₹12,000 from Asha was marked as paid. The server is not responding."
     );
     expect(refresh).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Mark paid" })).toBeEnabled();
+  });
+
+  it("says so when the database refused", async () => {
+    const api = fakeDataApi({ payments: [{ ...unpaid }] });
+    api.failure = { status: 400, body: JSON.stringify({ code: "23514", message: "violates check constraint" }) };
+    show();
+    await markPaid();
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not mark ₹12,000 from Asha as paid.");
+  });
+
+  it("does not undo a change that somebody made in the meantime", async () => {
+    const api = fakeDataApi({ payments: [{ ...unpaid }] });
+    show();
+    await markPaid();
+    const corrected = { ...unpaid, status: "paid", amount_paid: 777, paid_on: "2026-12-20" };
+    api.tables.payments[0] = { ...corrected };
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+
+    expect(screen.getByRole("status")).toHaveTextContent("Not undone, because this payment was changed in the meantime.");
+    expect(api.tables.payments).toEqual([corrected]);
   });
 
   it("offers Undo again when undoing failed", async () => {
