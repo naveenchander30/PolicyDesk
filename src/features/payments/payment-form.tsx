@@ -6,6 +6,7 @@ import { AmountField } from "@/components/amount-field";
 import { PolicyWithDetails } from "@/features/policies/policy.types";
 import { errorMessage } from "@/lib/errors";
 import { AMOUNT_HELP, parseRupees } from "@/lib/money";
+import { newId } from "@/lib/new-id";
 import { createPaymentFromBrowser } from "./payment.queries";
 
 export interface PaymentFormProps {
@@ -14,6 +15,7 @@ export interface PaymentFormProps {
 
 export function PaymentForm({ policy }: PaymentFormProps) {
   const router = useRouter();
+  const [newPaymentId] = useState(newId);
   const [amountDue, setAmountDue] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -38,7 +40,7 @@ export function PaymentForm({ policy }: PaymentFormProps) {
 
     setIsSaving(true);
     try {
-      await createPaymentFromBrowser({ policy_id: policy.id, amount_due: amount, due_date: dueDate });
+      await createPaymentFromBrowser(newPaymentId, { policy_id: policy.id, amount_due: amount, due_date: dueDate });
       router.push(backTo);
       router.refresh();
     } catch (err) {

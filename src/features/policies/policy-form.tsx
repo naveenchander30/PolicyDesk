@@ -7,6 +7,7 @@ import { AmountField } from "@/components/amount-field";
 import { InsuranceType } from "@/features/insurance-types/insurance-type.types";
 import { errorMessage } from "@/lib/errors";
 import { AMOUNT_HELP, parseRupees } from "@/lib/money";
+import { newId } from "@/lib/new-id";
 import { createPolicyFromBrowser, updatePolicyFromBrowser } from "./policy.queries";
 import { Policy } from "./policy.types";
 
@@ -19,6 +20,7 @@ export interface PolicyFormProps {
 
 export function PolicyForm({ client, insuranceTypes, policy }: PolicyFormProps) {
   const router = useRouter();
+  const [newPolicyId] = useState(newId);
   const [insuranceTypeId, setInsuranceTypeId] = useState(policy?.insurance_type_id || "");
   const [policyNumber, setPolicyNumber] = useState(policy?.policy_number || "");
   const [premium, setPremium] = useState(policy?.premium_amount?.toString() || "");
@@ -58,7 +60,7 @@ export function PolicyForm({ client, insuranceTypes, policy }: PolicyFormProps) 
     try {
       await (policy
         ? updatePolicyFromBrowser(policy.id, input)
-        : createPolicyFromBrowser({ ...input, client_id: client.id }));
+        : createPolicyFromBrowser(newPolicyId, { ...input, client_id: client.id }));
       router.push(backTo);
       router.refresh();
     } catch (err) {

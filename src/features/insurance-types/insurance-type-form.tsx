@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { errorMessage } from "@/lib/errors";
+import { newId } from "@/lib/new-id";
 import { createInsuranceTypeFromBrowser, updateInsuranceTypeFromBrowser } from "./insurance-type.queries";
 import { InsuranceType } from "./insurance-type.types";
 
@@ -13,6 +14,7 @@ export interface InsuranceTypeFormProps {
 
 export function InsuranceTypeForm({ type }: InsuranceTypeFormProps) {
   const router = useRouter();
+  const [newTypeId] = useState(newId);
   const [name, setName] = useState(type?.name || "");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export function InsuranceTypeForm({ type }: InsuranceTypeFormProps) {
 
     setIsSaving(true);
     try {
-      await (type ? updateInsuranceTypeFromBrowser(type.id, input) : createInsuranceTypeFromBrowser(input));
+      await (type ? updateInsuranceTypeFromBrowser(type.id, input) : createInsuranceTypeFromBrowser(newTypeId, input));
       router.push("/insurance-types");
       router.refresh();
     } catch (err) {
