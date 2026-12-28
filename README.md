@@ -4,7 +4,7 @@ PolicyDesk helps independent insurance agents in India keep track of clients, po
 
 It is one product with two apps that share one Supabase database:
 
-- **Web app** (`apps/web`): the full tool for the desk, with insurance types and WhatsApp payment reminders. Built with **Next.js 16** (App Router) and plain CSS.
+- **Web app** (`apps/web`): the full tool for the desk, with insurance types, WhatsApp messages and payment reminders. Built with **Next.js 16** (App Router) and plain CSS.
 - **Phone app** (`apps/phone`): clients, policies and payments on the go. Built with **Expo 56** and **React Native Paper** (Material Design 3).
 
 ## Features
@@ -17,9 +17,12 @@ It is one product with two apps that share one Supabase database:
 | **Policies** | Add and edit, linked to a client and an insurance type | The same, with a status filter |
 | **Payments** | Unpaid, overdue and paid lists. "Mark paid" records the full amount and today's date, and can be undone for a few seconds | The same |
 | **Insurance types** | Add and rename the categories you sell, such as Motor or Health | Only in the web app |
-| **WhatsApp reminders** | The dashboard shows who would be messaged and what they would be told, then sends on your click (requires Meta WABA setup) | Only in the web app |
+| **Message on WhatsApp** | On clients, policies, payments and reminders. Opens your own WhatsApp with a ready text, then asks whether you sent it. Needs no setup | Only in the web app |
+| **Messages** | Chat with clients over a connected WhatsApp Business number: text, pictures and documents, with the client's open payments beside the chat | Only in the web app |
+| **Reminders** | The dashboard shows who would be messaged and what they would be told, then sends on your click over the connected number | Only in the web app |
+| **Settings** | Connect, test and disconnect the WhatsApp Business number, with help for each step at Meta | Only in the web app |
 
-Amounts are in rupees, and every date is a day in India. Records cannot be deleted in the apps, and there is no sign-up or password reset page: accounts are managed in Supabase.
+Amounts are in rupees, and every date is a day in India. Apart from conversations, records cannot be deleted in the apps, and there is no sign-up or password reset page: accounts are managed in Supabase.
 
 The phone app cannot show or save records without a connection. In a browser it does not use the address bar: Back leaves the app, and a reload opens the dashboard again.
 
@@ -52,13 +55,14 @@ In the Supabase dashboard, open the SQL Editor. Paste the whole content of each 
 2. `supabase/migrations/001_initial_schema.sql` creates the tables.
 3. `supabase/migrations/002_agent_access_rules.sql` gives every record an owner and lets agents reach only their own.
 4. `supabase/migrations/003_payment_rules.sql` refuses payments that cannot be right.
-5. `supabase/check-access.sql` again. All five tables must now say `PROTECTED`.
+5. `supabase/migrations/004_messages.sql` adds connections, conversations, messages and permissions, and a private folder for received files.
+6. `supabase/check-access.sql` again. Every line must now say `PROTECTED`, and `channel_secrets` must say `SEALED`.
 
 Do not stop after `001`: on many projects its tables are open to anyone who has the public key.
 
-All these files can safely be run again. `002` and `003` either finish completely or change nothing.
+All these files can safely be run again. `002`, `003` and `004` either finish completely or change nothing.
 
-**If agents already use the apps:** bring out the new web and phone apps together with `003`. Older phone apps cannot mark payments as paid after it.
+**If agents already use the apps:** bring out the new web and phone apps together with `003`. Older phone apps cannot mark payments as paid after it. Run `004` before you bring out this version of the web app, which reads its tables on most pages. `004` changes nothing for the phone app.
 
 **If the tables already have records:** back them up first, then follow the same steps. With one user account, `002` gives it every existing record. With several accounts, or none, it stops with a message, because it cannot know whose the records are. Create the missing account if there is none. If there are several, add this line above everything else in the file, with the right email, and run it again:
 
@@ -102,11 +106,9 @@ After changing the two settings, start once with `--clear`; otherwise Expo reuse
 npm run dev:phone -- --clear
 ```
 
-### 5. WhatsApp reminders (optional)
+### 5. WhatsApp Business number (optional)
 
-Fill in `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_ACCESS_TOKEN` in `apps/web/.env.local`. In WhatsApp Manager, create a message template named `payment_reminder_detail` in English (language code `en`), with two variables in its body: the client's name, and one line that lists the payments. It can be used once Meta has approved it.
-
-A client is due a reminder when a payment on an active policy is overdue or due within the next 7 days, unless one of those payments had a reminder in the last 3 days.
+"Message on WhatsApp" works without any setup. The Messages screen and sending reminders in one go need a number on Meta's official WhatsApp Cloud API and `POLICYDESK_SECRET_KEY` in `apps/web/.env.local`. [docs/whatsapp.md](docs/whatsapp.md) explains how to connect one, how to try it without Meta, who may be messaged, and what is stored.
 
 ## Build
 
@@ -134,7 +136,7 @@ npm run test:e2e
 
 None of them need Docker or a Supabase project.
 
-`npm run test:e2e` builds the web app and drives it in a real browser against a small stand-in for Supabase, so it also needs no project. It uses ports 3130 and 3131. Install its browser once with `npx playwright install chromium` in `apps/web`, or use the Chrome you have with `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`. Its build points at the stand-in, so build the web app again before you start or deploy it.
+`npm run test:e2e` builds the web app and drives it in a real browser against a small stand-in for Supabase, so it also needs no project. A stand-in for WhatsApp plays the clients. It uses ports 3130 to 3132, or three others from `E2E_PORT` on. Install its browser once with `npx playwright install chromium` in `apps/web`, or use the Chrome you have with `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`. Its build points at the stand-in, so build the web app again before you start or deploy it.
 
 To run a command for one part only, add `-w` and its name: `policydesk-web`, `policydesk-app`, `@policydesk/shared` or `@policydesk/database`.
 
@@ -142,10 +144,11 @@ To run a command for one part only, add `-w` and its name: `policydesk-web`, `po
 
 ```
 apps/web/
-  src/app/           — Next.js App Router pages, and the WhatsApp reminder API route
+  src/app/           — Next.js App Router pages, and the routes for messages, reminders, settings and WhatsApp's deliveries
   src/components/    — Shared components (app-shell, toasts, amount field)
   src/features/      — Feature modules with their database queries (clients, policies, payments, ...)
-  src/lib/           — Supabase client, reminder logic
+  src/lib/           — Supabase client, rules for messages and reminders; whatsapp/ knows Meta's formats
+  demo/whatsapp.ts   — Stand-in for WhatsApp, for the demo and the tests
   src/proxy.ts       — Sends visitors who are not signed in to the login page
   e2e/               — Browser tests
 apps/phone/
@@ -158,6 +161,7 @@ apps/phone/
 packages/shared/     — Rules for money, dates and payment status, and the error texts of both apps
 supabase/            — Migrations, access check and database tests
 docs/database-contract.md — Tables and rules both apps rely on
+docs/whatsapp.md     — Connecting a number, message rules, what is stored
 ```
 
 There is one `package-lock.json`, but each part has its own `node_modules`: the web app and the phone app need different versions of React, and `.npmrc` keeps npm from mixing them. Add a package to one part with, for example, `npm install <package> -w policydesk-web`.
