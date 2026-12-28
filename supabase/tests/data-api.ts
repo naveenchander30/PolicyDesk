@@ -61,7 +61,7 @@ export function createDataApi({ db }: Project) {
   }
 
   /** How two tables belong together: the condition, and whether there can be many. */
-  async function link(from: string, to: string) {
+  async function link(from: string, to: string, by?: string) {
     const { rows } = await db.query<{ is_many: boolean; pairs: [string, string][] }>(
       `select c.conrelid = $2::regclass as is_many, (
          select json_agg(json_build_array(a.attname, b.attname))
@@ -71,10 +71,12 @@ export function createDataApi({ db }: Project) {
        ) as pairs
        from pg_constraint c
        where c.contype = 'f' and (c.conrelid, c.confrelid) in (($1::regclass, $2::regclass), ($2::regclass, $1::regclass))
-       limit 1`,
-      [`public.${from}`, `public.${to}`]
+         and ($3::text is null or c.conname = $3)`,
+      [`public.${from}`, `public.${to}`, by ?? null]
     );
     if (!rows[0]) throw new Error(`${from} and ${to} are not linked.`);
+    // The real one refuses to choose as well.
+    if (rows.length > 1) throw new Error(`${from} and ${to} are linked more than once. Name the link.`);
     return rows[0];
   }
 
@@ -96,14 +98,14 @@ export function createDataApi({ db }: Project) {
     }
 
     for (const part of split(select.replace(/\s+/g, " "))) {
-      const linked = /^(\w+)(!inner)?\(([^]*)\)$/.exec(part);
+      const linked = /^(\w+)(?:!(?!inner\()(\w+))?(!inner)?\(([^]*)\)$/.exec(part);
       if (!linked) {
         parts.push(part === "*" ? `to_jsonb(${alias})` : `jsonb_build_object(${literal(part)}, ${alias}.${name(part)})`);
         continue;
       }
-      const [, other, isInner, inside] = linked;
+      const [, other, by, isInner, inside] = linked;
       const inner = `${alias}_${other}`;
-      const { is_many, pairs } = await link(table, other);
+      const { is_many, pairs } = await link(table, other, by);
       const child = await selection(other, inner, inside, query, `${path}${other}.`);
       const joined = [
         ...pairs.map(([a, b]) => (is_many ? `${inner}.${name(a)} = ${alias}.${name(b)}` : `${alias}.${name(a)} = ${inner}.${name(b)}`)),
@@ -199,19 +201,25 @@ export function createDataApi({ db }: Project) {
 
   /** Storage with the rule of the migration: everyone has only their own folder. */
   async function store(request: Request, path: string, caller: Caller) {
+    // Files of messages are kept under their path alone, all others with their folder in front.
+    const [, action, bucket, inside = ""] = /^(authenticated\/|sign\/)?([\w-]+)\/?(.*)$/.exec(path)!;
+    const keep = (name: string) => (bucket === "message-files" ? name : `${bucket}/${name}`);
     if (request.method === "DELETE") {
       const { prefixes } = await request.json();
-      for (const file of prefixes as string[]) if (file.startsWith(`${caller.id}/`)) files.delete(file);
+      for (const name of prefixes as string[]) if (name.startsWith(`${caller.id}/`)) files.delete(keep(name));
       return answer(200, []);
     }
-    const file = path.replace(/^(authenticated\/)?message-files\//, "");
-    if (!caller.id || !file.startsWith(`${caller.id}/`)) return answer(400, { statusCode: "404", error: "not_found", message: "Object not found" });
+    const file = keep(inside);
+    if (!caller.id || !inside.startsWith(`${caller.id}/`)) return answer(400, { statusCode: "404", error: "not_found", message: "Object not found" });
     if (request.method === "GET") {
       const found = files.get(file);
       return found ? new Response(found.bytes, { headers: { "Content-Type": found.type } }) : answer(400, { message: "Object not found" });
     }
+    if (action === "sign/") {
+      return files.has(file) ? answer(200, { signedURL: `/object/sign/${bucket}/${inside}?token=t` }) : answer(400, { message: "Object not found" });
+    }
     files.set(file, { bytes: new Uint8Array(await request.arrayBuffer()), type: request.headers.get("Content-Type") ?? "" });
-    return answer(200, { Key: `message-files/${file}` });
+    return answer(200, { Key: `${bucket}/${inside}` });
   }
 
   /** Answers a request to /rest/v1 or /storage/v1. */

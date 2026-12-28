@@ -5,8 +5,8 @@
 -- and again afterwards: every line should then say PROTECTED, except
 -- channel_secrets, which should say SEALED.
 --
--- It lists the tables and views, then the functions, then the folder for received
--- files. An access rule counts only when its text is exactly the one from the
+-- It lists the tables and views, then the functions, then the folders for files.
+-- An access rule counts only when its text is exactly the one from the
 -- migrations, because a rule that merely looks similar can let everyone in.
 
 with rule_text as (
@@ -20,7 +20,7 @@ rules as (
     p.schemaname, p.tablename, p.roles, p.qual,
     p.permissive = 'PERMISSIVE' and p.roles = '{authenticated}' and case
       when p.schemaname = 'storage'
-        then p.cmd = 'ALL' and p.qual = t.own_files and p.with_check = t.own_files
+        then p.cmd = 'ALL' and p.qual in (t.own_files, replace(t.own_files, 'message-files', 'policy-files')) and p.with_check = p.qual
       -- Agents may read and add permissions, and nothing else.
       when p.tablename = 'message_permissions'
         then (p.cmd = 'SELECT' and p.qual = t.own_rows) or (p.cmd = 'INSERT' and p.with_check = t.own_rows)
@@ -62,7 +62,8 @@ tables as (
       'channel_connections', 'channel_secrets', 'conversations', 'messages', 'message_permissions',
       'conversation_overview', 'client_permissions', 'conversation_permissions',
       'payment_history', 'imports',
-      'insurers', 'commission_rates', 'commission_expected', 'commission_received'
+      'insurers', 'commission_rates', 'commission_expected', 'commission_received',
+      'families', 'policy_files', 'removed_files'
     )
 ),
 -- Who may call each function of the migrations, and which one creates it.
@@ -111,7 +112,12 @@ expected_functions (migration, name, anon_expected, users_expected) as (
     ('010', 'follow_policy_commission', false, false),
     ('010', 'apply_commission_rates', false, true),
     ('010', 'commission_summary', false, true),
-    ('010', 'commission_gaps', false, true)
+    ('010', 'commission_gaps', false, true),
+    ('011', 'check_family_contact', false, false),
+    ('011', 'leave_family', false, false),
+    ('011', 'due_list', false, true),
+    ('012', 'note_removed_file', false, false),
+    ('012', 'note_added_file', false, false)
 ),
 functions as (
   select
@@ -194,25 +200,28 @@ union all
 
 select
   3,
-  'files of messages',
+  'files of ' || folder.belongs_to,
   case
     when to_regclass('storage.buckets') is null
-      then 'CHECK: this project has no Storage, so received files cannot be saved'
-    when bucket is null
-      then 'CHECK: the folder is missing, run migration 004 again'
-    when bucket = 'true'
+      then 'CHECK: this project has no Storage, so files cannot be saved'
+    when folder.is_public is null
+      then 'CHECK: the folder is missing, run migration ' || folder.migration || ' again'
+    when folder.is_public = 'true'
       then 'OPEN: anyone who knows an address can open the file'
     when not (select relrowsecurity from pg_class where oid = to_regclass('storage.objects'))
       then 'OPEN: the access rules for files are switched off'
-    when not exists (select 1 from rules where schemaname = 'storage' and tablename = 'objects' and is_expected)
-      then 'CHECK: the access rule is missing or was changed, run migration 004 again'
+    when not exists (
+      select 1 from rules r
+      where r.schemaname = 'storage' and r.tablename = 'objects' and r.is_expected and strpos(r.qual, '''' || folder.bucket || '''') > 0
+    )
+      then 'CHECK: the access rule is missing or was changed, run migration ' || folder.migration || ' again'
     -- A rule that names another folder does not concern this one.
     when exists (
       select 1 from pg_policies p
       where p.schemaname = 'storage' and p.tablename = 'objects' and p.permissive = 'PERMISSIVE'
-        and p.policyname <> 'Agents use only their own message files'
+        and p.policyname <> 'Agents use only their own ' || replace(folder.bucket, '-', ' ')
         and (
-          coalesce(p.qual, p.with_check) !~ '^\(*bucket_id = ''(?!message-files'')[^'']*''::text\)( AND |$)'
+          coalesce(p.qual, p.with_check) !~ ('^\(*bucket_id = ''(?!' || folder.bucket || ''')[^'']*''::text\)( AND |$)')
           or coalesce(p.qual, p.with_check) ~ ' OR '
         )
     )
@@ -221,10 +230,11 @@ select
   end,
   null
 from (
-  select case when to_regclass('storage.buckets') is not null then
-    (xpath('/row/public/text()', query_to_xml('select public from storage.buckets where id = ''message-files''', false, true, '')))[1]::text
-  end as bucket
+  select f.*, case when to_regclass('storage.buckets') is not null then
+    (xpath('/row/public/text()', query_to_xml(format('select public from storage.buckets where id = %L', f.bucket), false, true, '')))[1]::text
+  end as is_public
+  from (values ('messages', 'message-files', '004'), ('policies', 'policy-files', '012')) as f (belongs_to, bucket, migration)
+  where to_regclass(case f.belongs_to when 'messages' then 'public.messages' else 'public.policy_files' end) is not null
 ) as folder
-where to_regclass('public.messages') is not null
 
 order by 1, 2;

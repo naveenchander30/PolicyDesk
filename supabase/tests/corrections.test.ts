@@ -79,7 +79,7 @@ describe("deleting a client", () => {
   it("shows what goes, and deletes exactly that", async () => {
     await asA("insert into payments (policy_id, amount_due, amount_paid, paid_on, status) values ($1, 700, 650, '2026-12-02', 'paid')", [policy]);
     const seen = await contents();
-    expect(seen).toEqual({ policies: 1, payments: 2, unpaid: 1, owed: 1200, received: 650, reminders: 0, permissions: 0 });
+    expect(seen).toEqual({ policies: 1, payments: 2, unpaid: 1, owed: 1200, received: 650, reminders: 0, permissions: 0, files: 0 });
     expect(await remove(asha, seen)).toBeNull();
     for (const table of ["clients", "policies", "payments", "payment_history"]) expect(await asA(`select id from ${table}`), table).toEqual([]);
   });

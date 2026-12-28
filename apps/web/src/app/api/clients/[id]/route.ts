@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { deleteClient, fetchClientContents } from "@/features/clients/client-deletion";
+import { sweepFiles } from "@/features/policies/policy-files";
 import { asAgent, refuse } from "@/lib/auth/agent";
 import { isUuid } from "@/lib/text";
 
@@ -18,14 +19,17 @@ export function GET(request: Request, { params }: Context) {
 
 /** Deletes the client with everything the agent was shown. */
 export function DELETE(request: Request, { params }: Context) {
-  return asAgent(request, async ({ supabase }) => {
+  return asAgent(request, async ({ supabase, id: agentId }) => {
     const { id } = await params;
     const body = await request.json().catch(() => null);
     if (!isUuid(id) || typeof body?.seen !== "object" || !body.seen) return refuse(400, "It is not clear what to delete.");
     if (!(await fetchClientContents(supabase, id))) return refuse(404, GONE);
 
     const changed = await deleteClient(supabase, id, body.seen);
-    if (!changed) return new Response(null, { status: 204 });
+    if (!changed) {
+      await sweepFiles(supabase, agentId);
+      return new Response(null, { status: 204 });
+    }
     return NextResponse.json(
       { error: "Something changed since you opened this. Nothing was deleted. Look at it again.", contents: changed },
       { status: 409 }

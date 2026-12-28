@@ -34,7 +34,7 @@ describe.each([
     for (const file of MIGRATIONS) await runInSqlEditor(file);
     const [{ rows }] = await runInSqlEditor(readFile("check-access.sql"));
     const access = rows.map((row) => `${row.name}: ${String(row.access).split(":")[0]}`);
-    expect(access).toHaveLength(64);
+    expect(access).toHaveLength(73);
     expect(access.filter((line) => !line.endsWith(" PROTECTED"))).toEqual(["channel_secrets: SEALED"]);
   });
 
@@ -55,7 +55,11 @@ describe.each([
     ["files of messages", "update storage.buckets set public = true", /^OPEN/],
     ["files of messages", "alter policy \"Agents use only their own message files\" on storage.objects using (bucket_id = 'message-files')", /^CHECK/],
     ["files of messages", 'create policy "All files" on storage.objects for select to anon using (true)', /^CHECK/],
-    ["files of messages", "create policy \"Avatars\" on storage.objects for select to anon using (bucket_id = 'avatars')", /^PROTECTED/]
+    ["files of messages", "create policy \"Avatars\" on storage.objects for select to anon using (bucket_id = 'avatars')", /^PROTECTED/],
+    ["files of policies", "update storage.buckets set public = true", /^OPEN/],
+    ["files of policies", "alter policy \"Agents use only their own policy files\" on storage.objects using (bucket_id = 'policy-files')", /^CHECK/],
+    ["files of policies", "alter policy \"Agents use only their own message files\" on storage.objects using (bucket_id = 'message-files')", /^PROTECTED/],
+    ["files of policies", 'create policy "All files" on storage.objects for select to anon using (true)', /^CHECK/]
   ])("reports about %s after: %s", async (name, change, expected) => {
     await db.exec("begin");
     try {
@@ -180,6 +184,6 @@ describe.each([
     expect(await asB("select name from storage.objects")).toEqual([]);
     expect(await publicKey("select name from storage.objects")).toEqual([]);
     expect(await asA("select name from storage.objects")).toEqual([{ name: `${agentA}/one` }]);
-    expect(await admin("select public from storage.buckets")).toEqual([{ public: false }]);
+    expect(await admin("select public from storage.buckets")).toEqual([{ public: false }, { public: false }]);
   });
 });

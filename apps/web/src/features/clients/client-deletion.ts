@@ -10,6 +10,8 @@ export type ClientContents = {
   received: number;
   reminders: number;
   permissions: number;
+  /** Policy documents. */
+  files: number;
 };
 
 /** Null when there is no such client. */
