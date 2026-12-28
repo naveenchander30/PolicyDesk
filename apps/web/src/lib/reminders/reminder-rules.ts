@@ -1,5 +1,5 @@
 import { amountOwed } from "@/features/payments/payment-status";
-import { addDays, dayInIndia, formatDate } from "@/lib/dates";
+import { addDays, dayInIndia, formatDate } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
 
 const DAYS_AHEAD = 7;

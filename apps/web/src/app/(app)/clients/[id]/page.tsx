@@ -4,7 +4,7 @@ import { fetchClient } from "@/features/clients/client.queries.server";
 import { fetchPoliciesByClient } from "@/features/policies/policy.queries.server";
 import { PolicyList } from "@/features/policies/policy-list";
 import { ClientPaymentSummary } from "@/features/clients/client-payment-summary";
-import { formatDate } from "@/lib/dates";
+import { formatDate } from "@policydesk/shared/dates";
 
 export default async function ClientDetailPage({
   params

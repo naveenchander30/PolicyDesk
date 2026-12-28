@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { fetchPolicy } from "@/features/policies/policy.queries.server";
 import { fetchPaymentsByPolicy } from "@/features/payments/payment.queries.server";
 import { PaymentList } from "@/features/payments/payment-list";
-import { formatDate } from "@/lib/dates";
+import { formatDate } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
 
 export default async function PolicyDetailPage({

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
-import { formatDate } from "@/lib/dates";
+import { formatDate } from "@policydesk/shared/dates";
 import { Client } from "./client.types";
 
 type SortKey = "name" | "created_at";

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { Button, HelperText, TextInput } from "react-native-paper";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
-import { dayInIndia, formatDate } from "@/lib/dates";
+import { dayInIndia, formatDate } from "@policydesk/shared/dates";
 import { FieldButton } from "./field-button";
 
 type Props = {

@@ -6,7 +6,7 @@ import { ChoiceField } from "@/components/choice-field";
 import { DateField, isDay } from "@/components/date-field";
 import { Form } from "@/components/form";
 import { Loaded, useLoad } from "@/components/load";
-import { dayInIndia } from "@/lib/dates";
+import { dayInIndia } from "@policydesk/shared/dates";
 import { AMOUNT_HELP, parseRupees } from "@policydesk/shared/money";
 import { newId } from "@/lib/new-id";
 import { fetchPolicies } from "@/features/policies/policy.queries";

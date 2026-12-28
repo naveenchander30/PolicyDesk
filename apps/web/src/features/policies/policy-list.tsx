@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { formatDate } from "@/lib/dates";
+import { formatDate } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
 import { PolicyWithDetails } from "./policy.types";
 

@@ -1,6 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchCount } from "@/lib/database";
-import { dayInIndia } from "@/lib/dates";
+import { dayInIndia } from "@policydesk/shared/dates";
 import { Payment, PaymentView, PaymentWithPolicy } from "./payment.types";
 
 const PAGE_SIZE = 50;

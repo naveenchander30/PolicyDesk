@@ -1,4 +1,4 @@
-import { dayInIndia } from "@/lib/dates";
+import { dayInIndia } from "@policydesk/shared/dates";
 
 export type PaymentState = "paid" | "overdue" | "pending";
 

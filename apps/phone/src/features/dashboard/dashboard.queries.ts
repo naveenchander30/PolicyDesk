@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import { dayInIndia, monthRange } from "@/lib/dates";
+import { dayInIndia, monthRange } from "@policydesk/shared/dates";
 
 // A request for nothing but the count gets no reason back when it fails, so this asks for one row as well.
 const rowsOf = (table: string) => supabase.from(table).select("id", { count: "exact" }).limit(1);

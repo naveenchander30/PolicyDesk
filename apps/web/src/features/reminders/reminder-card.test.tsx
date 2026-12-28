@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addDays, dayInIndia, formatDate } from "@/lib/dates";
+import { addDays, dayInIndia, formatDate } from "@policydesk/shared/dates";
 import { ReminderCard } from "./reminder-card";
 
 const refresh = vi.fn();

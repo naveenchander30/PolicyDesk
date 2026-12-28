@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import { dayInIndia } from "@/lib/dates";
+import { dayInIndia } from "@policydesk/shared/dates";
 import { fetchRows } from "@/features/fetch-rows";
 import { insertOnce } from "@/features/insert-once";
 import { Payment, PaymentInput, PaymentWithPolicy } from "./payment.types";

@@ -1,6 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchCount } from "@/lib/database";
-import { dayInIndia, monthRange } from "@/lib/dates";
+import { dayInIndia, monthRange } from "@policydesk/shared/dates";
 
 export type DashboardStats = {
   overduePayments: number;

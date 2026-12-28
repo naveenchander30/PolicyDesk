@@ -1,5 +1,5 @@
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
-import { dayInIndia } from "@/lib/dates";
+import { dayInIndia } from "@policydesk/shared/dates";
 import { insertOnce } from "@/lib/insert-once";
 import { Payment, PaymentInput } from "./payment.types";
 
