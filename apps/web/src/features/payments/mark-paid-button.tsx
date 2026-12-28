@@ -11,9 +11,18 @@ import { Payment } from "./payment.types";
 export interface MarkPaidButtonProps {
   payment: Payment;
   clientName: string;
+  /** Outlined, for payments that are not late yet. */
+  isQuiet?: boolean;
+  /** The id of the text that says which payment this is, for lists with many of these buttons. */
+  describedBy?: string;
+  /** Called when the button is pressed, before anything is saved. */
+  onStart?: () => void;
+  /** Called as soon as it is saved, before the page has been refreshed. */
+  onPaid?: () => void;
+  onUndone?: () => void;
 }
 
-export function MarkPaidButton({ payment, clientName }: MarkPaidButtonProps) {
+export function MarkPaidButton({ payment, clientName, isQuiet, describedBy, onStart, onPaid, onUndone }: MarkPaidButtonProps) {
   const router = useRouter();
   const { addToast } = useToast();
   // Stays true until the refreshed page is on screen, so the button cannot be pressed twice.
@@ -25,10 +34,12 @@ export function MarkPaidButton({ payment, clientName }: MarkPaidButtonProps) {
   const what = `${formatRupees(payment.amount_due)} from ${clientName}`;
 
   function handleMarkPaid() {
+    onStart?.();
     startSaving(async () => {
       try {
         const paidOn = await markPaymentPaid(payment);
         if (paidOn) {
+          onPaid?.();
           addToast(`Marked ${what} as paid.`, "success", { label: "Undo", onClick: () => handleUndo(paidOn) });
         } else {
           addToast(ALREADY_PAID, "info");
@@ -50,6 +61,7 @@ export function MarkPaidButton({ payment, clientName }: MarkPaidButtonProps) {
   async function handleUndo(paidOn: string) {
     try {
       if (await undoMarkPaid(payment, paidOn)) {
+        onUndone?.();
         addToast(`Undone. ${what} is unpaid again.`, "success");
       } else {
         addToast("Not undone, because this payment was changed in the meantime.", "info");
@@ -64,7 +76,12 @@ export function MarkPaidButton({ payment, clientName }: MarkPaidButtonProps) {
   }
 
   return (
-    <button onClick={handleMarkPaid} disabled={isSaving}>
+    <button
+      className={isQuiet ? "button button-secondary" : "button"}
+      onClick={handleMarkPaid}
+      disabled={isSaving}
+      aria-describedby={describedBy}
+    >
       {isSaving ? "Saving..." : "Mark paid"}
     </button>
   );

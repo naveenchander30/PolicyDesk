@@ -22,8 +22,8 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
         <button onClick={handleRetry} disabled={isRetrying}>
           {isRetrying ? "Trying again..." : "Try again"}
         </button>
-        {/* A full page load, so that it also works when the dashboard itself is what failed. */}
-        <a href="/dashboard" className="button-secondary">Go to the dashboard</a>
+        {/* A full page load, so that it also works when Today itself is what failed. */}
+        <a href="/dashboard" className="button-secondary">Go to Today</a>
       </div>
     </div>
   );

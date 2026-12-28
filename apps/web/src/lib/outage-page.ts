@@ -1,3 +1,5 @@
+import { THEME_CSS } from "@/lib/theme";
+
 // Sent by proxy.ts in place of a private page while Supabase does not answer.
 // It stands on its own, because a normal page would be cached and sent with a
 // success status. The empty link address loads the requested page once more.
@@ -8,11 +10,12 @@ export const OUTAGE_PAGE = `<!doctype html>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Could not reach the server - PolicyDesk</title>
     <style>
-      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b1326; color: #dae2fd; font: 16px/1.5 system-ui, sans-serif; }
+      ${THEME_CSS}
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--ground); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
       main { max-width: 26rem; padding: 24px; }
-      h1 { margin: 0 0 8px; font-size: 24px; }
-      p { margin: 0 0 20px; color: #c2c6d6; }
-      a { display: inline-block; padding: 10px 18px; border-radius: 8px; background: #adc6ff; color: #002e6a; font-weight: 700; text-decoration: none; }
+      h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -0.03em; line-height: 1.1; }
+      p { margin: 0 0 20px; color: var(--dim); }
+      a { display: inline-block; padding: 11px 18px; background: var(--text); color: var(--ground); font-weight: 700; text-decoration: none; }
     </style>
   </head>
   <body>

@@ -80,7 +80,6 @@ export function AuthForm() {
   return (
     <form className="auth-form" method="post" onSubmit={handleSubmit} noValidate>
       <div>
-        <p className="eyebrow">PolicyDesk</p>
         <h1>Log in</h1>
         <p>Access your client book and payment dashboard.</p>
       </div>
@@ -98,11 +97,11 @@ export function AuthForm() {
           type="email"
           value={email}
           disabled={isLoading}
-          className={emailError ? "field-error-border" : ""}
           aria-invalid={!!emailError}
+          aria-describedby={emailError ? "email-error" : undefined}
         />
       </label>
-      {emailError ? <p className="field-error">{emailError}</p> : null}
+      {emailError ? <p id="email-error" className="field-error">{emailError}</p> : null}
 
       <label>
         <span>Password</span>
@@ -114,20 +113,14 @@ export function AuthForm() {
           type="password"
           value={password}
           disabled={isLoading}
-          className={passwordError ? "field-error-border" : ""}
           aria-invalid={!!passwordError}
+          aria-describedby={passwordError ? "password-error" : undefined}
         />
       </label>
-      {passwordError ? <p className="field-error">{passwordError}</p> : null}
+      {passwordError ? <p id="password-error" className="field-error">{passwordError}</p> : null}
 
-      <button type="submit" disabled={isLoading} className={isSuccess ? "btn-success" : ""}>
-        {isLoading ? (
-          <span className="btn-spinner" />
-        ) : isSuccess ? (
-          <span>&#10003; Logged in</span>
-        ) : (
-          "Log in"
-        )}
+      <button type="submit" disabled={isLoading} className="button">
+        {isLoading ? "Logging in..." : isSuccess ? "Logged in" : "Log in"}
       </button>
 
       <p className="auth-switch">

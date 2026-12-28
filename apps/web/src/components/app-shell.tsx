@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useCallback } from "react";
+import { Brand } from "@/components/brand";
+import { MoreMenu } from "@/components/more-menu";
 import { useToast } from "@/components/toast-context";
 import { OpenQuestions } from "@/features/messages/open-questions";
 import { ChatVersion } from "@/features/messages/use-message-states";
@@ -16,12 +18,17 @@ type AppShellProps = {
   openQuestions?: OpenQuestion[];
 };
 
+// On a phone these, and "More", are the tabs at the bottom of the screen. Five fit there.
 const navLinks = [
-  { href: "/dashboard", label: "Dashboard" },
+  { href: "/dashboard", label: "Today" },
   { href: "/clients", label: "Clients" },
   { href: "/policies", label: "Policies" },
   { href: "/payments", label: "Payments" },
   { href: "/messages", label: "Messages" },
+];
+
+// Pages that are rarely needed.
+const moreLinks = [
   { href: "/insurance-types", label: "Insurance Types" },
   { href: "/settings", label: "Settings" },
 ];
@@ -52,41 +59,42 @@ export function AppShell({ children, openQuestions = [] }: AppShellProps) {
     router.refresh();
   }, [router, addToast]);
 
+  const toLink = ({ href, label }: { href: string; label: string }) => (
+    <Link key={href} href={href} aria-current={isActive(href) ? "page" : undefined}>
+      {label}
+      {href === "/messages" && unread > 0 && (
+        <span className="count">
+          {unread}<span className="visually-hidden"> unread</span>
+        </span>
+      )}
+    </Link>
+  );
+
   return (
-    <div className="app-shell">
-      <aside className="app-sidebar">
-        <Link className="app-brand" href="/dashboard">
-          PolicyDesk
+    <>
+      <a href="#main" className="skip-link">Skip to the page</a>
+      <header className="app-bar stage">
+        <Link className="brand" href="/dashboard">
+          <Brand />
         </Link>
-        <span className="app-brand-sub">Agency Management</span>
 
         <nav aria-label="Main navigation">
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={isActive(link.href) ? "active" : ""}
-            >
-              {link.label}
-              {link.href === "/messages" && unread > 0 && (
-                <span className="count">
-                  {unread}<span className="visually-hidden"> unread</span>
-                </span>
-              )}
-            </Link>
-          ))}
+          {navLinks.map(toLink)}
+          <MoreMenu isActive={moreLinks.some(({ href }) => isActive(href))}>
+            {moreLinks.map(toLink)}
+            <button onClick={handleSignOut}>Sign out</button>
+          </MoreMenu>
         </nav>
 
-        <div className="sidebar-actions">
-          <button className="logout" onClick={handleSignOut}>
-            Sign out
-          </button>
+        <div className="app-bar-actions">
+          <Link href="/clients?find" className="button button-secondary find">Find</Link>
+          <Link href="/clients/new" className="button">Add client</Link>
         </div>
-      </aside>
-      <main className="app-main">
+      </header>
+      <main id="main" className="app-main" tabIndex={-1}>
         <OpenQuestions questions={openQuestions} />
         <ChatVersion value={chat}>{children}</ChatVersion>
       </main>
-    </div>
+    </>
   );
 }

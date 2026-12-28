@@ -107,6 +107,7 @@ test("signing out ends access, also with the Back button", async ({ page, contex
   await page.getByRole("link", { name: "Policies", exact: true }).click();
   await expect(page).toHaveURL("/policies");
 
+  await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login/);
   expect(await context.cookies()).toEqual([]);

@@ -20,9 +20,8 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
   if (total === 0) {
     return (
       <div className="empty-state">
-        <div className="empty-icon">💳</div>
         <p>{EMPTY_TEXT[view]} Payments are added from a policy&apos;s page.</p>
-        <Link href="/policies">View Policies</Link>
+        <Link href="/policies" className="button">View Policies</Link>
       </div>
     );
   }
@@ -70,7 +69,7 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
                     <td data-label="Paid On">{formatDate(payment.paid_on)}</td>
                   ) : (
                     <td className="actions">
-                      <MarkPaidButton payment={payment} clientName={client.name} />
+                      <MarkPaidButton payment={payment} clientName={client.name} isQuiet={state !== "overdue"} />
                       <OwnMessageButton client={client} payments={paymentsToMention(policy, [payment])} />
                     </td>
                   )}

@@ -1,3 +1,3 @@
-export default function Loading() {
-  return <p role="status">Loading...</p>;
-}
+import { Loading } from "@/components/loading";
+
+export default Loading;

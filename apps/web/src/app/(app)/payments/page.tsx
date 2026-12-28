@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { Loading } from "@/components/loading";
 import { PaymentResults } from "@/features/payments/payment-results";
 import { PaymentView } from "@/features/payments/payment.types";
 
@@ -34,7 +35,7 @@ export default async function PaymentsPage({
       </nav>
 
       {/* With a new key, another view or page shows "Loading..." instead of leaving the old rows on screen. */}
-      <Suspense key={`${view} ${page}`} fallback={<p role="status">Loading...</p>}>
+      <Suspense key={`${view} ${page}`} fallback={<Loading />}>
         <PaymentResults view={view} page={page} />
       </Suspense>
     </div>

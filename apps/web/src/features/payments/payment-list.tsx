@@ -58,7 +58,7 @@ export function PaymentList({ payments, policy }: PaymentListProps) {
                     <span className={`payment-status status-${state}`}>{state}</span>
                   </td>
                   <td className="actions">
-                    <MarkPaidButton payment={payment} clientName={client.name} />
+                    <MarkPaidButton payment={payment} clientName={client.name} isQuiet={state !== "overdue"} />
                     {state !== "paid" && (
                       <OwnMessageButton client={client} payments={paymentsToMention(policy, [payment])} />
                     )}

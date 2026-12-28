@@ -31,6 +31,7 @@ async function measure(page: Page, path: string) {
     const edges = {
       left: Math.min(...boxes.map((box) => box.left)),
       right: Math.max(...boxes.map((box) => box.right)),
+      top: Math.min(...boxes.map((box) => box.top)),
       screen: document.documentElement.clientWidth
     };
     window.scrollTo(10_000, 0);
@@ -48,15 +49,16 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const width of [1024, 1280, 1920]) {
-  test(`at ${width} px the content fills the space right of the sidebar`, async ({ page }) => {
+  test(`at ${width} px the content fills the space below the menu`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
 
     for (const path of [...MAIN_PAGES, ...OTHER_PAGES]) {
-      const { left, right, screen, scrollsSidewaysBy } = await measure(page, path);
-      const sidebar = (await page.getByRole("complementary").boundingBox())!;
+      const { left, right, top, screen, scrollsSidewaysBy } = await measure(page, path);
+      const menu = (await page.getByRole("banner").boundingBox())!;
 
-      expect.soft(left, `${path}: left edge`).toBeGreaterThanOrEqual(sidebar.x + sidebar.width);
-      expect.soft(left, `${path}: left edge`).toBeLessThanOrEqual(sidebar.x + sidebar.width + GAP);
+      expect.soft(menu.height, `${path}: height of the menu`).toBeLessThanOrEqual(80);
+      expect.soft(top, `${path}: top edge`).toBeGreaterThanOrEqual(menu.y + menu.height);
+      expect.soft(left, `${path}: left edge`).toBeLessThanOrEqual(GAP);
       expect.soft(scrollsSidewaysBy, `${path}: scrolls sideways`).toBe(0);
       // Forms are narrower on purpose.
       if (MAIN_PAGES.includes(path)) {
@@ -73,10 +75,11 @@ for (const width of [360, 390, 820]) {
     for (const path of [...MAIN_PAGES, ...OTHER_PAGES]) {
       const { left, right, screen, scrollsSidewaysBy } = await measure(page, path);
 
-      // The menu is a low bar on top here, which leaves the screen to the content.
-      const menu = (await page.getByRole("complementary").boundingBox())!;
+      // Together, the bar on top and the tabs at the bottom of a phone leave most of the screen to the content.
+      const bar = (await page.getByRole("banner").boundingBox())!;
+      const links = (await page.getByRole("navigation", { name: "Main navigation" }).boundingBox())!;
 
-      expect.soft(menu.height, `${path}: height of the menu`).toBeLessThanOrEqual(110);
+      expect.soft(bar.height + (width < 700 ? links.height : 0), `${path}: height of the menu`).toBeLessThanOrEqual(125);
       expect.soft(left, `${path}: left edge`).toBeLessThanOrEqual(GAP);
       expect.soft(scrollsSidewaysBy, `${path}: scrolls sideways`).toBe(0);
       if (MAIN_PAGES.includes(path)) {
@@ -85,3 +88,33 @@ for (const width of [360, 390, 820]) {
     }
   });
 }
+
+test("on a phone the menu is at the bottom, and the end of a page can be scrolled above it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+  const menu = page.getByRole("navigation", { name: "Main navigation" });
+  const box = (await menu.boundingBox())!;
+  expect(box.y + box.height).toBe(844);
+
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const end = await page.evaluate(() => {
+    const texts = [...document.querySelectorAll("main p, main button, main li")];
+    return Math.max(...texts.map((element) => element.getBoundingClientRect()).filter((b) => b.height > 0).map((b) => b.bottom));
+  });
+  expect(end).toBeLessThanOrEqual(box.y);
+});
+
+test("no page asks another server for its fonts", async ({ page }) => {
+  const elsewhere: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).hostname !== "localhost") elsewhere.push(request.url());
+  });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+  expect(elsewhere).toEqual([]);
+  const loaded = await page.evaluate(async () => [...(await document.fonts.ready)].filter((font) => font.status === "loaded").length);
+  expect(loaded).toBeGreaterThanOrEqual(4);
+});

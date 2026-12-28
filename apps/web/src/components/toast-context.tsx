@@ -85,12 +85,13 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
 
   return (
     <div className={`toast toast-${type}${exiting ? " toast-exit" : ""}`}>
-      <span className="toast-icon" aria-hidden="true">
-        {type === "success" ? "✅" : type === "error" ? "❌" : "ℹ️"}
-      </span>
+      {/* The ring of a rosette: closed when something worked, open when it did not. */}
+      <svg className="toast-mark" viewBox="0 0 20 20" aria-hidden="true">
+        <path d={type === "error" ? "M14 3.1a8 8 0 1 1-8 0" : "M10 2a8 8 0 1 1 0 16a8 8 0 1 1 0-16z"} />
+      </svg>
       <span className="toast-message">{message}</span>
       {action && (
-        <button className="toast-action" onClick={handleAction} disabled={isBusy}>
+        <button className="button toast-action" onClick={handleAction} disabled={isBusy}>
           {action.label}
         </button>
       )}

@@ -10,6 +10,8 @@ type SortDir = "asc" | "desc";
 
 interface ClientListProps {
   clients: Client[];
+  /** Puts the cursor into the search box, for agents who came here to find someone. */
+  startsWithSearch?: boolean;
 }
 
 const PAGE_SIZE = 10;
@@ -26,12 +28,13 @@ function matches(client: Client, search: string): boolean {
   return digits !== "" && digitsOf(client.phone).includes(digits);
 }
 
-export function ClientList({ clients }: ClientListProps) {
+export function ClientList({ clients, startsWithSearch }: ClientListProps) {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [page, setPage] = useState(0);
+  const searchRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
@@ -39,6 +42,10 @@ export function ClientList({ clients }: ClientListProps) {
     debounceRef.current = setTimeout(() => setDebouncedSearch(search), 300);
     return () => clearTimeout(debounceRef.current);
   }, [search]);
+
+  useEffect(() => {
+    if (startsWithSearch) searchRef.current?.focus();
+  }, [startsWithSearch]);
 
   const toggleSort = useCallback((key: SortKey) => {
     if (sortKey === key) {
@@ -77,6 +84,7 @@ export function ClientList({ clients }: ClientListProps) {
       <div className="list-toolbar">
         <div className="search-wrapper">
           <input
+            ref={searchRef}
             type="search"
             placeholder="Search clients..."
             aria-label="Search clients"
@@ -102,7 +110,6 @@ export function ClientList({ clients }: ClientListProps) {
 
       {paged.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-icon">📂</div>
           <p>{debouncedSearch ? "No clients match your search" : "No clients yet"}</p>
         </div>
       ) : (

@@ -26,6 +26,11 @@ function renderShell() {
   );
 }
 
+async function signOutFromMenu() {
+  await userEvent.click(screen.getByRole("button", { name: "More" }));
+  await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+}
+
 describe("AppShell", () => {
   beforeEach(() => {
     push.mockReset();
@@ -36,23 +41,49 @@ describe("AppShell", () => {
     renderShell();
 
     expect(screen.getByText("PolicyDesk")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute(
       "href",
       "/dashboard"
     );
     expect(screen.getByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
   });
 
+  it("says which page is open", () => {
+    renderShell();
+
+    expect(screen.getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Clients" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("keeps rarely needed pages in a menu that Escape and a click elsewhere close", async () => {
+    renderShell();
+    const more = screen.getByRole("button", { name: "More" });
+    expect(screen.queryByRole("link", { name: "Insurance Types" })).not.toBeInTheDocument();
+
+    await userEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: "Insurance Types" })).toHaveAttribute("href", "/insurance-types");
+
+    await userEvent.tab();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("link", { name: "Insurance Types" })).not.toBeInTheDocument();
+    expect(more).toHaveFocus();
+
+    await userEvent.click(more);
+    await userEvent.click(screen.getByRole("heading", { name: "Dashboard" }));
+    expect(more).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("goes to the login page after signing out", async () => {
     renderShell();
-    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await signOutFromMenu();
 
     expect(push).toHaveBeenCalledWith("/login");
   });
 
   it("signs out this browser only", async () => {
     renderShell();
-    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await signOutFromMenu();
 
     expect(signOut).toHaveBeenCalledWith({ scope: "local" });
   });
@@ -60,7 +91,7 @@ describe("AppShell", () => {
   it("says so when signing out failed", async () => {
     signOut.mockResolvedValue({ error: { message: "Failed to fetch" } });
     renderShell();
-    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await signOutFromMenu();
 
     expect(await screen.findByText(/could not sign you out/i)).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
