@@ -27,10 +27,10 @@ describe("ClientPaymentSummary", () => {
     render(
       <ClientPaymentSummary
         policies={[
-          policy("POL-001", "Motor", [{ status: "pending", amount_due: 15000, amount_paid: 5000 }]),
+          policy("POL-001", "Motor", [{ id: "1", status: "pending", amount_due: 15000, amount_paid: 5000 }]),
           policy("POL-042", "Health", [
-            { status: "pending", amount_due: 20000, amount_paid: 5000 },
-            { status: "paid", amount_due: 10000, amount_paid: 10000 }
+            { id: "2", status: "pending", amount_due: 20000, amount_paid: 5000 },
+            { id: "3", status: "paid", amount_due: 10000, amount_paid: 10000 }
           ])
         ]}
       />
@@ -46,7 +46,7 @@ describe("ClientPaymentSummary", () => {
   it("owes nothing for a payment marked as paid, whatever amount was recorded", () => {
     render(
       <ClientPaymentSummary
-        policies={[policy("POL-001", "Motor", [{ status: "paid", amount_due: 15000, amount_paid: 0 }])]}
+        policies={[policy("POL-001", "Motor", [{ id: "4", status: "paid", amount_due: 15000, amount_paid: 0 }])]}
       />
     );
 

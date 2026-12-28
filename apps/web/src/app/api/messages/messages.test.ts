@@ -1,0 +1,462 @@
+// @vitest-environment node
+
+// The routes, the queries, the database with its access rules, and a stand-in
+// for WhatsApp. Only the network between them is replaced.
+
+import { createHmac, randomUUID } from "node:crypto";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DELETE as disconnect, POST as connect } from "@/app/api/settings/whatsapp/route";
+import { POST as testConnection } from "@/app/api/settings/whatsapp/test/route";
+import { POST as sendReminders } from "@/app/api/reminders/send/route";
+import { fetchReminderPlan } from "@/lib/reminders/send-reminders";
+import { addDays, dayInIndia } from "@policydesk/shared/dates";
+import { verifyToken } from "@/lib/whatsapp/secrets";
+import { APP, ask, connectionForm, startChatApp } from "@/test/chat-app";
+import { DEMO } from "../../../../demo/whatsapp";
+import { DELETE as deleteConversation } from "./conversations/[id]/route";
+import { POST as startConversation } from "./conversations/route";
+import { GET as openFile } from "./files/[id]/route";
+import { POST as saveFiles } from "./files/route";
+import { PATCH as answerOwn, POST as recordOwn } from "./own/route";
+import { POST as send } from "./send/route";
+import { GET as listTemplates } from "./templates/route";
+
+vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => app.session }));
+const app = await startChatApp();
+afterAll(() => app.db.close());
+
+const ASHA = "919876543210";
+const PDF = Buffer.from("%PDF-1.4 test");
+const HOUR = 60 * 60 * 1000;
+const of = (id: string) => ({ params: Promise.resolve({ id }) });
+
+let asha: string;
+
+beforeEach(async () => {
+  asha = await app.reset();
+});
+
+afterEach(async () => {
+  await app.standIn.settled();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+async function setUp() {
+  expect((await connect(ask("POST", connectionForm))).status).toBe(200);
+  const [{ webhook_id }] = await app.asA("select webhook_id from channel_connections");
+  const address = `${APP}/api/webhooks/whatsapp/${webhook_id}`;
+  expect(await app.standIn.setWebhook(address, verifyToken(webhook_id as string))).toBe(true);
+  return { address, webhookId: webhook_id as string };
+}
+
+const talks = () => app.asA("select * from conversation_overview order by last_message_at desc nulls last");
+const messages = () => app.asA("select * from messages order by created_at, sent_at");
+const allow = (allowed = true) =>
+  app.asA(
+    "insert into message_permissions (client_id, allowed, source, recorded_at) values ($1, $2, 'in_person', now() - interval '1 hour')",
+    [asha, allowed]
+  );
+
+/** Asha writes, and her conversation is returned. */
+async function ashaWrites(facts: object = {}) {
+  await app.standIn.writeAs({ from: ASHA, name: "Asha", text: "Hello", ...facts });
+  return (await talks())[0].id as string;
+}
+
+async function reply(conversationId: string, content: object, id: string = randomUUID()) {
+  const response = await send(ask("POST", { id, conversationId, ...content }));
+  return { status: response.status, body: await response.json() };
+}
+
+const reminderTemplate = (values: string[]) => ({ template: { name: "payment_reminder_detail", language: "en", values } });
+
+describe("connecting a number", () => {
+  it("checks everything with WhatsApp and keeps the secrets unreadable", async () => {
+    const response = await connect(ask("POST", connectionForm));
+    const text = await response.text();
+    expect(JSON.parse(text)).toEqual({ name: "Demo Insurance", number: DEMO.phone, quality: "GREEN", warnings: [] });
+    expect(text).not.toContain(DEMO.accessToken);
+    expect(app.asked).toContain(`POST /v27.0/${DEMO.accountId}/subscribed_apps`);
+
+    const { rows } = await app.db.query("select * from channel_secrets");
+    expect(rows).toHaveLength(1);
+    expect(JSON.stringify(rows)).not.toContain(DEMO.accessToken);
+    expect(JSON.stringify(rows)).not.toContain(DEMO.appSecret);
+  });
+
+  it.each([
+    [{ numberId: "+91 80000 00001" }, /only digits/],
+    [{ accountId: `${DEMO.accountId}/x` }, /only digits/],
+    [{ accessToken: "wrong-token-that-is-long-enough" }, /refused the access token/],
+    [{ appSecret: "short" }, /32 characters/],
+    [{ numberId: "999999999999999" }, /no number with this phone number ID/],
+    [{ accessToken: "" }, /Enter the access token/]
+  ])("saves nothing with %j", async (change, reason) => {
+    const response = await connect(ask("POST", { ...connectionForm, ...change }));
+    expect(response.status).toBe(422);
+    expect((await response.json()).error).toMatch(reason);
+    expect(await app.asA("select id from channel_connections")).toEqual([]);
+  });
+
+  it("needs the server's secret key", async () => {
+    vi.stubEnv("POLICYDESK_SECRET_KEY", "");
+    expect((await (await connect(ask("POST", connectionForm))).json()).error).toMatch(/POLICYDESK_SECRET_KEY/);
+    expect(app.asked).toEqual([]);
+  });
+
+  it("keeps saved secrets and the address when only the number is saved again", async () => {
+    const { webhookId } = await setUp();
+    expect((await connect(ask("POST", { ...connectionForm, accessToken: "", appSecret: "" }))).status).toBe(200);
+    expect(await app.asA("select webhook_id from channel_connections")).toEqual([{ webhook_id: webhookId }]);
+    expect((await testConnection()).status).toBe(200);
+  });
+
+  it("shows a refused token until it works again", async () => {
+    await setUp();
+    const problem = async () => (await app.asA("select problem from channel_connections"))[0].problem;
+    app.whatsApp = async () => Response.json({ error: { code: 190, message: "Expired" } }, { status: 401 });
+    expect((await testConnection()).status).toBe(422);
+    expect(await problem()).toMatch(/refused the access token/);
+    app.whatsApp = null;
+    expect((await testConnection()).status).toBe(200);
+    expect(await problem()).toBeNull();
+  });
+
+  it("forgets the secrets but keeps conversations when disconnected", async () => {
+    await setUp();
+    await ashaWrites();
+    expect((await disconnect()).status).toBe(204);
+    expect((await app.db.query("select * from channel_secrets")).rows).toEqual([]);
+    expect(await talks()).toHaveLength(1);
+    expect((await app.standIn.writeAs({ from: ASHA, text: "Still there?" }))!.status).toBe(404);
+    expect((await listTemplates()).status).toBe(409);
+  });
+});
+
+describe("the webhook", () => {
+  it("answers Meta's check only with the right token", async () => {
+    const { address } = await setUp();
+    expect(await app.standIn.setWebhook(address, "wrong")).toBe(false);
+    expect((await app.webhookRoute(new Request(`${APP}/api/webhooks/whatsapp/unknown`))).status).toBe(404);
+    expect((await app.asA("select webhook_confirmed_at from channel_connections"))[0].webhook_confirmed_at).not.toBeNull();
+  });
+
+  const signed = (address: string, body: string, secret = DEMO.appSecret) =>
+    new Request(address, {
+      method: "POST",
+      body,
+      headers: { "x-hub-signature-256": `sha256=${createHmac("sha256", secret).update(body).digest("hex")}` }
+    });
+  const delivery = (value: object, numberId = DEMO.numberId) => JSON.stringify({
+    object: "whatsapp_business_account",
+    entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: numberId }, ...value } }] }]
+  });
+  const text = (id: string, body = "Hello") => ({ from: ASHA, id, timestamp: "1766383200", type: "text", text: { body } });
+
+  it("refuses a wrong, missing or borrowed signature, and says so in Settings", async () => {
+    const { address } = await setUp();
+    const body = delivery({ messages: [text("wamid.1")] });
+    for (const request of [
+      signed(address, body, "f".repeat(32)),
+      new Request(address, { method: "POST", body }),
+      new Request(address, { method: "POST", body: `${body} `, headers: signed(address, body).headers })
+    ]) {
+      expect((await app.webhookRoute(request)).status).toBe(401);
+    }
+    expect(await messages()).toEqual([]);
+    expect((await app.asA("select problem from channel_connections"))[0].problem).toMatch(/app secret/);
+
+    expect((await app.webhookRoute(signed(address, body))).status).toBe(200);
+    expect((await app.asA("select problem from channel_connections"))[0].problem).toBeNull();
+  });
+
+  it("records a repeated delivery once", async () => {
+    const { address } = await setUp();
+    const body = delivery({ messages: [text("wamid.1")] });
+    for (let i = 0; i < 3; i++) expect((await app.webhookRoute(signed(address, body))).status).toBe(200);
+    expect(await messages()).toHaveLength(1);
+    expect((await talks())[0]).toMatchObject({ unread_count: 1, client_id: asha });
+  });
+
+  it("keeps two agents apart, also when both have the same app secret", async () => {
+    const { address } = await setUp();
+    app.signIn("b");
+    expect((await connect(ask("POST", connectionForm))).status).toBe(200);
+    await app.webhookRoute(signed(address, delivery({ messages: [text("wamid.1")] })));
+
+    expect(await app.asA("select body from messages")).toHaveLength(1);
+    expect(await app.asB("select body from messages")).toEqual([]);
+    const [{ id }] = await talks();
+    expect((await reply(id as string, { text: "Hi" })).body.error).toMatch(/does not exist/);
+    expect((await deleteConversation(ask("DELETE"), of(id as string))).status).toBe(204);
+    expect(await talks()).toHaveLength(1);
+  });
+
+  it("ignores news about another number", async () => {
+    const { address } = await setUp();
+    expect((await app.webhookRoute(signed(address, delivery({ messages: [text("wamid.1")] }, "1234567")))).status).toBe(200);
+    expect(await messages()).toEqual([]);
+  });
+
+  it("takes 1,000 updates at once", async () => {
+    const { address } = await setUp();
+    const all = Array.from({ length: 1000 }, (_, i) => text(`wamid.${i}`, `Message ${i}`));
+    expect((await app.webhookRoute(signed(address, delivery({ messages: all })))).status).toBe(200);
+    expect((await app.asA("select count(*)::int as n from messages"))[0].n).toBe(1000);
+  }, 30_000);
+
+  it("refuses more than Meta ever sends, and asks for a repeat while the database is down", async () => {
+    const { address } = await setUp();
+    expect((await app.webhookRoute(signed(address, " ".repeat(4 * 1024 * 1024 + 1)))).status).toBe(413);
+
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    app.database = () => Response.json({ message: "The database is down." }, { status: 500 });
+    const body = delivery({ messages: [text("wamid.1", "A private word")] });
+    expect((await app.webhookRoute(signed(address, body))).status).toBe(503);
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/private word|demo-access-token/);
+
+    app.database = null;
+    expect((await app.webhookRoute(signed(address, body))).status).toBe(200);
+    expect(await messages()).toHaveLength(1);
+  });
+});
+
+describe("replying", () => {
+  beforeEach(async () => {
+    await setUp();
+  });
+
+  it("sends a free text within 24 hours and follows what becomes of it", async () => {
+    const talk = await ashaWrites();
+    expect(await reply(talk, { text: " Good morning " })).toEqual({ status: 200, body: { status: "sent" } });
+    await app.standIn.settled();
+    expect(app.standIn.sent).toEqual([expect.objectContaining({ to: ASHA, text: "Good morning" })]);
+    expect((await messages())[1]).toMatchObject({ body: "Good morning", status: "read", problem: null });
+    expect((await talks())[0].needs_reply).toBe(false);
+  });
+
+  it("refuses a free text after 24 hours, and to someone who never wrote", async () => {
+    const talk = await ashaWrites({ at: new Date(Date.now() - 24 * HOUR - 1000) });
+    expect(await reply(talk, { text: "Hi" })).toEqual({ status: 409, body: { error: expect.stringMatching(/24 hours/) } });
+    expect(app.standIn.sent).toEqual([]);
+    expect(await messages()).toHaveLength(1);
+  });
+
+  it("sends a template later, but only with a recorded permission", async () => {
+    const talk = await ashaWrites({ at: new Date(Date.now() - 48 * HOUR) });
+    const content = reminderTemplate(["Asha", "Motor policy: ₹12,000"]);
+    expect((await reply(talk, content)).body.error).toMatch(/not recorded that this client agreed/);
+    await allow();
+    expect((await reply(talk, content)).body).toEqual({ status: "sent" });
+    const body = "Hello Asha, this is a reminder about your insurance payment. Motor policy: ₹12,000. If you have already paid, please tell me.";
+    expect(app.standIn.sent[0].text).toBe(body);
+    expect((await messages())[1]).toMatchObject({ kind: "template", template_name: "payment_reminder_detail", body });
+  });
+
+  it("sends no template after STOP, until the client writes START", async () => {
+    await allow();
+    // WhatsApp's times have whole seconds, so these must not fall into the same one.
+    await app.standIn.writeAs({ from: ASHA, text: "STOP", at: new Date(Date.now() - 60_000) });
+    const talk = (await talks())[0].id as string;
+    expect((await reply(talk, reminderTemplate(["Asha", "x"]))).body.error).toMatch(/asked not to be messaged/);
+    await app.standIn.writeAs({ from: ASHA, text: "start" });
+    expect((await reply(talk, reminderTemplate(["Asha", "x"]))).body).toEqual({ status: "sent" });
+  });
+
+  it.each([
+    ["an advertising one", { name: "festival_offer", language: "en", values: ["Asha"] }, /not approved/],
+    ["one that waits for approval", { name: "not_checked_yet", language: "en", values: ["Asha"] }, /not approved/],
+    ["one with an empty gap", { name: "document_request", language: "en", values: ["Asha", " "] }, /every gap/]
+  ])("refuses %s", async (_, template, reason) => {
+    await allow();
+    expect((await reply(await ashaWrites(), { template })).body.error).toMatch(reason);
+    expect(app.standIn.sent).toEqual([]);
+  });
+
+  it("asks which client it is when two have the number", async () => {
+    await app.asA("insert into clients (name, phone) values ('Ravi', '+91 98765 43210')");
+    const talk = await ashaWrites();
+    expect((await talks())[0]).toMatchObject({ client_id: null, client_matches: 2 });
+    expect((await reply(talk, reminderTemplate(["Asha", "x"]))).body.error).toMatch(/Several clients/);
+  });
+
+  it("sends once, however often the same message is asked for", async () => {
+    const talk = await ashaWrites();
+    const id = randomUUID();
+    const answers = await Promise.all([1, 2, 3].map(() => reply(talk, { text: "Once" }, id)));
+    expect(answers.map(({ body }) => body.status).sort()).toEqual(["repeated", "repeated", "sent"]);
+    expect(app.standIn.sent).toHaveLength(1);
+  });
+
+  it("is not sure after a lost answer, until WhatsApp reports the message", async () => {
+    const talk = await ashaWrites();
+    app.whatsApp = async (request) => {
+      await app.standIn.handle(request);
+      throw new DOMException("timeout", "TimeoutError");
+    };
+    const { body } = await reply(talk, { text: "Hi" });
+    expect(body).toEqual({ status: "unsure", problem: expect.stringMatching(/may still have arrived/) });
+    await app.standIn.settled();
+    expect((await messages())[1]).toMatchObject({ status: "read", problem: null });
+    expect(app.standIn.sent).toHaveLength(1);
+  });
+
+  it("says in plain words why a message did not arrive", async () => {
+    await app.standIn.writeAs({ from: "919800000000", text: "Hi" });
+    const talk = (await talks())[0].id as string;
+    expect((await reply(talk, { text: "Hello" })).body.status).toBe("sent");
+    await app.standIn.settled();
+    expect((await messages())[1]).toMatchObject({ status: "failed", problem: expect.stringMatching(/may not be on WhatsApp/) });
+    expect((await talks())[0].needs_reply).toBe(true);
+  });
+
+  it("sends nothing that cannot be recorded", async () => {
+    const talk = await ashaWrites();
+    app.database = (request) =>
+      request.method === "POST" && request.url.includes("/messages") ? Response.json({ message: "Full" }, { status: 500 }) : undefined;
+    expect((await reply(talk, { text: "Hi" })).body).toMatchObject({ status: "failed", problem: expect.stringMatching(/could not be recorded/) });
+    expect(app.standIn.sent).toEqual([]);
+  });
+
+  it("needs a signed-in agent", async () => {
+    app.signIn(null);
+    expect((await reply(randomUUID(), { text: "Hi" })).status).toBe(401);
+    for (const response of [
+      await connect(ask("POST", connectionForm)), await disconnect(), await testConnection(), await listTemplates(),
+      await saveFiles(), await openFile(ask("GET"), of(randomUUID())), await deleteConversation(ask("DELETE"), of(randomUUID())),
+      await startConversation(ask("POST", { clientId: asha })), await recordOwn(ask("POST", {})), await answerOwn(ask("PATCH", {}))
+    ]) expect(response.status).toBe(401);
+  });
+});
+
+describe("received files", () => {
+  beforeEach(async () => {
+    await setUp();
+  });
+  const fileId = async () => (await messages())[0].id as string;
+
+  it("are saved privately and opened without being run", async () => {
+    await ashaWrites({ text: "My RC", file: { kind: "document", type: "application/pdf", name: "../RC <b>.html", bytes: PDF } });
+    expect(await (await saveFiles()).json()).toEqual({ saved: 1 });
+    expect([...app.data.files.keys()]).toEqual([`${app.agentA}/${await fileId()}`]);
+
+    app.asked = [];
+    const file = await openFile(ask("GET"), of(await fileId()));
+    expect(Buffer.from(await file.arrayBuffer())).toEqual(PDF);
+    expect(app.asked).toEqual([]);
+    expect(file.headers.get("content-disposition")).toMatch(/^attachment; filename="[^"<>/]*\.pdf"/);
+    expect(file.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(file.headers.get("content-security-policy")).toContain("sandbox");
+
+    app.signIn("b");
+    expect((await openFile(ask("GET"), of(await fileId()))).status).toBe(404);
+  });
+
+  it("are refused when they are not what they claim, or could run code", async () => {
+    await ashaWrites({ file: { kind: "image", type: "image/png", bytes: Buffer.from("<script>alert(1)</script>") } });
+    const wrong = await openFile(ask("GET"), of(await fileId()));
+    expect(wrong.status).toBe(410);
+    expect((await messages())[0].problem).toMatch(/does not open this kind/);
+
+    await app.standIn.writeAs({ from: ASHA, file: { kind: "document", type: "text/html", bytes: Buffer.from("<h1>Hi</h1>") } });
+    const [, html] = await messages();
+    app.asked = [];
+    expect((await openFile(ask("GET"), of(html.id as string))).status).toBe(410);
+    expect(app.asked).toEqual([]);
+    expect(app.data.files.size).toBe(0);
+  });
+
+  it("can still be opened when there is no Storage", async () => {
+    await ashaWrites({ file: { kind: "document", type: "application/pdf", bytes: PDF } });
+    app.database = (request) => (request.url.includes("/storage/") ? Response.json({ message: "No Storage" }, { status: 404 }) : undefined);
+    expect(await (await saveFiles()).json()).toEqual({ saved: 0 });
+    expect((await openFile(ask("GET"), of(await fileId()))).status).toBe(200);
+  });
+
+  it("go away with their conversation, and the permission stays", async () => {
+    const talk = await ashaWrites({ file: { kind: "document", type: "application/pdf", bytes: PDF } });
+    await app.standIn.writeAs({ from: ASHA, text: "Stop" });
+    await saveFiles();
+    expect((await deleteConversation(ask("DELETE"), of(talk))).status).toBe(204);
+    expect(app.data.files.size).toBe(0);
+    expect(await messages()).toEqual([]);
+    expect(await app.asA("select allowed from client_permissions")).toEqual([{ allowed: false }]);
+  });
+});
+
+describe("messages from the agent's own WhatsApp", () => {
+  async function addPayment() {
+    const [{ id: type }] = await app.asA("insert into insurance_types (name) values ('Motor') returning id");
+    const [{ id: policy }] = await app.asA(
+      "insert into policies (client_id, insurance_type_id, policy_number) values ($1, $2, 'POL-1') returning id", [asha, type]
+    );
+    const [{ id }] = await app.asA(
+      "insert into payments (policy_id, amount_due, due_date) values ($1, 12000, $2) returning id", [policy, addDays(dayInIndia(), -1)]
+    );
+    return id as string;
+  }
+  const logs = () => app.asA("select status, payment_id, template_name from reminder_logs");
+
+  it("pause the reminder when they were sent, and not when they were not", async () => {
+    await allow();
+    const payment = await addPayment();
+    const due = async () => (await fetchReminderPlan(app.session)).due.length;
+    expect(await due()).toBe(1);
+
+    for (const sent of [false, true]) {
+      const id = randomUUID();
+      const message = { id, clientId: asha, text: "Hello Asha", paymentIds: [payment] };
+      expect((await recordOwn(ask("POST", message))).status).toBe(204);
+      expect((await recordOwn(ask("POST", message))).status).toBe(204);
+      expect(await logs()).toHaveLength(1);
+      expect(await due()).toBe(0);
+      expect((await answerOwn(ask("PATCH", { id, sent }))).status).toBe(204);
+      expect(await logs()).toEqual(sent ? [{ status: "sent", payment_id: payment, template_name: null }] : []);
+      expect(await due()).toBe(sent ? 0 : 1);
+    }
+    expect((await messages()).map(({ status }) => status)).toEqual(["reported"]);
+    expect(app.asked).toEqual([]);
+  });
+
+  it("are refused for a client who said stop, and for another agent's client", async () => {
+    await allow(false);
+    const message = { id: randomUUID(), clientId: asha, text: "Hi", paymentIds: [] };
+    expect((await recordOwn(ask("POST", message))).status).toBe(409);
+    app.signIn("b");
+    expect((await (await recordOwn(ask("POST", message))).json()).error).toMatch(/does not exist/);
+    expect(await messages()).toEqual([]);
+  });
+
+  it("share the log with reminders from the connected number", async () => {
+    await setUp();
+    await allow();
+    const payment = await addPayment();
+    const run = await (await sendReminders(ask("POST", { clientIds: [asha] }))).json();
+    expect(run).toEqual({ sent: 1, failed: [], skipped: 0 });
+    await app.standIn.settled();
+    expect(app.standIn.sent[0].text).toContain("Motor policy POL-1: ₹12,000 due");
+    expect(await logs()).toEqual([{ status: "sent", payment_id: payment, template_name: "payment_reminder_detail" }]);
+    expect((await messages())[0]).toMatchObject({ status: "read", kind: "template" });
+    expect(await (await sendReminders(ask("POST", { clientIds: [asha] }))).json()).toEqual({ sent: 0, failed: [], skipped: 1 });
+  });
+
+  it("let the client be reminded again when a reminder did not arrive", async () => {
+    await setUp();
+    await allow();
+    await addPayment();
+    await app.asA("update clients set phone = '98000 00000' where id = $1", [asha]);
+    await sendReminders(ask("POST", { clientIds: [asha] }));
+    await app.standIn.settled();
+    expect((await logs())[0].status).toBe("failed");
+    expect((await fetchReminderPlan(app.session)).due).toHaveLength(1);
+  });
+});
+
+it("starts one conversation per client", async () => {
+  const start = async () => (await (await startConversation(ask("POST", { clientId: asha }))).json()).id;
+  const id = await start();
+  expect(await start()).toBe(id);
+  expect(await talks()).toHaveLength(1);
+});

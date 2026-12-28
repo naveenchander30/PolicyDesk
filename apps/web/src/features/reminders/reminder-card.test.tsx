@@ -38,16 +38,21 @@ function payment(client: string, phone: string) {
 }
 
 let answerFromDatabase: () => Response;
+let isConnected: boolean;
+let permissions: { client_id: string; allowed: boolean }[];
 const answerFromRoute = vi.fn<(body: string) => Promise<Response>>();
 
 async function network(input: string | URL | Request, init?: RequestInit) {
   if (input === "/api/reminders/send") return answerFromRoute(String(init?.body));
+  const url = new Request(input, init).url;
+  if (url.includes("/channel_connections")) return Response.json(isConnected ? [{ id: "connection" }] : []);
+  if (url.includes("/client_permissions")) return Response.json(permissions);
   return answerFromDatabase();
 }
 
 beforeEach(() => {
-  vi.stubEnv("WHATSAPP_PHONE_NUMBER_ID", "phone-id");
-  vi.stubEnv("WHATSAPP_ACCESS_TOKEN", "token");
+  isConnected = true;
+  permissions = ["asha", "ravi", "john"].map((client_id) => ({ client_id, allowed: true }));
   vi.stubGlobal("fetch", network);
   refresh.mockReset();
   answerFromRoute.mockReset();
@@ -56,7 +61,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
@@ -67,7 +71,7 @@ describe("ReminderCard", () => {
     render(await ReminderCard());
 
     const [due, notPossible] = screen.getAllByRole("list");
-    expect(within(due).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    expect(within(due).getAllByRole("listitem").map((item) => item.firstChild!.textContent + item.textContent!.slice(4).split("Message")[0])).toEqual([
       `Asha +919876543210Motor policy POL-1: ₹12,000 due ${formatDate(yesterday)}`,
       `Ravi +919845012345Motor policy POL-1: ₹12,000 due ${formatDate(yesterday)}`
     ]);
@@ -122,12 +126,22 @@ describe("ReminderCard", () => {
     expect(screen.getByRole("button", { name: "Send 2 reminders" })).toBeEnabled();
   });
 
-  it("offers no button when WhatsApp is not set up", async () => {
-    vi.stubEnv("WHATSAPP_ACCESS_TOKEN", "");
+  it("offers the agent's own WhatsApp when no number is connected", async () => {
+    isConnected = false;
     render(await ReminderCard());
 
-    expect(screen.getByText(/WhatsApp is not set up on this server/)).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "connect a WhatsApp Business number" })).toHaveAttribute("href", "/settings");
+    expect(screen.getByRole("button", { name: "Message Asha on WhatsApp" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Send/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps clients without a recorded permission out of the reminders", async () => {
+    permissions = [{ client_id: "asha", allowed: true }];
+    render(await ReminderCard());
+
+    expect(screen.getByRole("button", { name: "Send 1 reminder" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Permission not recorded" })).toBeInTheDocument();
+    expect(screen.getByText("Record permission for 1 client")).toBeInTheDocument();
   });
 
   it("says so when nobody is due", async () => {

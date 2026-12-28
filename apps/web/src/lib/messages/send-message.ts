@@ -85,5 +85,3 @@ export async function conversationWith(supabase: SupabaseClient, phone: string):
   if (error) throw error;
   return data.id;
 }
-
-type SendAnswer = { status: MessageStatus | "repeated"; problem?: string };

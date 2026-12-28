@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { whatsAppNumber } from "@/lib/phone";
-import { planReminders, type ReminderPayment } from "./reminder-rules";
+import { planReminders as plan, type ReminderPayment } from "./reminder-rules";
 
 // 11:30 am on 22 December 2026 in India.
 const NOW = new Date("2026-12-22T06:00:00Z");
+
+/** Everyone agreed to messages, unless told otherwise. */
+function planReminders(payments: ReminderPayment[], now: Date, permissions: [string, boolean][] = []) {
+  const agreed = payments.map(({ policies }) => [policies.clients.id, true] as const);
+  return plan(payments, new Map([...agreed, ...permissions]), now);
+}
 
 let lastId = 0;
 
@@ -182,5 +188,28 @@ describe("planReminders", () => {
     expect(leftOut).toEqual([
       { clientId: "id-of-John", clientName: "John", reason: expect.stringContaining('"12345"') }
     ]);
+  });
+
+  it("leaves out clients who said stop, and offers to record a missing permission", () => {
+    const payments = [payment(), payment({ client: "Ravi", phone: "98450 12345" })];
+    const { due, leftOut } = plan(payments, new Map([["id-of-Asha", false]]), NOW);
+
+    expect(due).toEqual([]);
+    expect(leftOut).toEqual([
+      { clientId: "id-of-Asha", clientName: "Asha", reason: "This client asked not to be messaged." },
+      {
+        clientId: "id-of-Ravi",
+        clientName: "Ravi",
+        reason: expect.stringContaining("not recorded"),
+        needsPermission: { phone: "+919845012345", mentions: [expect.objectContaining({ owed: 12000 })] }
+      }
+    ]);
+  });
+
+  it("waits for the answer about a message in the agent's own WhatsApp", () => {
+    const opened = payment({ reminded: { status: "pending", at: "2026-12-22T05:00:00Z" } });
+    opened.reminder_logs[0].template_name = null;
+
+    expect(planReminders([opened], NOW).leftOut[0].reason).toMatch(/Say at the top of the page whether you sent it/);
   });
 });
