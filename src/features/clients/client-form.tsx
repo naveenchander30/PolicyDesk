@@ -55,7 +55,7 @@ export function ClientForm({ client }: ClientFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <form method="post" onSubmit={handleSubmit} noValidate>
       <h1>{client ? `Edit ${client.name}` : "Add Client"}</h1>
 
       {error && <p className="field-error" role="alert">{error}</p>}

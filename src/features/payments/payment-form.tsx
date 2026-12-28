@@ -48,7 +48,7 @@ export function PaymentForm({ policy }: PaymentFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <form method="post" onSubmit={handleSubmit} noValidate>
       <h1>Add Payment</h1>
       <p>
         {policy.clients.name}, {policy.insurance_types.name} {policy.policy_number}

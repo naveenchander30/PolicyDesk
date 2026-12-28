@@ -40,7 +40,7 @@ export function InsuranceTypeForm({ type }: InsuranceTypeFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <form method="post" onSubmit={handleSubmit} noValidate>
       <h1>{type ? `Edit ${type.name}` : "Add Insurance Type"}</h1>
 
       {error && <p className="field-error" role="alert">{error}</p>}
