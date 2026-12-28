@@ -1,5 +1,6 @@
 import { dayInIndia, daysBetween, formatDay } from "./dates";
 import { formatRupees } from "./money";
+import { PathWriter } from "./path-writer";
 
 // The ribbon is a band of fine lines that runs through the days. Where money falls due it swells, and its width is the
 // amount. Late money lies to the left of today. As with the rosette, this returns path data and words only.
@@ -34,12 +35,12 @@ export type Ribbon = {
 export type RibbonDays = { from: number; to: number };
 
 const LINES = 20;
-const UNITS_PER_DAY = 40;
+const UNITS_PER_DAY = 30;
 const HEIGHT = 200;
 // The thin band that is left where nothing is due, and the largest swelling, both from the middle outwards.
 const THREAD = 3;
 const LARGEST = 86;
-const STEP = 0.25;
+const STEPS_PER_DAY = 3;
 
 /**
  * The days a ribbon shows, counted from today. It reaches back to the oldest late payment, but not further than
@@ -105,30 +106,26 @@ function band(swells: Swell[], from: number, to: number, origin: number): string
     return THREAD + LARGEST * total ** 0.25;
   }
 
-  const steps = Math.round((to - from) / STEP);
+  const steps = (to - from) * STEPS_PER_DAY;
   const points = Array.from({ length: steps + 1 }, (_, i) => {
-    const at = from + i * STEP;
-    return { x: (at - origin) * UNITS_PER_DAY, at, half: halfWidth(at) };
+    const at = from + i / STEPS_PER_DAY;
+    return { at, half: halfWidth(at) };
   });
+  const step = UNITS_PER_DAY / STEPS_PER_DAY;
 
-  let d = "";
-  for (let line = 0; line < LINES; line++) {
+  return Array.from({ length: LINES }, (_, line) => {
     const phase = (Math.PI * line) / (LINES - 1);
     const y = points.map(({ at, half }) => HEIGHT / 2 + half * Math.cos(phase + at * 0.42));
     const slope = (i: number) => (y[Math.min(i + 1, steps)] - y[Math.max(i - 1, 0)]) / (i === 0 || i === steps ? 1 : 2);
-    const third = (STEP * UNITS_PER_DAY) / 3;
 
-    d += `M${round(points[0].x)} ${round(y[0])}`;
+    const path = new PathWriter((from - origin) * UNITS_PER_DAY, y[0]);
     for (let i = 1; i <= steps; i++) {
-      const [x0, x1] = [points[i - 1].x, points[i].x];
-      const start = i === 1 ? `C${round(x0 + third)} ${round(y[0] + slope(0) / 3)} ` : "S";
-      d += `${start}${round(x1 - third)} ${round(y[i] - slope(i) / 3)} ${round(x1)} ${round(y[i])}`;
+      const x = path.startX + i * step;
+      path.curveTo(x - (step * 2) / 3, y[i - 1] + slope(i - 1) / 3, x - step / 3, y[i] - slope(i) / 3, x, y[i]);
     }
-  }
-  return d;
+    return path.d;
+  }).join("");
 }
-
-const round = (number: number) => String(Math.round(number * 10) / 10);
 
 /** Names the days with the most money, as many as fit without running into each other or into "today". */
 function labels(visible: { day: string; amount: number; offset: number }[], { from, to }: RibbonDays) {

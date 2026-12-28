@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
+import { points } from "./test/path-points";
 import {
   currentPayment,
   dueInWords,
@@ -20,9 +21,6 @@ const open = (due_date: string | null) => ({
 const every = (days: number, times: number) => Array.from({ length: times }, (_, i) => paid(addDays("2020-01-31", i * days)));
 
 const facts = (changes: Partial<PolicyFacts> = {}): PolicyFacts => ({ years: 3, ring: "paid", daysLate: 0, ...changes });
-
-/** Every point that a path goes through, without the control points of its curves. */
-const points = (d: string) => [...d.matchAll(/(?:M|C\S+ \S+ \S+ \S+ )(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => [Number(x), Number(y)]);
 
 describe("yearsPaid", () => {
   it("counts one year for each yearly payment", () => {
@@ -96,7 +94,7 @@ describe("rosette", () => {
     const drawing = rosette(facts(), "Motor", 54);
     expect(drawing.gap).toBe(0);
     expect(ring(drawing).color).toBe("motor");
-    expect(ring(drawing).d).toMatch(/Z$/);
+    expect(ring(drawing).d).toMatch(/z$/);
   });
 
   it("leaves half of the ring open, in grey, while a payment is coming up", () => {
@@ -133,7 +131,7 @@ describe("rosette", () => {
   it("stays small enough for long lists, even after forty years", () => {
     const length = (years: number, size: number) =>
       rosette(facts({ years }), "Life", size).strokes.reduce((sum, { d }) => sum + d.length, 0);
-    expect(length(40, 54)).toBeLessThan(10_000);
+    expect(length(40, 54)).toBeLessThan(6_000);
     const { strokes } = rosette(facts({ years: 40 }), "Life", 270);
     // Lines may never be wider than the space between them.
     expect(strokes[0].width).toBeLessThan(62 / 120);

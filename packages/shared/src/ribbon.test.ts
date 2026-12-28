@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ribbon, ribbonDays, ribbonInWords, swelling, totalsByDay } from "./ribbon";
+import { points } from "./test/path-points";
 
 const TODAY = "2026-12-28";
 const range = { from: -10, to: 30 };
 
-const heights = (d: string) => [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)(?=[MS]|$)/g)].map(([, , y]) => Number(y));
+const heights = (d: string) => points(d).map(([, y]) => y);
 const spread = (d: string) => Math.max(...heights(d)) - Math.min(...heights(d));
 
 describe("totalsByDay", () => {
@@ -94,7 +95,7 @@ describe("ribbon", () => {
 
   it("is light enough to send with a page", () => {
     const { late, upcoming } = ribbon([{ day: "2027-01-05", amount: 1 }], { from: -30, to: 30 }, TODAY);
-    expect(late.length + upcoming.length).toBeLessThan(130_000);
+    expect(late.length + upcoming.length).toBeLessThan(80_000);
   });
 });
 

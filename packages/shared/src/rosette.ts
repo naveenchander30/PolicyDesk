@@ -1,6 +1,7 @@
 import { dayInIndia, daysBetween, formatDate } from "./dates";
 import { insuranceLook, type LineColor } from "./insurance-look";
 import { formatRupees } from "./money";
+import { PathWriter } from "./path-writer";
 import { amountOwed, paymentState } from "./payment-status";
 
 // A rosette is the drawing of one policy, like the engraved pattern on a bond. It has one band for every year that is
@@ -150,8 +151,6 @@ function ringGap({ ring, daysLate }: PolicyFacts): number {
   return 0;
 }
 
-const round = (number: number) => String(Math.round(number * 10) / 10);
-
 /**
  * A ring with waves. It starts at the top and leaves out `gap` of itself there. The curves follow the exact slope of the
  * ring, so four of them for each wave look perfectly round, and one ring stays well under a kilobyte.
@@ -171,18 +170,25 @@ function wavyRing(radius: number, waves: number, phase: number, gap = 0): string
   }
 
   let last = at(from);
-  let d = `M${round(last.x)} ${round(last.y)}`;
+  const path = new PathWriter(last.x, last.y);
   for (let i = 1; i <= parts; i++) {
     const next = at(from + step * i);
     const third = step / 3;
-    d +=
-      `C${round(last.x + last.dx * third)} ${round(last.y + last.dy * third)}` +
-      ` ${round(next.x - next.dx * third)} ${round(next.y - next.dy * third)}` +
-      ` ${round(next.x)} ${round(next.y)}`;
+    path.curveTo(
+      last.x + last.dx * third,
+      last.y + last.dy * third,
+      next.x - next.dx * third,
+      next.y - next.dy * third,
+      next.x,
+      next.y
+    );
     last = next;
   }
-  return gap === 0 ? `${d}Z` : d;
+  return gap === 0 ? `${path.d}z` : path.d;
 }
+
+/** The mark next to the product's name: three rings with six waves, in the same 200 wide space as a rosette. */
+export const LOGO_RINGS = [34, 60, 88].map((radius, i) => wavyRing(radius, 6, i * 0.4));
 
 const count = (number: number, noun: string) => `${number} ${noun}${number === 1 ? "" : "s"}`;
 
