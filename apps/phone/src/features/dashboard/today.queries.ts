@@ -1,9 +1,12 @@
 import { addDays, dayInIndia } from "@policydesk/shared/dates";
+import { graceOf } from "@policydesk/shared/grace";
 import { amountOwed } from "@policydesk/shared/payment-status";
 import { ribbonDays, ribbonInWords, totalsByDay } from "@policydesk/shared/ribbon";
 import { policyFacts } from "@policydesk/shared/rosette";
 import type { Payment } from "@/features/payments/payment.types";
 import { fetchRows, type Query } from "@/features/fetch-rows";
+import { graceInShort } from "@/features/policies/policy-words";
+import { fetchRenewals } from "@/features/policies/renewals";
 import { supabase } from "@/lib/supabase";
 import { fetchDashboardStats } from "./dashboard.queries";
 
@@ -23,8 +26,9 @@ type PaymentOfPolicy = Payment & {
     policy_number: string | null;
     frequency: string | null;
     clients: { id: string; name: string };
-    insurance_types: { name: string };
-    payments: Pick<Payment, "id" | "status" | "due_date" | "paid_on">[];
+    grace_days: number | null;
+    insurance_types: { name: string; category: string | null };
+    payments: Pick<Payment, "id" | "status" | "due_date" | "paid_on" | "amount_due" | "amount_paid">[];
   };
 };
 
@@ -51,7 +55,7 @@ async function fetchDue(from: string | null, to: string, today: string, signal: 
   let query = supabase
     .from("payments")
     .select(
-      "*, policies(policy_number, frequency, clients(id, name), insurance_types(name), payments(id, status, due_date, paid_on))",
+      "*, policies(policy_number, frequency, grace_days, clients(id, name), insurance_types(name, category), payments(id, status, due_date, paid_on, amount_due, amount_paid))",
     )
     .neq("status", "paid")
     .lt("due_date", to);
@@ -65,6 +69,7 @@ async function fetchDue(from: string | null, to: string, today: string, signal: 
     owed: amountOwed(payment),
     client: policy.clients,
     typeName: policy.insurance_types.name,
+    grace: graceInShort(graceOf(policy, policy.payments, today)),
     facts: policyFacts(policy.payments, policy.frequency, today, payment),
   }));
 }
@@ -84,8 +89,10 @@ export async function fetchToday(signal: AbortSignal) {
     { key: "later", from: addDays(weekEnd, 1), to: end },
   ] as const;
 
-  const [stats, owed, ...lists] = await Promise.all([
+  const [stats, renewals, owed, ...lists] = await Promise.all([
     fetchDashboardStats(signal),
+    // Payments are what this page is for, so it opens without the line about renewals too.
+    fetchRenewals(signal).catch(() => null),
     fetchOwed(end, signal),
     ...periods.map(({ from, to }) => fetchDue(from, to, today, signal)),
   ]);
@@ -102,6 +109,7 @@ export async function fetchToday(signal: AbortSignal) {
     today,
     weekEnd,
     stats,
+    renewals,
     groups: groups.filter(({ count, data }) => count > 0 || data.length > 0),
     lateClients: new Set(late.map(({ policies }) => policies.client_id)).size,
     ribbon: {

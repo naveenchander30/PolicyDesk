@@ -1,11 +1,12 @@
-import { memo, useState, type ReactNode } from "react";
+import { memo, useCallback, useRef, useState, type ReactNode } from "react";
 import { Pressable, RefreshControl, SectionList, StyleSheet, useWindowDimensions, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useIsFocused } from "@react-navigation/native";
-import { formatDay } from "@policydesk/shared/dates";
+import { dayInIndia, formatDate, formatDay } from "@policydesk/shared/dates";
 import { errorMessage } from "@policydesk/shared/errors";
 import { formatRupees } from "@policydesk/shared/money";
 import { dueInWords } from "@policydesk/shared/rosette";
+import { TEXTS } from "@policydesk/shared/texts";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/button";
 import { GroupHeading } from "@/components/list-parts";
@@ -16,8 +17,10 @@ import { Sheet, SheetRow } from "@/components/sheet";
 import { Text } from "@/components/text";
 import { MarkPaidButton, type Marking } from "@/features/payments/payment-row";
 import { usePaymentChanges } from "@/features/payments/use-payment-changes";
+import { ensureInstalments } from "@/features/policies/instalments";
 import { useInsets } from "@/lib/insets";
 import { signOut } from "@/lib/supabase";
+import { withinLimit } from "@/lib/within-limit";
 import { useAppNavigation } from "@/navigation/routes";
 import { COLUMN, EDGE, FONTS, useColors } from "@/theme";
 import { Figures } from "./figures";
@@ -28,8 +31,28 @@ type Group = Today["groups"][number];
 
 const TITLES: Record<Group["key"], string> = { late: "Late", week: "This week", later: "Later" };
 
+// Shorter than a page may take to load, so that the page still opens when this gets no answer.
+const INSTALMENTS_LIMIT_MS = 6_000;
+
+/** Today, after the payments that are due by now were created. That happens once a day while the app is open. */
+function useToday() {
+  const createdOn = useRef("");
+  return useLoad(
+    useCallback(async (signal: AbortSignal) => {
+      const today = dayInIndia();
+      if (createdOn.current !== today) {
+        await withinLimit(ensureInstalments, undefined, INSTALMENTS_LIMIT_MS).then(
+          () => (createdOn.current = today),
+          () => (createdOn.current = ""),
+        );
+      }
+      return { ...(await fetchToday(signal)), mayMissPayments: createdOn.current !== today };
+    }, []),
+  );
+}
+
 export default function TodayScreen() {
-  const load = useLoad(fetchToday);
+  const load = useToday();
   const marking = usePaymentChanges(load.reload);
   const colors = useColors();
   const isFocused = useIsFocused();
@@ -50,7 +73,24 @@ export default function TodayScreen() {
         ListHeaderComponent={
           <>
             <Stage data={data} />
-            <Loaded load={load}>{({ stats }) => (isNew ? <FirstSteps /> : <Figures stats={stats} />)}</Loaded>
+            <Loaded load={load}>
+              {({ stats, renewals, today, mayMissPayments }) => (
+                <>
+                  {isNew ? <FirstSteps /> : <Figures stats={stats} />}
+                  <View style={styles.column}>
+                    {mayMissPayments ? (
+                      <View style={styles.problem}>
+                        <Problem
+                          message="New instalments could not be created. Payments may be missing here."
+                          onRetry={load.reload}
+                        />
+                      </View>
+                    ) : null}
+                    <Renewals renewals={renewals} today={today} onRetry={load.reload} />
+                  </View>
+                </>
+              )}
+            </Loaded>
           </>
         }
         ListEmptyComponent={data && !isNew ? <NothingDue /> : null}
@@ -58,6 +98,9 @@ export default function TodayScreen() {
         renderSectionHeader={({ section }) => (
           <View style={styles.column}>
             <GroupHeading title={TITLES[section.key]} fact={formatRupees(section.owed)} />
+            {section.data.some(({ grace }) => section.key === "late" && grace) ? (
+              <Text variant="small" color="dim" style={styles.help}>{`The days left are a guide. ${TEXTS.grace.help}`}</Text>
+            ) : null}
           </View>
         )}
         renderSectionFooter={({ section }) => <More group={section} />}
@@ -66,6 +109,38 @@ export default function TodayScreen() {
         )}
       />
       {marking.notice}
+    </View>
+  );
+}
+
+/** One line about policies that end. Nothing at all when none does. */
+function Renewals({ renewals, today, onRetry }: Pick<Today, "renewals" | "today"> & { onRetry: () => void }) {
+  const navigation = useAppNavigation<"TodayHome">();
+  const colors = useColors();
+  if (!renewals) {
+    return (
+      <View style={styles.problem}>
+        <Problem message="Could not look for policies that end." onRetry={onRetry} />
+      </View>
+    );
+  }
+  if (renewals.length === 0) return null;
+
+  const ending = renewals.filter(({ expires_on }) => expires_on >= today);
+  const ended = renewals.length - ending.length;
+  const next = ending.length > 0 ? formatDate(ending[0].expires_on) : "";
+  return (
+    <View style={[styles.renewals, { borderBottomColor: colors.rule }]}>
+      <Text style={styles.name}>
+        {ending.length === 1 ? `1 policy ends soon, on ${next}. ` : ""}
+        {ending.length > 1 ? `${ending.length} policies end soon, the next on ${next}. ` : ""}
+        {ended > 0 ? `${ended} ended without a renewal.` : ""}
+      </Text>
+      <Button
+        title="Renewals"
+        onPress={() => navigation.navigate("Policies", { screen: "PolicyList", params: { status: "ending" }, pop: true })}
+        isQuiet
+      />
     </View>
   );
 }
@@ -212,7 +287,7 @@ type RowProps = { row: TodayRow; today: string; isLate: boolean; marking: Markin
 
 const DueRow = memo(
   function DueRow({ row, today, isLate, marking }: RowProps) {
-    const { payment, client, typeName, facts, owed } = row;
+    const { payment, client, typeName, facts, owed, grace } = row;
     const navigation = useAppNavigation<"TodayHome">();
     const colors = useColors();
     const when = isLate
@@ -234,6 +309,7 @@ const DueRow = memo(
               <Text variant="quiet" color="dim">
                 {typeName}, <Text variant="quiet" color={isLate ? "lateText" : "dim"}>{when}</Text>
               </Text>
+              {isLate && grace ? <Text variant="small" color="dim">{grace}</Text> : null}
             </View>
           </Pressable>
           <View style={styles.side}>
@@ -308,6 +384,9 @@ const styles = StyleSheet.create({
   sub: { marginTop: 8, marginBottom: 8, fontSize: 17, lineHeight: 25 },
   sum: { fontFamily: FONTS.bold, fontSize: 17, lineHeight: 25 },
   noRibbon: { height: 60 },
+  problem: { paddingTop: 20 },
+  renewals: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, borderBottomWidth: 1 },
+  help: { paddingTop: 9 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 13, borderBottomWidth: 1 },
   who: { flex: 1, flexDirection: "row", alignItems: "center", gap: 13, minHeight: 64 },
   pressed: { opacity: 0.6 },
