@@ -1,8 +1,8 @@
 # PolicyDesk Database Contract
 
 The web app and the phone app share one Supabase database. This document
-describes what both can rely on. The tables and rules themselves are in the web
-repo, in `supabase/migrations/`.
+describes what both can rely on. The tables and rules themselves are in
+`supabase/migrations/`.
 
 ## Owner
 
@@ -21,8 +21,7 @@ it. The database fills it in from the signed-in user, so the apps never send it.
   agents' rows look as if they did not exist.
 
 The database enforces this, so the apps do not filter by owner.
-`supabase/check-access.sql` in the web repo reports whether a project is
-protected.
+`supabase/check-access.sql` reports whether a project is protected.
 
 ## Payments
 

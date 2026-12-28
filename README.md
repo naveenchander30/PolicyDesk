@@ -1,36 +1,50 @@
-# PolicyDesk Web
+# PolicyDesk
 
-Insurance agency management dashboard — manage clients, policies, payments, and send WhatsApp payment reminders.
+PolicyDesk helps independent insurance agents in India keep track of clients, policies and premium payments: who owes what, what is overdue, and who should be reminded.
 
-Built with **Next.js 16** (App Router), **Supabase Auth**, plain CSS, and a Stitch-generated dark theme.
+It is one product with two apps that share one Supabase database:
+
+- **Web app** (`apps/web`): the full tool for the desk, with insurance types and WhatsApp payment reminders. Built with **Next.js 16** (App Router) and plain CSS.
+- **Phone app** (`apps/phone`): clients, policies and payments on the go. Built with **Expo 56** and **React Native Paper** (Material Design 3).
 
 ## Features
 
-- **Auth** — Supabase email/password login. Each agent sees only their own records
-- **Dashboard** — Overdue payments, pending payments, paid this month, clients and active policies, each linked to its list
-- **Clients** — Add, edit, search by name, email or phone number, and see what a client owes across all policies
-- **Policies** — Add and edit, linked to a client and an insurance type
-- **Insurance Types** — Add and rename the categories you sell, such as Motor or Health
-- **Payments** — Unpaid, overdue and paid lists. "Mark paid" records the full amount and today's date, and can be undone for a few seconds
-- **WhatsApp Reminders** — The dashboard shows who would be messaged and what they would be told, then sends on your click (requires Meta WABA setup)
+| | Web | Phone |
+|---|---|---|
+| **Sign-in** | Email and password. Each agent sees only their own records | The same account. The app stays signed in after it is closed. Signing out affects this phone only and works without a connection |
+| **Dashboard** | Overdue payments, pending payments, paid this month, clients and active policies, each linked to its list | The same five figures |
+| **Clients** | Add, edit, search by name, email or phone number, and see what a client owes across all policies | Add, edit, search by name or email, and see a client's policies and what they owe |
+| **Policies** | Add and edit, linked to a client and an insurance type | The same, with a status filter |
+| **Payments** | Unpaid, overdue and paid lists. "Mark paid" records the full amount and today's date, and can be undone for a few seconds | The same |
+| **Insurance types** | Add and rename the categories you sell, such as Motor or Health | Only in the web app |
+| **WhatsApp reminders** | The dashboard shows who would be messaged and what they would be told, then sends on your click (requires Meta WABA setup) | Only in the web app |
 
-Amounts are in rupees, and every date is a day in India. Records cannot be deleted in the app, and there is no sign-up or password reset page: accounts are managed in Supabase.
+Amounts are in rupees, and every date is a day in India. Records cannot be deleted in the apps, and there is no sign-up or password reset page: accounts are managed in Supabase.
 
-## Tech Stack
+The phone app cannot show or save records without a connection. In a browser it does not use the address bar: Back leaves the app, and a reload opens the dashboard again.
 
-| Layer | Choice |
-|---|---|
-| Framework | Next.js 16 App Router |
-| Auth | Supabase (email/password) |
-| Database | Supabase (PostgreSQL) |
-| Styling | Plain CSS (dark theme via Stitch tokens) |
-| Testing | Vitest + React Testing Library, PGlite for the database rules, Playwright for the browser |
+## Tech stack
 
-## Getting Started
+| Layer | Web | Phone |
+|---|---|---|
+| Framework | Next.js 16 App Router | Expo 56 (React Native) |
+| Screens | Plain CSS | React Native Paper (MD3), React Navigation (bottom tabs + native stacks) |
+| Testing | Vitest + React Testing Library, Playwright for the browser | Jest + React Native Testing Library |
 
-You need Node.js 22.12 or newer and a [Supabase](https://supabase.com) project.
+Both use Supabase for sign-in (email/password) and the database (PostgreSQL). The database rules are tested with PGlite.
+
+## Getting started
+
+You need Node.js 22.13 or newer (with Node.js 24, at least 24.3) and a [Supabase](https://supabase.com) project. Install everything once, in this folder:
+
+```bash
+# Install the exact versions from package-lock.json
+npm ci
+```
 
 ### 1. Set up the database
+
+Do this first: without the access rules, anyone with the public key can reach every record, and that key is part of both apps.
 
 In the Supabase dashboard, open the SQL Editor. Paste the whole content of each file into a new query and run it, in this order:
 
@@ -40,7 +54,7 @@ In the Supabase dashboard, open the SQL Editor. Paste the whole content of each 
 4. `supabase/migrations/003_payment_rules.sql` refuses payments that cannot be right.
 5. `supabase/check-access.sql` again. All five tables must now say `PROTECTED`.
 
-Do not stop after `001`: on many projects its tables are open to anyone who has the public key, and that key is part of the web page.
+Do not stop after `001`: on many projects its tables are open to anyone who has the public key.
 
 All these files can safely be run again. `002` and `003` either finish completely or change nothing.
 
@@ -56,35 +70,53 @@ set policydesk.owner_email = 'agent@example.com';
 
 ### 2. Create the accounts
 
-Under Authentication > Users, add a user with an email and a password for each agent. The app has no sign-up page, but Supabase accepts sign-ups from anyone with the public key unless you turn them off: under Authentication > Sign In / Providers, switch off "Allow new users to sign up".
+Under Authentication > Users, add a user with an email and a password for each agent. The same account works in both apps. The apps have no sign-up page, but Supabase accepts sign-ups from anyone with the public key unless you turn them off: under Authentication > Sign In / Providers, switch off "Allow new users to sign up".
 
 An account that still owns records cannot be deleted.
 
-### 3. Run the app
+### 3. Run the web app
 
 ```bash
-# Install
-npm install
-
-# Environment
-cp .env.example .env.local
+cp apps/web/.env.example apps/web/.env.local
 # Fill in: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-# Dev
-npm run dev
-
-# Production
-npm run build
-npm start
+npm run dev:web
 ```
 
-Then open http://localhost:3000. The two Supabase settings become part of the build, so build again after changing them.
+Then open http://localhost:3000. Add at least one insurance type here: a policy needs one, and the phone app cannot add them.
 
-### 4. WhatsApp reminders (optional)
+### 4. Run the phone app
 
-Fill in `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_ACCESS_TOKEN` in `.env.local`. In WhatsApp Manager, create a message template named `payment_reminder_detail` in English (language code `en`), with two variables in its body: the client's name, and one line that lists the payments. It can be used once Meta has approved it.
+```bash
+cp apps/phone/.env.example apps/phone/.env.local
+# Fill in: EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY
+
+npm run dev:phone
+```
+
+Then press `w` for a browser or `a` for an Android emulator. This server can only be reached from this computer. For a phone in the same network, run `npx expo start --lan` in `apps/phone` instead and open it in Expo Go, in a version that supports SDK 56.
+
+After changing the two settings, start once with `--clear`; otherwise Expo reuses the old ones from its cache without saying so:
+
+```bash
+npm run dev:phone -- --clear
+```
+
+### 5. WhatsApp reminders (optional)
+
+Fill in `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_ACCESS_TOKEN` in `apps/web/.env.local`. In WhatsApp Manager, create a message template named `payment_reminder_detail` in English (language code `en`), with two variables in its body: the client's name, and one line that lists the payments. It can be used once Meta has approved it.
 
 A client is due a reminder when a payment on an active policy is overdue or due within the next 7 days, unless one of those payments had a reminder in the last 3 days.
+
+## Build
+
+```bash
+npm run build                      # both apps
+npm run build -w policydesk-web    # the web app; start it with: npm start -w policydesk-web
+npm run build -w policydesk-app    # the phone app as a website, in apps/phone/dist/
+```
+
+The Supabase settings become part of each build, so build again after changing them. The phone app's build script passes `--clear`, so that it never uses old settings from Expo's cache. Do the same when you call `npx expo export` yourself.
 
 ## Tests
 
@@ -95,30 +127,41 @@ npm run lint
 npm run test:e2e
 ```
 
-`npm test` includes a check of the database rules: it runs the real migration files in a Postgres inside the test process, and a second agent then tries to reach the records of the first. It needs no Docker and no Supabase project.
+`npm test` runs the tests of every part:
 
-`npm run test:e2e` builds the app and drives it in a real browser against a small stand-in for Supabase, so it also needs no project. It uses ports 3130 and 3131. Install its browser once with `npx playwright install chromium`, or use the Chrome you have with `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`. Its build points at the stand-in, so run `npm run build` again before you start or deploy the real app.
+- The phone app's tests run twice, once as the Android app and once as the iOS app. They need no phone.
+- The database tests run the real migration files in a Postgres inside the test process, and a second agent then tries to reach the records of the first.
 
-## Project Structure
+None of them need Docker or a Supabase project.
+
+`npm run test:e2e` builds the web app and drives it in a real browser against a small stand-in for Supabase, so it also needs no project. It uses ports 3130 and 3131. Install its browser once with `npx playwright install chromium` in `apps/web`, or use the Chrome you have with `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`. Its build points at the stand-in, so build the web app again before you start or deploy it.
+
+To run a command for one part only, add `-w` and its name: `policydesk-web`, `policydesk-app`, `@policydesk/shared` or `@policydesk/database`.
+
+## Project structure
 
 ```
-src/app/             — Next.js App Router pages
-  (app)/dashboard    — Dashboard page
-  (app)/clients      — Client list + detail pages
-  (app)/policies     — Policy list + detail pages
-  (app)/payments     — Payments page
-  (app)/insurance-types — Insurance types page
-  (auth)/login       — Login page
-  api/reminders      — WhatsApp reminder API route
-src/components/      — Shared components (app-shell, toasts, amount field)
-src/features/        — Feature modules with their database queries (clients, policies, payments, ...)
-src/lib/             — Supabase client, reminder logic, rules for money and dates
-src/proxy.ts         — Sends visitors who are not signed in to the login page
+apps/web/
+  src/app/           — Next.js App Router pages, and the WhatsApp reminder API route
+  src/components/    — Shared components (app-shell, toasts, amount field)
+  src/features/      — Feature modules with their database queries (clients, policies, payments, ...)
+  src/lib/           — Supabase client, reminder logic
+  src/proxy.ts       — Sends visitors who are not signed in to the login page
+  e2e/               — Browser tests
+apps/phone/
+  src/screens/       — Login screen
+  src/features/      — Feature modules with their screens and database queries
+  src/components/    — Shared components (auth gate, form fields)
+  src/navigation/    — Bottom tabs, each with its own stack
+  src/lib/           — Supabase client
+  src/theme.ts       — Dark theme colours
+packages/shared/     — Rules for money, dates and payment status, and the error texts of both apps
 supabase/            — Migrations, access check and database tests
-e2e/                 — Browser tests
-docs/database-contract.md — Tables and rules shared with the phone app
+docs/database-contract.md — Tables and rules both apps rely on
 ```
 
-## Dark Theme
+There is one `package-lock.json`, but each part has its own `node_modules`: the web app and the phone app need different versions of React, and `.npmrc` keeps npm from mixing them. Add a package to one part with, for example, `npm install <package> -w policydesk-web`.
 
-All tokens defined in `src/app/globals.css` as CSS custom properties. Colors from the Stitch "PolicyDesk Insurance Manager" dark variant: background `#0b1326`, surface `#171f33`, primary `#adc6ff`, tertiary `#ffb786`.
+## Dark theme
+
+Both apps use the colours of the Stitch "PolicyDesk Insurance Manager" dark variant: background `#0b1326`, surface `#171f33`, primary `#adc6ff`, tertiary `#ffb786`. The web app defines them in `apps/web/src/app/globals.css` as CSS custom properties, the phone app in `apps/phone/src/theme.ts`, which extends `MD3DarkTheme`.
