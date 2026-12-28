@@ -1,51 +1,102 @@
--- Who can reach the PolicyDesk tables right now?
+-- Who can reach PolicyDesk's data right now?
 --
 -- Paste this into Supabase > SQL Editor and run it. It only reads; it changes
 -- nothing. Run it before the migrations to see whether a live project is exposed,
--- and again afterwards: every row should then say PROTECTED, except
+-- and again afterwards: every line should then say PROTECTED, except
 -- channel_secrets, which should say SEALED.
+--
+-- It lists the tables and views, then the functions, then the folder for received
+-- files. An access rule counts only when its text is exactly the one from the
+-- migrations, because a rule that merely looks similar can let everyone in.
 
-with tables as (
+with rule_text as (
   select
-    c.oid,
-    c.relname as table_name,
+    '(owner_id = ( SELECT auth.uid() AS uid))' as own_rows,
+    '((bucket_id = ''message-files''::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text))'
+      as own_files
+),
+rules as (
+  select
+    p.schemaname, p.tablename, p.roles, p.qual,
+    p.permissive = 'PERMISSIVE' and p.roles = '{authenticated}' and case
+      when p.schemaname = 'storage'
+        then p.cmd = 'ALL' and p.qual = t.own_files and p.with_check = t.own_files
+      -- Agents may read and add permissions, and nothing else.
+      when p.tablename = 'message_permissions'
+        then (p.cmd = 'SELECT' and p.qual = t.own_rows) or (p.cmd = 'INSERT' and p.with_check = t.own_rows)
+      else p.cmd = 'ALL' and p.qual = t.own_rows and p.with_check = t.own_rows
+    end as is_expected
+  from pg_policies p
+  cross join rule_text t
+),
+tables as (
+  select
+    c.relname::text as name,
     c.relkind = 'v' as is_view,
     'security_invoker=true' = any (c.reloptions) as follows_rules,
     c.relrowsecurity as rules_on,
-    has_table_privilege('anon', c.oid, 'select, insert, update, delete') as anon_allowed,
+    has_table_privilege('anon', c.oid, 'select, insert, update, delete, truncate') as anon_allowed,
     has_table_privilege('authenticated', c.oid, 'select') as users_allowed,
-    (
-      select count(*) from pg_policies p
-      where p.schemaname = 'public' and p.tablename = c.relname
-    ) as rules,
-    (
-      select count(*) from pg_policies p
-      where p.schemaname = 'public' and p.tablename = c.relname
-        and p.roles = '{authenticated}'
-        and p.qual like '%owner_id%auth.uid()%'
-        and p.with_check like '%owner_id%auth.uid()%'
-    ) as owner_rules,
-    exists (
-      select 1 from pg_policies p
-      where p.schemaname = 'public' and p.tablename = c.relname
-        and p.qual = 'true' and p.roles && '{public,anon}'
-    ) as rule_for_everyone,
-    exists (
-      select 1 from pg_policies p
-      where p.schemaname = 'public' and p.tablename = c.relname
-        and p.qual = 'true' and p.roles && '{public,authenticated}'
-    ) as rule_for_all_users
+    has_table_privilege('authenticated', c.oid, 'truncate')
+      or (c.relname = 'message_permissions' and has_table_privilege('authenticated', c.oid, 'update, delete')) as too_much_allowed,
+    r.*
   from pg_class c
+  cross join lateral (
+    select
+      count(*) as rules,
+      count(*) filter (where r.is_expected) as expected_rules,
+      coalesce(bool_or(r.qual = 'true' and r.roles && '{public,anon}'), false) as rule_for_everyone,
+      coalesce(bool_or(r.qual = 'true' and r.roles && '{public,authenticated}'), false) as rule_for_all_users
+    from rules r
+    where r.schemaname = 'public' and r.tablename = c.relname
+  ) r
   where c.relnamespace = 'public'::regnamespace
     and c.relkind in ('r', 'v')
     and c.relname in (
       'clients', 'insurance_types', 'policies', 'payments', 'reminder_logs',
       'channel_connections', 'channel_secrets', 'conversations', 'messages', 'message_permissions',
-      'conversation_overview', 'client_permissions'
+      'conversation_overview', 'client_permissions', 'conversation_permissions'
+    )
+),
+-- Who may call each function of the migrations.
+expected_functions (name, anon_expected, users_expected) as (
+  values
+    ('receive_channel_events', true, false),
+    ('channel_secrets_for', true, true),
+    ('connect_channel', false, true),
+    ('message_pulse', false, true),
+    ('whatsapp_number', false, true),
+    ('record_contact_permission', false, false),
+    ('keep_message_status', false, false),
+    ('update_conversation', false, false),
+    ('keep_stop', false, false)
+),
+functions as (
+  select
+    p.proname::text as name,
+    p.prosecdef as has_owner_rights,
+    coalesce('search_path=""' = any (p.proconfig), false) as is_fixed,
+    has_function_privilege('anon', p.oid, 'execute') as anon_allowed,
+    has_function_privilege('authenticated', p.oid, 'execute') as users_allowed,
+    e.name is not null as is_known,
+    e.anon_expected,
+    e.users_expected
+  from pg_proc p
+  left join expected_functions e on e.name = p.proname
+  where p.pronamespace = 'public'::regnamespace
+    and (
+      e.name is not null
+      -- Any other function that skips the access rules and can be called.
+      or (
+        p.prosecdef
+        and p.prorettype not in ('trigger'::regtype, 'event_trigger'::regtype)
+        and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))
+      )
     )
 )
 select
-  table_name,
+  1 as part,
+  name,
   case
     when is_view and anon_allowed
       then 'OPEN: anyone with the public key can use this view'
@@ -53,9 +104,9 @@ select
       then 'SHARED: this view ignores the access rules'
     when is_view and users_allowed
       then 'PROTECTED: shows only what the tables behind it allow'
-    when table_name = 'channel_secrets' and rules_on and rules = 0 and not anon_allowed and not users_allowed
+    when name = 'channel_secrets' and rules_on and rules = 0 and not anon_allowed and not users_allowed
       then 'SEALED: only the web server reaches it, through its own functions'
-    when table_name = 'channel_secrets'
+    when name = 'channel_secrets'
       then 'OPEN: nobody should have access to this table, run migration 004 again'
     when anon_allowed and (not rules_on or rule_for_everyone)
       then 'OPEN: anyone with the public key can reach every row'
@@ -63,11 +114,74 @@ select
       then 'SHARED: every signed-in user can reach every row'
     when not users_allowed or (rules_on and rules = 0)
       then 'BLOCKED: even signed-in agents see nothing'
-    when rules = owner_rules and not anon_allowed
+    when rules = expected_rules and not anon_allowed and not too_much_allowed
       then 'PROTECTED: agents reach only their own rows'
-    else 'CHECK: other access rules exist, read them under Authentication > Policies'
+    else 'CHECK: other rules or rights exist than those of the migrations, read them under Authentication > Policies'
   end as access,
-  (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I', table_name), false, true, '')))[1]::text::bigint
+  (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I', name), false, true, '')))[1]::text::bigint
     as rows_in_table
 from tables
-order by table_name;
+
+union all
+
+select
+  2,
+  'function ' || name,
+  case
+    when not is_known
+      then 'CHECK: this function is not from the migrations, skips the access rules and can be called from outside'
+    when has_owner_rights and not is_fixed
+      then 'CHECK: this function can be tricked, run migration 004 again'
+    when anon_allowed and not anon_expected
+      then 'OPEN: anyone with the public key can call it, run migration 004 again'
+    when users_allowed and not users_expected
+      then 'SHARED: signed-in users can call it and should not, run migration 004 again'
+    when (anon_expected and not anon_allowed) or (users_expected and not users_allowed)
+      then 'BLOCKED: the web app cannot call it, run migration 004 again'
+    when anon_expected
+      then 'PROTECTED: answers only to the key of the web server'
+    when users_expected
+      then 'PROTECTED: only signed-in agents can call it'
+    else 'PROTECTED: only the database itself uses it'
+  end,
+  null
+from functions
+
+union all
+
+select
+  3,
+  'files of messages',
+  case
+    when to_regclass('storage.buckets') is null
+      then 'CHECK: this project has no Storage, so received files cannot be saved'
+    when bucket is null
+      then 'CHECK: the folder is missing, run migration 004 again'
+    when bucket = 'true'
+      then 'OPEN: anyone who knows an address can open the file'
+    when not (select relrowsecurity from pg_class where oid = to_regclass('storage.objects'))
+      then 'OPEN: the access rules for files are switched off'
+    when not exists (select 1 from rules where schemaname = 'storage' and tablename = 'objects' and is_expected)
+      then 'CHECK: the access rule is missing or was changed, run migration 004 again'
+    -- A rule that names another folder does not concern this one.
+    when exists (
+      select 1 from pg_policies p
+      where p.schemaname = 'storage' and p.tablename = 'objects' and p.permissive = 'PERMISSIVE'
+        and p.policyname <> 'Agents use only their own message files'
+        and (
+          coalesce(p.qual, p.with_check) !~ '^\(*bucket_id = ''(?!message-files'')[^'']*''::text\)( AND |$)'
+          or coalesce(p.qual, p.with_check) ~ ' OR '
+        )
+    )
+      then 'CHECK: another access rule for files may include these, read it under Storage > Policies'
+    else 'PROTECTED: agents reach only their own folder'
+  end,
+  null
+from (
+  select case when to_regclass('storage.buckets') is not null then
+    (xpath('/row/public/text()', query_to_xml('select public from storage.buckets where id = ''message-files''', false, true, '')))[1]::text
+  end as bucket
+) as folder
+where to_regclass('public.messages') is not null
+
+order by 1, 2;

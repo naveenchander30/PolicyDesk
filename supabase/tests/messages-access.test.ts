@@ -8,8 +8,9 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { address, hash, message, startMessages } from "./message-project";
 import { MIGRATIONS, readFile } from "./project";
 
-const TABLES = ["message_permissions", "messages", "conversations", "channel_connections"] as const;
-const VIEWS = ["conversation_overview", "client_permissions"] as const;
+const CHANGEABLE = ["messages", "conversations", "channel_connections"] as const;
+const TABLES = ["message_permissions", ...CHANGEABLE] as const;
+const VIEWS = ["conversation_overview", "client_permissions", "conversation_permissions"] as const;
 
 const projects = { open: await startMessages({ open: true }), closed: await startMessages({ open: false }) };
 afterAll(() => Promise.all(Object.values(projects).map(({ db }) => db.close())));
@@ -32,14 +33,42 @@ describe.each([
   it("reports the tables as protected, also after every file ran a second time", async () => {
     for (const file of MIGRATIONS) await runInSqlEditor(file);
     const [{ rows }] = await runInSqlEditor(readFile("check-access.sql"));
-    const access = rows.map((row) => `${row.table_name} ${String(row.access).split(":")[0]}`);
-    expect(access).toHaveLength(12);
-    expect(access.filter((line) => !line.endsWith(" PROTECTED"))).toEqual(["channel_secrets SEALED"]);
+    const access = rows.map((row) => `${row.name}: ${String(row.access).split(":")[0]}`);
+    expect(access).toHaveLength(23);
+    expect(access.filter((line) => !line.endsWith(" PROTECTED"))).toEqual(["channel_secrets: SEALED"]);
   });
 
+  const accessOf = async (name: string) =>
+    (await runInSqlEditor(readFile("check-access.sql")))[0].rows.find((row) => row.name === name)?.access;
+
+  it.each([
+    // Each of these looks like the right rule, and lets everyone in.
+    ["conversations", 'alter policy "Agents use only their own conversations" on conversations using (owner_id = (select auth.uid()) or true)', /^CHECK/],
+    ["conversations", 'alter policy "Agents use only their own conversations" on conversations with check (owner_id = owner_id or auth.uid() is null)', /^CHECK/],
+    ["message_permissions", "grant delete on message_permissions to authenticated", /^CHECK/],
+    ["messages", 'create policy "More" on messages for select to authenticated using (owner_id = (select auth.uid()) or body <> \'\')', /^CHECK/],
+    ["function connect_channel", "grant execute on function connect_channel to anon", /^OPEN/],
+    ["function receive_channel_events", "grant execute on function receive_channel_events to authenticated", /^SHARED/],
+    ["function receive_channel_events", "alter function receive_channel_events reset search_path", /^CHECK/],
+    ["function message_pulse", "revoke execute on function message_pulse from authenticated", /^BLOCKED/],
+    ["function peek", "create function peek() returns bigint language sql security definer as 'select count(*) from public.messages'; grant execute on function peek to anon", /^CHECK/],
+    ["files of messages", "update storage.buckets set public = true", /^OPEN/],
+    ["files of messages", "alter policy \"Agents use only their own message files\" on storage.objects using (bucket_id = 'message-files')", /^CHECK/],
+    ["files of messages", 'create policy "All files" on storage.objects for select to anon using (true)', /^CHECK/],
+    ["files of messages", "create policy \"Avatars\" on storage.objects for select to anon using (bucket_id = 'avatars')", /^PROTECTED/]
+  ])("reports about %s after: %s", async (name, change, expected) => {
+    await db.exec("begin");
+    try {
+      await db.exec(`set local role project_admin; ${change}; reset role`);
+      const reports = await db.exec(readFile("check-access.sql"));
+      expect(reports[0].rows.find((row) => row.name === name)!.access).toMatch(expected);
+    } finally {
+      await db.exec("rollback");
+    }
+  });
+
+
   it("notices a view that ignores the rules, and secrets that can be read", async () => {
-    const accessOf = async (table: string) =>
-      (await runInSqlEditor(readFile("check-access.sql")))[0].rows.find((row) => row.table_name === table)!.access;
     await runInSqlEditor(
       "alter view conversation_overview reset (security_invoker); grant select on channel_secrets to authenticated"
     );
@@ -56,7 +85,24 @@ describe.each([
     await expect(publicKey(`delete from ${table}`)).rejects.toThrow(/permission denied|cannot delete from view/);
   });
 
-  it.each(TABLES)("keeps agent A's %s from agent B", async (table) => {
+  it("lets agents add permissions, but never change or remove one", async () => {
+    const add = "insert into message_permissions (client_id, owner_id, allowed, source) values ($1, $2, true, 'form')";
+    await asA(add, [asha, agentA]);
+    await expect(asB(add, [asha, agentA])).rejects.toThrow("row-level security");
+    await expect(asB(add, [asha, agentB])).rejects.toThrow("foreign key");
+    for (const run of [asA, asB]) {
+      await expect(run("update message_permissions set allowed = true")).rejects.toThrow("permission denied");
+      await expect(run("delete from message_permissions")).rejects.toThrow("permission denied");
+    }
+    expect(await asB("select owner_id from message_permissions")).toEqual(
+      await asB("select owner_id from message_permissions where owner_id = $1", [agentB])
+    );
+    // Deleting a client still removes what is recorded about them.
+    await asA("delete from clients where id = $1", [asha]);
+    expect(await asA("select id from message_permissions where client_id = $1", [asha])).toEqual([]);
+  });
+
+  it.each(CHANGEABLE)("keeps agent A's %s from agent B", async (table) => {
     const everything = () => db.query(`select * from ${table} where owner_id = $1`, [agentA]).then((r) => r.rows);
     const before = await everything();
     expect(before.length).toBeGreaterThan(0);
@@ -83,7 +129,6 @@ describe.each([
     const [{ id: messageOfA }] = await asA("select id from messages");
     await expect(sendFrom(asB, conversation)).rejects.toThrow("foreign key");
     await expect(asB("update conversations set client_id = $1", [asha])).rejects.toThrow("foreign key");
-    await expect(asB("update message_permissions set client_id = $1", [asha])).rejects.toThrow("foreign key");
 
     const [type] = await asB("insert into insurance_types (name) values ('Motor') returning id");
     const [client] = await asB("insert into clients (name, phone) values ('Bela', '1') returning id");
