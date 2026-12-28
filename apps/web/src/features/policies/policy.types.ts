@@ -31,6 +31,9 @@ export type PolicyWithDetails = Policy & {
   clients: { id: string; name: string };
 };
 
+/** One policy, with what is needed to write to its client. */
+export type PolicyOfClient = PolicyWithDetails & { clients: { id: string; name: string; phone: string } };
+
 export type PolicyWithPayments = PolicyWithDetails & {
-  payments: Pick<Payment, "status" | "amount_due" | "amount_paid">[];
+  payments: Pick<Payment, "id" | "status" | "due_date" | "amount_due" | "amount_paid">[];
 };

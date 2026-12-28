@@ -13,7 +13,7 @@ export type PaymentWithPolicy = Payment & {
   policies: {
     id: string;
     policy_number?: string | null;
-    clients: { id: string; name: string };
+    clients: { id: string; name: string; phone: string };
     insurance_types: { name: string };
   };
 };

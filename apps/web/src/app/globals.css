@@ -1128,6 +1128,252 @@ section {
   margin-top: 24px;
 }
 
+/* ── Messages and Settings: layout only ── */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.count {
+  border-radius: 10px;
+  padding: 0 7px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.app-main textarea,
+.app-main select {
+  max-width: 100%;
+}
+
+.own-message {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  border: 1px solid var(--outline-variant);
+  border-radius: 12px;
+  padding: 20px;
+  background: var(--surface-container);
+  color: var(--on-surface);
+  overflow-wrap: anywhere;
+}
+
+.own-message::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.own-message h2 {
+  margin-top: 0;
+}
+
+.own-message label {
+  display: grid;
+  gap: 6px;
+}
+
+.own-message textarea {
+  width: 100%;
+  border: 1px solid var(--outline-variant);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--surface-container-low);
+  color: var(--on-surface);
+  resize: vertical;
+}
+
+.own-message .form-actions,
+.composer .form-actions {
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.open-questions {
+  margin: 0 0 24px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.open-questions ul,
+.conversations ul,
+.chat-messages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.open-question-text {
+  display: block;
+  max-height: 3em;
+  overflow: hidden;
+}
+
+/* The parts scroll on their own, so that the text field stays in view. */
+.messages-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  gap: 24px;
+}
+
+.messages-layout.has-chat {
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr) minmax(0, 260px);
+}
+
+.conversations {
+  min-width: 0;
+}
+
+.conversation-search {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.conversation-search input {
+  min-width: 0;
+}
+
+.conversation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--outline-variant);
+  text-decoration: none;
+}
+
+.conversation[aria-current] {
+  background: var(--surface-container-high);
+}
+
+.conversation-name {
+  font-weight: 600;
+}
+
+.conversation-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat {
+  min-width: 0;
+  margin: 0;
+}
+
+.chat h2,
+.chat-side h2 {
+  margin-top: 0;
+}
+
+.chat-scroll {
+  height: 55vh;
+  min-height: 240px;
+  overflow-y: auto;
+  border-block: 1px solid var(--outline-variant);
+  padding: 12px 4px;
+}
+
+.message {
+  display: grid;
+  margin-bottom: 8px;
+}
+
+.day-separator {
+  text-align: center;
+}
+
+.bubble {
+  max-width: 85%;
+  justify-self: start;
+  border: 1px solid var(--outline-variant);
+  border-radius: 12px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+}
+
+.message-out .bubble {
+  justify-self: end;
+  background: var(--surface-container-high);
+}
+
+.bubble p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.bubble img,
+.bubble audio {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+}
+
+.message-facts {
+  color: var(--on-surface-variant);
+  font-size: 0.8rem;
+}
+
+.composer {
+  margin-top: 12px;
+}
+
+.template-preview {
+  margin: 0;
+  border-left: 3px solid var(--outline-variant);
+  padding-left: 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.chat-back {
+  display: none;
+}
+
+.help code,
+.detail-list code {
+  overflow-wrap: anywhere;
+}
+
+.help li {
+  margin-bottom: 8px;
+}
+
+@media (max-width: 1100px) {
+  .messages-layout.has-chat {
+    grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  }
+
+  .messages-layout.has-chat .chat-side {
+    grid-column: 2;
+  }
+}
+
+/* On a phone: first the list, then the chat, then the client. */
+@media (max-width: 760px) {
+  .messages-layout,
+  .messages-layout.has-chat {
+    display: block;
+  }
+
+  .has-chat .conversations,
+  .messages-header,
+  .chat-empty {
+    display: none;
+  }
+
+  .chat-back {
+    display: inline-flex;
+  }
+}
+
 /* ── Responsive ── */
 @media (max-width: 900px) {
   /* Not a grid here, because a sticky grid item cannot leave its own row. */
@@ -1174,8 +1420,8 @@ section {
     padding-left: 10px;
   }
 
-  /* Only the last link can be out of view. On its own page the row starts scrolled to it, in browsers that know this. */
-  .app-sidebar nav a.active:last-child {
+  /* The last links are out of view. On their own page the row starts scrolled to them, in browsers that know this. */
+  .app-sidebar nav a.active {
     scroll-initial-target: nearest;
   }
 

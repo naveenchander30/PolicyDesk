@@ -1,14 +1,13 @@
 import { errorMessage } from "@policydesk/shared/errors";
 import { fetchReminderPlan } from "@/lib/reminders/send-reminders";
-import { isWhatsAppConfigured, NOT_CONFIGURED } from "@/lib/reminders/whatsapp";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { fetchConnection } from "@/lib/whatsapp/connection";
 import { ReminderPanel } from "./reminder-panel";
 
 export async function ReminderCard() {
   return (
     <ReminderPanel
       {...(await loadPlan())}
-      notConfigured={isWhatsAppConfigured() ? undefined : NOT_CONFIGURED}
     />
   );
 }
@@ -17,12 +16,14 @@ export async function ReminderCard() {
 // shown inside the card.
 async function loadPlan() {
   try {
-    const { due, leftOut } = await fetchReminderPlan(await createServerSupabaseClient());
+    const supabase = await createServerSupabaseClient();
+    const [{ due, leftOut }, connection] = await Promise.all([fetchReminderPlan(supabase), fetchConnection(supabase)]);
     return {
-      due: due.map(({ clientId, clientName, phone, text }) => ({ clientId, clientName, phone, text })),
-      leftOut
+      due: due.map(({ clientId, clientName, phone, text, mentions }) => ({ clientId, clientName, phone, text, mentions })),
+      leftOut,
+      isConnected: connection !== null
     };
   } catch (error) {
-    return { due: [], leftOut: [], loadError: errorMessage(error) };
+    return { due: [], leftOut: [], isConnected: false, loadError: errorMessage(error) };
   }
 }

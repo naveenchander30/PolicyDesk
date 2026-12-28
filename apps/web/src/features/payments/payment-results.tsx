@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { formatDate } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
+import { OwnMessageButton } from "@/features/messages/own-message-button";
+import { paymentsToMention } from "@/lib/messages/own-message";
 import { MarkPaidButton } from "./mark-paid-button";
 import { paymentState } from "@policydesk/shared/payment-status";
 import { fetchPaymentPage } from "./payment.queries.server";
@@ -69,6 +71,7 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
                   ) : (
                     <td className="actions">
                       <MarkPaidButton payment={payment} clientName={client.name} />
+                      <OwnMessageButton client={client} payments={paymentsToMention(policy, [payment])} />
                     </td>
                   )}
                 </tr>

@@ -1,19 +1,22 @@
 import Link from "next/link";
 import { formatDate } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
+import { OwnMessageButton } from "@/features/messages/own-message-button";
+import { paymentsToMention } from "@/lib/messages/own-message";
 import { MarkPaidButton } from "./mark-paid-button";
 import { paymentState } from "@policydesk/shared/payment-status";
+import { PolicyOfClient } from "@/features/policies/policy.types";
 import { Payment } from "./payment.types";
 
 export interface PaymentListProps {
   payments: Payment[];
-  policyId: string;
-  clientName: string;
+  policy: PolicyOfClient;
 }
 
-export function PaymentList({ payments, policyId, clientName }: PaymentListProps) {
+export function PaymentList({ payments, policy }: PaymentListProps) {
+  const client = policy.clients;
   const addPayment = (
-    <Link href={`/policies/${policyId}/payments/new`} className="button">
+    <Link href={`/policies/${policy.id}/payments/new`} className="button">
       Add Payment
     </Link>
   );
@@ -55,7 +58,10 @@ export function PaymentList({ payments, policyId, clientName }: PaymentListProps
                     <span className={`payment-status status-${state}`}>{state}</span>
                   </td>
                   <td className="actions">
-                    <MarkPaidButton payment={payment} clientName={clientName} />
+                    <MarkPaidButton payment={payment} clientName={client.name} />
+                    {state !== "paid" && (
+                      <OwnMessageButton client={client} payments={paymentsToMention(policy, [payment])} />
+                    )}
                   </td>
                 </tr>
               );

@@ -4,10 +4,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useCallback } from "react";
 import { useToast } from "@/components/toast-context";
+import { OpenQuestions } from "@/features/messages/open-questions";
+import { useMessagePulse } from "@/features/messages/use-message-pulse";
+import type { OpenQuestion } from "@/lib/messages/own-message.server";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 
 type AppShellProps = {
   children: ReactNode;
+  /** Messages in the agent's own WhatsApp that still need an answer. */
+  openQuestions?: OpenQuestion[];
 };
 
 const navLinks = [
@@ -15,13 +20,16 @@ const navLinks = [
   { href: "/clients", label: "Clients" },
   { href: "/policies", label: "Policies" },
   { href: "/payments", label: "Payments" },
+  { href: "/messages", label: "Messages" },
   { href: "/insurance-types", label: "Insurance Types" },
+  { href: "/settings", label: "Settings" },
 ];
 
-export function AppShell({ children }: AppShellProps) {
+export function AppShell({ children, openQuestions = [] }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { addToast } = useToast();
+  const unread = useMessagePulse();
 
   function isActive(href: string) {
     if (href === "/dashboard") return pathname === "/dashboard";
@@ -59,6 +67,11 @@ export function AppShell({ children }: AppShellProps) {
               className={isActive(link.href) ? "active" : ""}
             >
               {link.label}
+              {link.href === "/messages" && unread > 0 && (
+                <span className="count">
+                  {unread}<span className="visually-hidden"> unread</span>
+                </span>
+              )}
             </Link>
           ))}
         </nav>
@@ -69,7 +82,10 @@ export function AppShell({ children }: AppShellProps) {
           </button>
         </div>
       </aside>
-      <main className="app-main">{children}</main>
+      <main className="app-main">
+        <OpenQuestions questions={openQuestions} />
+        {children}
+      </main>
     </div>
   );
 }

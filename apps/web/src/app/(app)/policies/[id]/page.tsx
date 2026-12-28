@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { fetchPolicy } from "@/features/policies/policy.queries.server";
 import { fetchPaymentsByPolicy } from "@/features/payments/payment.queries.server";
 import { PaymentList } from "@/features/payments/payment-list";
+import { OwnMessageButton } from "@/features/messages/own-message-button";
+import { paymentsToMention } from "@/lib/messages/own-message";
 import { formatDate } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
 
@@ -58,8 +60,12 @@ export default async function PolicyDetailPage({
         <dd>{policy.status}</dd>
       </dl>
 
+      <div className="form-actions">
+        <OwnMessageButton client={policy.clients} payments={paymentsToMention(policy, payments)} />
+      </div>
+
       <h2>Payments</h2>
-      <PaymentList payments={payments} policyId={id} clientName={policy.clients.name} />
+      <PaymentList payments={payments} policy={policy} />
     </div>
   );
 }

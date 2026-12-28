@@ -1,11 +1,11 @@
 import { amountOwed } from "@policydesk/shared/payment-status";
 import { addDays, dayInIndia, formatDate } from "@policydesk/shared/dates";
-import { formatRupees } from "@policydesk/shared/money";
+import { whyNotAllowed } from "@/lib/messages/message-rules";
+import { listPayments, oneLine, paymentsToMention, type PaymentToMention } from "@/lib/messages/own-message";
 import { whatsAppNumber } from "@/lib/phone";
 
 const DAYS_AHEAD = 7;
 const DAYS_BETWEEN_REMINDERS = 3;
-const MAX_PAYMENTS_IN_TEXT = 5;
 
 /** A payment as the reminder query returns it. */
 export type ReminderPayment = {
@@ -21,7 +21,7 @@ export type ReminderPayment = {
     clients: { id: string; name: string; phone: string };
   };
   /** The latest reminder about this payment, or nothing. */
-  reminder_logs: { id: string; status: string | null; created_at: string }[];
+  reminder_logs: { id: string; status: string | null; created_at: string; template_name?: string | null }[];
 };
 
 /** One message to one client. */
@@ -31,12 +31,15 @@ export type Reminder = {
   phone: string;
   text: string;
   payments: ReminderPayment[];
+  mentions: PaymentToMention[];
 };
 
 export type LeftOutClient = {
   clientId: string;
   clientName: string;
   reason: string;
+  /** Set when only a recorded permission is missing. The agent can record it, or write from their own WhatsApp. */
+  needsPermission?: { phone: string; mentions: PaymentToMention[] };
 };
 
 export type ReminderPlan = {
@@ -49,8 +52,15 @@ export function lastDueDay(now: Date = new Date()): string {
   return addDays(dayInIndia(now), DAYS_AHEAD);
 }
 
-/** Works out who should get a reminder now, and what it says. Oldest debt first. */
-export function planReminders(payments: ReminderPayment[], now: Date = new Date()): ReminderPlan {
+/**
+ * Works out who should get a reminder now, and what it says. Oldest debt first.
+ * `permissions` has the latest answer of each client who gave one.
+ */
+export function planReminders(
+  payments: ReminderPayment[],
+  permissions: Map<string, boolean>,
+  now: Date = new Date()
+): ReminderPlan {
   const lastDay = lastDueDay(now);
   const recently = now.getTime() - DAYS_BETWEEN_REMINDERS * 24 * 60 * 60 * 1000;
 
@@ -65,6 +75,9 @@ export function planReminders(payments: ReminderPayment[], now: Date = new Date(
   for (const clientPayments of byClient.values()) {
     const client = clientPayments[0].policies.clients;
     const who = { clientId: client.id, clientName: oneLine(client.name) };
+    const mentions = clientPayments.flatMap((payment) => paymentsToMention(payment.policies, [payment]));
+    const allowed = permissions.get(client.id);
+    const notAllowed = whyNotAllowed(allowed === undefined ? null : { allowed });
     const phone = whatsAppNumber(client.phone);
     const recentReminder = clientPayments
       .flatMap((payment) => payment.reminder_logs)
@@ -72,7 +85,14 @@ export function planReminders(payments: ReminderPayment[], now: Date = new Date(
 
     if (recentReminder?.status === "sent") continue;
 
-    if (recentReminder) {
+    if (allowed === false) {
+      plan.leftOut.push({ ...who, reason: notAllowed! });
+    } else if (recentReminder?.template_name === null) {
+      plan.leftOut.push({
+        ...who,
+        reason: `You opened a message in your own WhatsApp on ${formatDate(recentReminder.created_at)}. Say at the top of the page whether you sent it.`
+      });
+    } else if (recentReminder) {
       // It is being sent right now, WhatsApp never answered, or the server stopped
       // halfway. The message may have gone out, so the client is not messaged
       // again yet.
@@ -85,28 +105,12 @@ export function planReminders(payments: ReminderPayment[], now: Date = new Date(
         ...who,
         reason: `"${client.phone}" is not a number WhatsApp can use. Enter 10 digits, or + and the country code.`
       });
+    } else if (notAllowed) {
+      plan.leftOut.push({ ...who, reason: notAllowed, needsPermission: { phone, mentions } });
     } else {
-      plan.due.push({ ...who, phone, text: reminderText(clientPayments), payments: clientPayments });
+      plan.due.push({ ...who, phone, text: listPayments(mentions), payments: clientPayments, mentions });
     }
   }
 
   return plan;
-}
-
-function reminderText(payments: ReminderPayment[]): string {
-  const parts = payments.slice(0, MAX_PAYMENTS_IN_TEXT).map((payment) => {
-    const { policy_number: number, insurance_types: type } = payment.policies;
-    const policy = oneLine(`${type.name} policy ${number ?? ""}`);
-    return `${policy}: ${formatRupees(amountOwed(payment))} due ${formatDate(payment.due_date)}`;
-  });
-
-  const more = payments.length - parts.length;
-  if (more > 0) parts.push(`and ${more} more`);
-
-  return parts.join("; ");
-}
-
-/** WhatsApp refuses a value with line breaks, tabs or several spaces in a row. */
-function oneLine(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
 }

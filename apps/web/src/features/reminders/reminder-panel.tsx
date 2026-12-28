@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { OwnMessageButton } from "@/features/messages/own-message-button";
+import { PermissionForm } from "@/features/messages/permission-form";
+import { listPayments } from "@/lib/messages/own-message";
 import type { LeftOutClient, Reminder } from "@/lib/reminders/reminder-rules";
 import type { ReminderRun } from "@/lib/reminders/send-reminders";
 
@@ -11,19 +14,22 @@ type ReminderPanelProps = {
   leftOut: LeftOutClient[];
   /** Why the lists above could not be loaded. */
   loadError?: string;
-  /** Why nothing can be sent from this server. */
-  notConfigured?: string;
+  /** Whether the agent has connected a WhatsApp Business number. */
+  isConnected: boolean;
 };
 
 // The server carries on when its answer gets lost on the way back.
 const NO_ANSWER = "Some reminders may have gone out. You can send again: nobody gets a second message.";
 
-export function ReminderPanel({ due, leftOut, loadError, notConfigured }: ReminderPanelProps) {
+export function ReminderPanel({ due, leftOut, loadError, isConnected }: ReminderPanelProps) {
   const router = useRouter();
   const [isSending, setIsSending] = useState(false);
   const [isReloading, startReload] = useTransition();
   const [run, setRun] = useState<ReminderRun | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
+
+  const needPermission = leftOut.filter((client) => client.needsPermission);
+  const others = leftOut.filter((client) => !client.needsPermission);
 
   function reload() {
     startReload(() => router.refresh());
@@ -78,19 +84,25 @@ export function ReminderPanel({ due, leftOut, loadError, notConfigured }: Remind
 
       {due.length > 0 && (
         <ul className="reminder-list">
-          {due.map(({ clientId, clientName, phone, text }) => (
+          {due.map(({ clientId, clientName, phone, text, mentions }) => (
             <li key={clientId}>
               <Link href={`/clients/${clientId}`}>{clientName}</Link> {phone}
               <br />
               {text}
+              <OwnMessageButton client={{ id: clientId, name: clientName, phone }} payments={mentions} />
             </li>
           ))}
         </ul>
       )}
 
-      {notConfigured && <p className="reminder-error">{notConfigured}</p>}
+      {!isConnected && due.length > 0 && (
+        <p>
+          To send them all at once, <Link href="/settings">connect a WhatsApp Business number</Link>. Until then, message each
+          client from your own WhatsApp.
+        </p>
+      )}
 
-      {!notConfigured && due.length > 0 && (
+      {isConnected && due.length > 0 && (
         <button type="button" onClick={handleSend} disabled={isSending || isReloading}>
           {isSending ? "Sending..." : `Send ${count(due.length, "reminder")}`}
         </button>
@@ -101,11 +113,38 @@ export function ReminderPanel({ due, leftOut, loadError, notConfigured }: Remind
         {run && <RunResult run={run} />}
       </div>
 
-      {leftOut.length > 0 && (
+      {needPermission.length > 0 && (
+        <>
+          <h3>Permission not recorded</h3>
+          <p>These clients are due a reminder. WhatsApp requires that they agreed to it first.</p>
+          <ul className="reminder-list">
+            {needPermission.map(({ clientId, clientName, needsPermission }) => (
+              <li key={clientId}>
+                <Link href={`/clients/${clientId}`}>{clientName}</Link> {needsPermission!.phone}
+                <br />
+                {listPayments(needsPermission!.mentions)}
+                <OwnMessageButton
+                  client={{ id: clientId, name: clientName, phone: needsPermission!.phone }}
+                  payments={needsPermission!.mentions}
+                />
+              </li>
+            ))}
+          </ul>
+          <details>
+            <summary>All of them have agreed</summary>
+            <PermissionForm
+              clientIds={needPermission.map(({ clientId }) => clientId)}
+              label={`Record permission for ${count(needPermission.length, "client")}`}
+            />
+          </details>
+        </>
+      )}
+
+      {others.length > 0 && (
         <>
           <h3>Cannot be messaged</h3>
           <ul className="reminder-list">
-            {leftOut.map(({ clientId, clientName, reason }) => (
+            {others.map(({ clientId, clientName, reason }) => (
               <li key={clientId}>
                 <Link href={`/clients/${clientId}`}>{clientName}</Link>
                 <br />

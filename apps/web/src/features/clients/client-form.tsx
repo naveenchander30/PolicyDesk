@@ -4,25 +4,31 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { errorMessage } from "@policydesk/shared/errors";
 import { newId } from "@/lib/new-id";
+import { linkClient } from "@/features/messages/message.queries";
 import { createClientFromBrowser, updateClientFromBrowser } from "./client.queries";
 import { Client } from "./client.types";
 
 export interface ClientFormProps {
   /** The client to edit. Left out when adding one. */
   client?: Client;
+  /** Known about a new client who wrote on WhatsApp. */
+  name?: string;
+  phone?: string;
+  /** The conversation that belongs to the new client. */
+  conversationId?: string;
 }
 
-export function ClientForm({ client }: ClientFormProps) {
+export function ClientForm({ client, name: knownName, phone: knownPhone, conversationId }: ClientFormProps) {
   const router = useRouter();
   const [newClientId] = useState(newId);
-  const [name, setName] = useState(client?.name || "");
-  const [phone, setPhone] = useState(client?.phone || "");
+  const [name, setName] = useState(client?.name || knownName || "");
+  const [phone, setPhone] = useState(client?.phone || knownPhone || "");
   const [email, setEmail] = useState(client?.email || "");
   const [notes, setNotes] = useState(client?.notes || "");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const backTo = client ? `/clients/${client.id}` : "/clients";
+  const backTo = client ? `/clients/${client.id}` : conversationId ? `/messages/${conversationId}` : "/clients";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,7 +53,12 @@ export function ClientForm({ client }: ClientFormProps) {
 
     setIsSaving(true);
     try {
-      await (client ? updateClientFromBrowser(client.id, input) : createClientFromBrowser(newClientId, input));
+      if (client) {
+        await updateClientFromBrowser(client.id, input);
+      } else {
+        await createClientFromBrowser(newClientId, input);
+        if (conversationId) await linkClient(conversationId, newClientId);
+      }
       router.push(backTo);
       router.refresh();
     } catch (err) {

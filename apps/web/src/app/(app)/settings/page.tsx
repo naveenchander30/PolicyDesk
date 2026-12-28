@@ -1,0 +1,48 @@
+import { headers } from "next/headers";
+import { WhatsAppHelp } from "@/features/settings/whatsapp-help";
+import { WhatsAppSettings } from "@/features/settings/whatsapp-settings";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { fetchConnection } from "@/lib/whatsapp/connection";
+import { demoUrl } from "@/lib/whatsapp/graph";
+import { hasServerSecret, SECRET_KEY_HELP, verifyToken } from "@/lib/whatsapp/secrets";
+
+export default async function SettingsPage() {
+  const saved = await fetchConnection(await createServerSupabaseClient());
+  const isPossible = hasServerSecret();
+
+  return (
+    <div>
+      <div className="page-header">
+        <h1>Settings</h1>
+      </div>
+      <h2>WhatsApp Business number</h2>
+      <p>
+        Lets you chat with clients under Messages and send payment reminders. Without it, &quot;Message on WhatsApp&quot; still
+        opens your own WhatsApp with a ready text.
+      </p>
+      <WhatsAppSettings
+        connection={saved && withoutWebhook(saved)}
+        webhook={
+          saved && isPossible
+            ? { address: `${await ownOrigin()}/api/webhooks/whatsapp/${saved.webhook_id}`, verifyToken: verifyToken(saved.webhook_id) }
+            : null
+        }
+        notPossible={isPossible ? null : SECRET_KEY_HELP}
+        isDemo={demoUrl() !== null}
+      />
+      <WhatsAppHelp />
+    </div>
+  );
+}
+
+function withoutWebhook<T extends { webhook_id: string }>({ webhook_id: _, ...rest }: T) {
+  return rest;
+}
+
+/** The address of this site as the browser sees it. */
+async function ownOrigin(): Promise<string> {
+  const list = await headers();
+  const host = list.get("x-forwarded-host") ?? list.get("host") ?? "localhost";
+  const isLocal = /^(localhost|127\.0\.0\.1)(:|$)/.test(host);
+  return `${list.get("x-forwarded-proto")?.split(",")[0] ?? (isLocal ? "http" : "https")}://${host}`;
+}

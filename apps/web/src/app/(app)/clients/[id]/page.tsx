@@ -4,6 +4,13 @@ import { fetchClient } from "@/features/clients/client.queries.server";
 import { fetchPoliciesByClient } from "@/features/policies/policy.queries.server";
 import { PolicyList } from "@/features/policies/policy-list";
 import { ClientPaymentSummary } from "@/features/clients/client-payment-summary";
+import { fetchPermission } from "@/features/messages/message.queries.server";
+import { OwnMessageButton } from "@/features/messages/own-message-button";
+import { PermissionStatus } from "@/features/messages/permission-form";
+import { StartChatButton } from "@/features/messages/start-chat-button";
+import { byDueDate, paymentsToMention } from "@/lib/messages/own-message";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { fetchConnection } from "@/lib/whatsapp/connection";
 import { formatDate } from "@policydesk/shared/dates";
 
 export default async function ClientDetailPage({
@@ -15,7 +22,12 @@ export default async function ClientDetailPage({
   const client = await fetchClient(id);
   if (!client) notFound();
 
-  const policies = await fetchPoliciesByClient(id);
+  const [policies, permission, connection] = await Promise.all([
+    fetchPoliciesByClient(id),
+    fetchPermission(id),
+    fetchConnection(await createServerSupabaseClient())
+  ]);
+  const openPayments = policies.flatMap((policy) => paymentsToMention(policy, policy.payments)).sort(byDueDate);
 
   return (
     <div>
@@ -40,12 +52,17 @@ export default async function ClientDetailPage({
         <Link href={`/clients/${id}/edit`} className="button">
           Edit Client
         </Link>
+        <OwnMessageButton client={client} payments={openPayments} />
+        {connection && <StartChatButton clientId={id} />}
       </div>
 
       <h2>Policies</h2>
       <PolicyList policies={policies} clientId={id} />
 
       <ClientPaymentSummary policies={policies} />
+
+      <h2>WhatsApp messages</h2>
+      <PermissionStatus clientId={id} permission={permission} />
     </div>
   );
 }
