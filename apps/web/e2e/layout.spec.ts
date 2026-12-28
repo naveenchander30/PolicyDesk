@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { CLIENT, INSURANCE_TYPE, POLICY } from "./fake-supabase";
 import { signIn } from "./sign-in";
 
-const MAIN_PAGES = ["/dashboard", "/clients", "/policies", "/payments", "/insurance-types"];
+const MAIN_PAGES = ["/dashboard", "/clients", "/policies", "/payments", "/messages", "/insurance-types"];
 const OTHER_PAGES = [
   "/clients/new",
   `/clients/${CLIENT.id}`,
@@ -12,7 +12,8 @@ const OTHER_PAGES = [
   `/policies/${POLICY.id}/edit`,
   `/policies/${POLICY.id}/payments/new`,
   "/insurance-types/new",
-  `/insurance-types/${INSURANCE_TYPE.id}/edit`
+  `/insurance-types/${INSURANCE_TYPE.id}/edit`,
+  "/settings"
 ];
 
 // The widest gap allowed between the content and the edge of the space it has.
@@ -65,7 +66,7 @@ for (const width of [1024, 1280, 1920]) {
   });
 }
 
-for (const width of [390, 820]) {
+for (const width of [360, 390, 820]) {
   test(`at ${width} px the content uses the full width and no page scrolls sideways`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
 

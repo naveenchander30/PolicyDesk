@@ -1,16 +1,22 @@
 import { type KeyObject, generateKeyPairSync, sign, verify } from "node:crypto";
 import { createServer } from "node:http";
+import { startStandIn } from "../demo/whatsapp";
+import { createDataApi } from "../../../supabase/tests/data-api";
+import { MIGRATIONS, startPostgres } from "../../../supabase/tests/project";
 
 // A stand-in for a Supabase project. Signing in and checking tokens work like
-// the real thing. The data never changes: every table has a few fixed rows, and
-// filters and sorting are ignored.
+// the real thing. The data is in a real Postgres with the real tables and access
+// rules, and starts with a few fixed rows. There is no Storage.
 
-const PORT = 3131;
+/** The app is at this port, the stand-ins for Supabase and WhatsApp at the next two. */
+export const FIRST_PORT = Number(process.env.E2E_PORT ?? 3130);
+const PORT = FIRST_PORT + 1;
 const KEY_ID = "test-key";
 const REFRESH_TOKEN = "refresh";
 const RENEWALS_PATH = "/renewals";
 
 export const SUPABASE_URL = `http://localhost:${PORT}`;
+export const WHATSAPP_URL = `http://localhost:${FIRST_PORT + 2}`;
 export const PUBLIC_KEY = "public-key-of-the-stand-in";
 export const AGENT = { id: "a0000000-0000-4000-8000-000000000001", email: "agent@example.test", password: "right-password" };
 
@@ -50,15 +56,23 @@ const PAYMENTS = [
   ...payment
 }));
 
-// Rows carry the records they are linked to, so that joined queries find them.
-const policyWithLinks = { ...POLICY, clients: CLIENT, insurance_types: INSURANCE_TYPE };
-const TABLES: Record<string, object[]> = {
-  clients: [CLIENT],
-  insurance_types: [INSURANCE_TYPE],
-  policies: [{ ...policyWithLinks, payments: PAYMENTS }],
-  payments: PAYMENTS.map((payment) => ({ ...payment, policies: policyWithLinks, reminder_logs: [] })),
-  reminder_logs: []
-};
+async function startDatabase() {
+  const project = await startPostgres();
+  await project.createProject({ open: false });
+  await project.db.query("insert into auth.users (id, email) values ($1, $2)", [AGENT.id, AGENT.email]);
+  for (const file of MIGRATIONS.slice(1)) await project.runInSqlEditor(file);
+
+  const asAgent = project.requestsAs("authenticated", AGENT.id);
+  for (const [table, rows] of Object.entries({
+    clients: [CLIENT], insurance_types: [INSURANCE_TYPE], policies: [POLICY], payments: PAYMENTS
+  })) {
+    for (const row of rows) {
+      const columns = Object.keys(row).join(", ");
+      await asAgent(`insert into ${table} (${columns}) select ${columns} from jsonb_populate_record(null::${table}, $1)`, [row]);
+    }
+  }
+  return { db: project.db, api: createDataApi(project) };
+}
 
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
@@ -87,6 +101,8 @@ export async function answerRenewals(answered: boolean) {
 export default async function startFakeSupabase() {
   const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
   let renewalsAnswered = true;
+  const { db, api } = await startDatabase();
+  const whatsApp = await startStandIn(FIRST_PORT + 2, { delayMs: 200 });
   const user = { id: AGENT.id, aud: "authenticated", role: "authenticated", email: AGENT.email, created_at };
 
   const server = createServer(async (request, response) => {
@@ -132,25 +148,34 @@ export default async function startFakeSupabase() {
       return answer(200, { access_token, token_type: "bearer", expires_in, expires_at, refresh_token: REFRESH_TOKEN, user });
     }
 
-    // Everything below is only for someone who signed in.
     const token = request.headers.authorization?.replace("Bearer ", "") ?? "";
-    if (!isGenuine(token, publicKey)) return answer(401, { message: "Not a token of this project" });
+    const isVisitor = token === PUBLIC_KEY;
+    if (!isVisitor && !isGenuine(token, publicKey)) return answer(401, { message: "Not a token of this project" });
 
-    if (pathname === "/auth/v1/user") return answer(200, user);
-    if (pathname === "/auth/v1/logout") return answer(204);
+    if (!isVisitor && pathname === "/auth/v1/user") return answer(200, user);
+    if (!isVisitor && pathname === "/auth/v1/logout") return answer(204);
+    if (!pathname.startsWith("/rest/v1/")) return answer(404, { message: "Not part of the stand-in" });
 
-    const rows = TABLES[pathname.replace("/rest/v1/", "")];
-    if (!rows || !["GET", "HEAD"].includes(request.method!)) return answer(404, { message: "Not part of the stand-in" });
-
-    const start = Number(searchParams.get("offset") ?? 0);
-    const page = rows.slice(start, start + Number(searchParams.get("limit") ?? 1000));
-    const wantsOneRow = request.headers.accept?.includes("vnd.pgrst.object");
-    return answer(200, wantsOneRow ? page[0] : page, {
-      "Access-Control-Expose-Headers": "Content-Range",
-      "Content-Range": `${page.length ? `${start}-${start + page.length - 1}` : "*"}/${rows.length}`
+    const reply = await api.handle(
+      new Request(new URL(request.url!, SUPABASE_URL), {
+        method: request.method,
+        headers: request.headers as Record<string, string>,
+        body: body || undefined
+      }),
+      isVisitor ? { role: "anon" } : { role: "authenticated", id: AGENT.id }
+    );
+    response.writeHead(reply.status, {
+      ...Object.fromEntries(reply.headers),
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Expose-Headers": "Content-Range"
     });
+    response.end(request.method === "HEAD" ? undefined : await reply.text());
   });
 
   await new Promise<void>((resolve) => server.listen(PORT, "localhost", resolve));
-  return () => server.close();
+  return async () => {
+    server.close();
+    await whatsApp.stop();
+    await db.close();
+  };
 }

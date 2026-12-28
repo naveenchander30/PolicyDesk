@@ -1,13 +1,14 @@
 // A Postgres inside this process, set up like a Supabase project.
 
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { uuid_ossp } from "@electric-sql/pglite/contrib/uuid_ossp";
 
 export type Row = Record<string, unknown>;
 export type Run = (sql: string, params?: unknown[]) => Promise<Row[]>;
 
-export const readFile = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+export const readFile = (path: string) => readFileSync(join(__dirname, "..", path), "utf8");
 
 export const MIGRATIONS = [
   "migrations/001_initial_schema.sql",

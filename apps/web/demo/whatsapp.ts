@@ -8,7 +8,6 @@
 
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
-import { fileURLToPath } from "node:url";
 
 export const DEMO = {
   numberId: "100200300400500",
@@ -309,7 +308,9 @@ export async function startStandIn(port: number, options: Omit<Options, "url"> =
   return { ...standIn, url, stop: () => new Promise((resolve) => server.close(resolve)) };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { url } = await startStandIn(Number(process.env.PORT ?? 3200));
-  console.log(`The WhatsApp stand-in is at ${url}. Start PolicyDesk with WHATSAPP_DEMO_URL=${url}`);
+// Only when it was started by itself. The tests load this file too.
+if (/demo[\\/]whatsapp\.ts$/.test(process.argv[1] ?? "")) {
+  startStandIn(Number(process.env.PORT ?? 3200)).then(({ url }) => {
+    console.log(`The WhatsApp stand-in is at ${url}. Start PolicyDesk with WHATSAPP_DEMO_URL=${url}`);
+  });
 }

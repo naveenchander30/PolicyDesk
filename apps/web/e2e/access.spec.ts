@@ -55,7 +55,9 @@ test("nothing works without signing in", async ({ page }) => {
     `/policies/${POLICY.id}`,
     "/payments",
     "/insurance-types",
-    "/insurance-types/new"
+    "/insurance-types/new",
+    "/messages",
+    "/settings"
   ]) {
     await page.goto(path);
     await expect(page).toHaveURL(`/login?redirect=${encodeURIComponent(path)}`);

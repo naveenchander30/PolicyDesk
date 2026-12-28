@@ -1,21 +1,21 @@
 import { defineConfig } from "@playwright/test";
-import { PUBLIC_KEY, SUPABASE_URL } from "./e2e/fake-supabase";
+import { FIRST_PORT, PUBLIC_KEY, SUPABASE_URL, WHATSAPP_URL } from "./e2e/fake-supabase";
 
-const APP_URL = "http://localhost:3130";
+const APP_URL = `http://localhost:${FIRST_PORT}`;
 
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/fake-supabase.ts",
   webServer: {
-    command: "npm run build && npm start -- --hostname localhost --port 3130",
+    command: `npm run build && npm start -- --hostname localhost --port ${FIRST_PORT}`,
     url: `${APP_URL}/login`,
     timeout: 300_000,
     env: {
       NEXT_PUBLIC_SUPABASE_URL: SUPABASE_URL,
       NEXT_PUBLIC_SUPABASE_ANON_KEY: PUBLIC_KEY,
       // A test must never message anyone, whatever .env.local says.
-      WHATSAPP_PHONE_NUMBER_ID: "",
-      WHATSAPP_ACCESS_TOKEN: ""
+      WHATSAPP_DEMO_URL: WHATSAPP_URL,
+      POLICYDESK_SECRET_KEY: Buffer.alloc(32, 1).toString("base64")
     }
   },
   use: {
