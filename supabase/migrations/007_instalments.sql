@@ -226,7 +226,9 @@ end
 $$;
 
 -- For all policies of the agent, or of everyone when the database itself calls it
--- every night. Running it again, or twice at the same time, adds nothing.
+-- every night. Running it again, or twice at the same time, adds nothing. A request
+-- is stopped after 8 seconds and would then have done nothing, so for an agent this
+-- stops after about 300 payments. Calling it until it answers 0 creates all of them.
 create or replace function public.ensure_instalments() returns integer
 language plpgsql
 set search_path = ''
@@ -243,6 +245,7 @@ begin
     order by p.id
   loop
     created := created + public.create_instalments(next_policy);
+    exit when created >= 300 and (select auth.uid()) is not null;
   end loop;
   return created;
 end

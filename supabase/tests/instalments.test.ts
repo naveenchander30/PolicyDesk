@@ -96,6 +96,15 @@ describe("creating instalments", () => {
     expect((await days(id)).slice(-3)).toEqual(["2027-03-30", "2027-04-30", "2027-05-30"]);
   });
 
+  it("creates many in parts for an agent, and all at once at night", async () => {
+    await asA(`insert into policies (client_id, insurance_type_id, premium_amount, frequency, due_date, auto_instalments)
+      select $1, $2, 1000, 'monthly', '2027-01-05', true from generate_series(1, 310)`, [asha, type]);
+    await today("2027-01-10");
+    expect([await ensure(), await ensure(), await ensure()]).toEqual([300, 10, 0]);
+    await today("2027-02-10");
+    expect(await ensure(admin)).toBe(310);
+  }, 30_000);
+
   it("creates one payment for a single premium", async () => {
     const id = await addPolicy({ frequency: "single", due_date: "2026-12-30" });
     await today("2028-01-01");

@@ -70,6 +70,22 @@ describe("instalments", () => {
     expect(await startInstalmentsOfImport(app.session, id as string, TODAY)).toEqual({ started: 1, left: 2 });
     expect(await app.asA("select count(*)::int as n from payments")).toEqual([{ n: 2 }]);
   });
+
+  it("starts and creates many in parts that are short enough for a request", async () => {
+    const [{ id }] = await app.asA("insert into imports (id, file_name) values (gen_random_uuid(), 'x.csv') returning id");
+    await app.asA(
+      `insert into policies (client_id, insurance_type_id, premium_amount, frequency, due_date, import_id)
+       select $1, $2, 500, 'monthly', '2027-01-05', $3 from generate_series(1, 310)`,
+      [policy.client_id, policy.insurance_type_id, id]
+    );
+    const requests: string[] = [];
+    app.database = (request) => void requests.push(`${request.method} ${new URL(request.url).pathname}`) as undefined;
+    expect(await startInstalmentsOfImport(app.session, id as string, TODAY)).toEqual({ started: 310, left: 0 });
+    expect(requests.filter((request) => request.startsWith("PATCH"))).toHaveLength(4);
+    await app.db.exec("set policydesk.today = '2027-02-01'");
+    expect(await ensureInstalments(app.session)).toBe(310);
+    expect(await ensureInstalments(app.session)).toBe(0);
+  }, 30_000);
 });
 
 describe("renewals", () => {

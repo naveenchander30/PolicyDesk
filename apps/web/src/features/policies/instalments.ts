@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAllRows } from "@/lib/database";
 import type { PolicyInput } from "./policy.types";
 
 // These work with the browser's client and the server's.
@@ -34,9 +35,14 @@ export async function previewInstalments(
 
 /** Creates what is due by now. Call it once when the app is opened. Calling it again, or twice at once, adds nothing. */
 export async function ensureInstalments(supabase: SupabaseClient): Promise<number> {
-  const { data, error } = await supabase.rpc("ensure_instalments");
-  if (error) throw error;
-  return data;
+  let created = 0;
+  for (;;) {
+    // One call creates about 300 at most, so that it is never stopped halfway.
+    const { data, error } = await supabase.rpc("ensure_instalments");
+    if (error) throw error;
+    if (data === 0) return created;
+    created += data;
+  }
 }
 
 /** Asks for the instalments of the time in which the policy was paused. Only when the agent chooses it, after saving. */
@@ -55,17 +61,31 @@ export async function startInstalmentsOfImport(
   importId: string,
   today: string
 ): Promise<{ started: number; left: number }> {
-  const { data, error } = await supabase
-    .from("policies")
-    .update({ auto_instalments: true })
-    .eq("import_id", importId)
-    .eq("auto_instalments", false)
-    .eq("status", "active")
-    .gte("due_date", today)
-    .not("premium_amount", "is", null)
-    .not("frequency", "is", null)
-    .select("id");
-  if (error) throw error;
+  const ready = await fetchAllRows<{ id: string }>((from, to) =>
+    supabase
+      .from("policies")
+      .select("id", { count: "exact" })
+      .eq("import_id", importId)
+      .eq("auto_instalments", false)
+      .eq("status", "active")
+      .gte("due_date", today)
+      .not("premium_amount", "is", null)
+      .not("frequency", "is", null)
+      .order("id")
+      .range(from, to)
+  );
+  // In parts, because the database stops a request that takes too long. After a failure, a second try does the rest.
+  let started = 0;
+  for (let from = 0; from < ready.length; from += 100) {
+    const { data, error } = await supabase
+      .from("policies")
+      .update({ auto_instalments: true })
+      .in("id", ready.slice(from, from + 100).map(({ id }) => id))
+      .eq("auto_instalments", false)
+      .select("id");
+    if (error) throw error;
+    started += data.length;
+  }
 
   const { count, error: countError } = await supabase
     .from("policies")
@@ -74,5 +94,5 @@ export async function startInstalmentsOfImport(
     .eq("auto_instalments", false);
   if (countError) throw countError;
   if (count === null) throw new Error("The database did not return a count.");
-  return { started: data.length, left: count };
+  return { started, left: count };
 }

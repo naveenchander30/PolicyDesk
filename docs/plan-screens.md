@@ -59,7 +59,7 @@ On the client's edit page, below everything else.
 - when start date, signing date, insurer, type or the earlier policy of a saved policy changes, call `previewCommission(supabase, { id, ...changes })` from `features/commission/commission.ts`. When it is not empty, show above "Save": "Changes the commission of 3 paid premiums: ₹150 → ₹75 (renewal year) for ₹1,000 paid on 5 Dec 2026." `before` or `after` is null when none is noted: "not known".
 - When some of `added` are in the past, warn: "3 of them are already overdue. If they were paid, choose a later first day." Up to 120 can be added at once. The database says so when it is more.
 - Switching it off or setting the policy to inactive removes unpaid payments that are due after today. The preview shows them.
-- Every app calls `ensureInstalments(supabase)` once when it is opened, before it loads payments. A failure must not stop the page: show "New instalments could not be created. Payments may be missing here." with "Try again".
+- Every app calls `ensureInstalments(supabase)` once when it is opened, before it loads payments. A failure must not stop the page: show "New instalments could not be created. Payments may be missing here." with "Try again". **New:** the function repeats the call until nothing is left, because one call creates about 300 payments at most. An app with a function of its own has to do the same.
 - After an import: `startInstalmentsOfImport(supabase, importId, today)` switches them on for policies with a first day from today on. Say "Payments are created for 80 policies. 12 others need a look: their due date has passed or something is missing."
 
 All functions are in `features/policies/instalments.ts`.

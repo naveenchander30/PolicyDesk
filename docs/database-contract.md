@@ -141,7 +141,8 @@ whichever app saves the policy:
 - everything that is due, and the next 60 days. More are created when an app calls
   `ensure_instalments()`, and every night where the extension `pg_cron` is switched
   on. Every app calls it once when it is opened. Calling it often or at the same
-  time adds nothing.
+  time adds nothing. One call creates about 300 payments at most, so call it again until
+  it answers 0.
 - the day of the month stays, and shorter months use their last day: 31 January,
   28 February, 31 March.
 - none on or after `expires_on`, and none after `last_premium_on`.
