@@ -119,6 +119,53 @@ describe("forms", () => {
     });
   });
 
+  describe.each([
+    ["client", "clients", <ClientForm key="c" />, "Create Client", { Name: "Asha", Phone: "98765 43210" }, "Name"],
+    ["insurance type", "insurance_types", <InsuranceTypeForm key="t" />, "Create Insurance Type", { Name: "Motor" }, "Name"],
+    [
+      "policy",
+      "policies",
+      <PolicyForm key="p" client={client} insuranceTypes={[motor]} />,
+      "Create Policy",
+      { "Insurance Type": motor.id, "Premium (₹)": "1,500.50" },
+      "Policy Number"
+    ],
+    [
+      "payment",
+      "payments",
+      <PaymentForm key="y" policy={policy} />,
+      "Add Payment",
+      { "Amount due (₹)": "15,000", "Due Date": "2027-01-15" },
+      "Amount due (₹)"
+    ]
+  ])("a new %s that was saved without an answer", (_name, table, form, button, entries, changed) => {
+    beforeEach(async () => {
+      api.tables[table] = [];
+      render(form);
+      for (const [label, text] of Object.entries(entries)) type(label, text);
+      api.losesAnswers = true;
+      await press(button);
+      expect(await screen.findByRole("alert")).toHaveTextContent("Could not reach the server.");
+      expect(push).not.toHaveBeenCalled();
+      api.losesAnswers = false;
+    });
+
+    it("is there once when the button is pressed again", async () => {
+      await press(button);
+      expect(api.tables[table]).toHaveLength(1);
+      expect(push).toHaveBeenCalledTimes(1);
+    });
+
+    it("is not said to have changes that were typed afterwards", async () => {
+      const [before] = structuredClone(api.tables[table]);
+      type(changed, "777");
+      await press(button);
+      expect(screen.getByRole("alert")).toHaveTextContent("This was already saved when you pressed the button before");
+      expect(api.tables[table]).toEqual([before]);
+      expect(push).not.toHaveBeenCalled();
+    });
+  });
+
   it.each([
     ["client", <ClientForm key="c" client={client} />, "Save Changes"],
     ["insurance type", <InsuranceTypeForm key="t" type={motor} />, "Save Changes"],

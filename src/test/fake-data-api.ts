@@ -18,7 +18,9 @@ export function fakeDataApi(tables: Record<string, Row[]>) {
     tables,
     requests: [] as { method: string; table: string; body?: Row }[],
     /** While set, every request gets this answer instead. */
-    failure: null as { status: number; body: string } | null
+    failure: null as { status: number; body: string } | null,
+    /** While true, a new row is saved but the answer never arrives. */
+    losesAnswers: false
   };
 
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://supabase.test");
@@ -39,9 +41,13 @@ export function fakeDataApi(tables: Record<string, Row[]>) {
     }
 
     if (method === "POST") {
-      const added = body.map((row: Row) => ({ id: uuid(9000 + api.tables[table].length), ...row }));
-      api.tables[table].push(...added);
-      return Response.json(added[0], { status: 201 });
+      if (api.tables[table].some((row) => row.id === body.id)) {
+        const message = `duplicate key value violates unique constraint "${table}_pkey"`;
+        return Response.json({ code: "23505", message }, { status: 409 });
+      }
+      api.tables[table].push(body);
+      if (api.losesAnswers) throw new TypeError("Failed to fetch");
+      return new Response(null, { status: 201 });
     }
 
     const found = api.tables[table].filter((row) => filters.every(([name, value]) => matches(row, name, value)));

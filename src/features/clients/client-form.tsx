@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { errorMessage } from "@/lib/errors";
+import { newId } from "@/lib/new-id";
 import { createClientFromBrowser, updateClientFromBrowser } from "./client.queries";
 import { Client } from "./client.types";
 
@@ -13,6 +14,7 @@ export interface ClientFormProps {
 
 export function ClientForm({ client }: ClientFormProps) {
   const router = useRouter();
+  const [newClientId] = useState(newId);
   const [name, setName] = useState(client?.name || "");
   const [phone, setPhone] = useState(client?.phone || "");
   const [email, setEmail] = useState(client?.email || "");
@@ -45,7 +47,7 @@ export function ClientForm({ client }: ClientFormProps) {
 
     setIsSaving(true);
     try {
-      await (client ? updateClientFromBrowser(client.id, input) : createClientFromBrowser(input));
+      await (client ? updateClientFromBrowser(client.id, input) : createClientFromBrowser(newClientId, input));
       router.push(backTo);
       router.refresh();
     } catch (err) {

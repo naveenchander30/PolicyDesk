@@ -1,17 +1,11 @@
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { dayInIndia } from "@/lib/dates";
+import { insertOnce } from "@/lib/insert-once";
 import { Payment, PaymentInput } from "./payment.types";
 
-export async function createPaymentFromBrowser(input: PaymentInput): Promise<Payment> {
-  const supabase = createBrowserSupabaseClient();
-  const { data, error } = await supabase
-    .from("payments")
-    .insert([input])
-    .select()
-    .single();
-
-  if (error) throw error;
-  return data;
+/** `id` belongs to the form, so that saving it twice adds one payment. */
+export function createPaymentFromBrowser(id: string, input: PaymentInput): Promise<void> {
+  return insertOnce("payments", { id, ...input });
 }
 
 /**
