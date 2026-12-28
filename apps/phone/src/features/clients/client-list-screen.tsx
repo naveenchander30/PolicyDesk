@@ -81,12 +81,13 @@ export default function ClientListScreen() {
   );
 }
 
-/** The drawings of the clients on the screen. One request at a time, also when the agent scrolls through hundreds. */
+/** The drawings of the clients on the screen, loaded when the list stands still. */
 function useMarks(clients: ClientRow[] | undefined) {
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const onScreen = useRef<string[]>([]);
   const asked = useRef(new Set<string>());
   const run = useRef<AbortController>(null);
+  const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const loadMissing = useCallback(async () => {
     const missing = onScreen.current.filter((id) => !asked.current.has(id));
@@ -110,6 +111,7 @@ function useMarks(clients: ClientRow[] | undefined) {
     asked.current.clear();
     loadMissing();
     return () => {
+      clearTimeout(pause.current);
       run.current?.abort();
       run.current = null;
     };
@@ -118,7 +120,9 @@ function useMarks(clients: ClientRow[] | undefined) {
   const onViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: ViewToken<ClientRow>[] }) => {
       onScreen.current = viewableItems.map(({ item }) => item.id);
-      loadMissing();
+      // An agent who scrolls through hundreds of clients does not need the drawings on the way.
+      clearTimeout(pause.current);
+      pause.current = setTimeout(loadMissing, 150);
     },
     [loadMissing],
   );

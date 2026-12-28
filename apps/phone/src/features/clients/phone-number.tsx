@@ -52,7 +52,7 @@ export function PhoneNumber({ phone, client }: { phone: string; client: string }
           {chat ? (
             <SheetRow
               title="Open WhatsApp"
-              detail={`a chat with ${chat}`}
+              detail="write a message"
               onPress={() => open(`https://wa.me/${chat.slice(1)}`, "WhatsApp")}
             />
           ) : null}
