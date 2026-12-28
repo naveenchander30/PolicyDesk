@@ -69,7 +69,7 @@ set search_path = ''
 as $$
 declare
   -- Columns that the database keeps by itself. Generated ones are still empty here.
-  own_work constant text[] := array['changed_at', 'import_id', 'next_instalment_on', 'whatsapp_phone', 'search_text'];
+  own_work constant text[] := array['changed_at', 'import_id', 'due_day', 'instalments_from', 'whatsapp_phone', 'search_text'];
 begin
   if to_jsonb(new) - own_work is distinct from to_jsonb(old) - own_work then
     new.changed_at := clock_timestamp();
@@ -195,6 +195,11 @@ as $$
       join public.policies p on p.id = a.policy_id
       join public.clients c on c.id = p.client_id
       where (p.import_id = p_id or c.import_id = p_id) and a.import_id is distinct from p_id
+        -- Instalments that the database created by itself (007) are nobody's work until somebody changes one.
+        and (
+          to_jsonb(a) ->> 'instalment_on' is null
+          or exists (select 1 from public.payment_history h where h.payment_id = a.id)
+        )
     ),
     'reminders', (
       select count(*) from public.reminder_logs r
