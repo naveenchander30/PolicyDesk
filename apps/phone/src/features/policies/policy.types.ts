@@ -1,18 +1,24 @@
+import type { Payment } from "@/features/payments/payment.types";
+
 export interface Policy {
   id: string;
   client_id: string;
   insurance_type_id: string;
-  policy_number?: string;
-  premium_amount: number;
-  signed_on: string;
-  expires_on?: string;
+  policy_number: string | null;
+  premium_amount: number | null;
+  signed_on: string | null;
+  expires_on: string | null;
   status: "active" | "inactive";
   created_at: string;
 }
 
+export type PolicyInput = Omit<Policy, "id" | "policy_number" | "created_at">;
+
 export interface PolicyWithDetails extends Policy {
-  insurance_types?: { name: string };
-  clients?: { name: string };
+  insurance_types: { name: string };
+  clients: { name: string };
 }
 
-export type PolicyInput = Pick<Policy, "client_id" | "insurance_type_id" | "premium_amount" | "signed_on"> & Partial<Pick<Policy, "policy_number" | "expires_on" | "status">>;
+export interface PolicyWithPayments extends PolicyWithDetails {
+  payments: Payment[];
+}

@@ -1,96 +1,82 @@
-import { useState, useCallback } from "react";
-import { View, FlatList, StyleSheet, RefreshControl } from "react-native";
-import { Card, Text, Chip, Button, FAB, ActivityIndicator, Snackbar, useTheme } from "react-native-paper";
+import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { Button, Card, Chip, FAB, Text, useTheme } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useFocusEffect } from "@react-navigation/native";
-import { useNavigation, NavigationProp } from "@react-navigation/native";
+import { Loaded, useLoad } from "@/components/load";
+import { formatRupees } from "@/lib/money";
+import { useAppNavigation, useAppRoute } from "@/navigation/routes";
 import { fetchPolicies } from "./policy.queries";
-import { PolicyWithDetails } from "./policy.types";
+import { policyLabel } from "./policy-label";
 
-type Nav = NavigationProp<Record<string, object | undefined>>;
-
-const STATUSES = ["all", "active", "inactive"];
+const FILTERS = [
+  { label: "All", status: undefined },
+  { label: "Active", status: "active" },
+  { label: "Inactive", status: "inactive" },
+] as const;
 
 export default function PolicyListScreen() {
-  const [policies, setPolicies] = useState<PolicyWithDetails[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState("all");
-  const [refreshing, setRefreshing] = useState(false);
-  const navigation = useNavigation<Nav>();
-  const theme = useTheme();
-
-  useFocusEffect(
-    useCallback(() => {
-      loadPolicies();
-    }, [])
-  );
-
-  async function loadPolicies() {
-    try {
-      setLoading(true);
-      const data = await fetchPolicies();
-      setPolicies(data);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function onRefresh() {
-    setRefreshing(true);
-    await loadPolicies();
-    setRefreshing(false);
-  }
-
-  const filtered = filter === "all" ? policies : policies.filter((p) => p.status === filter);
-
-  if (loading) return <ActivityIndicator />;
+  const navigation = useAppNavigation<"PolicyList">();
+  const status = useAppRoute<"PolicyList">().params?.status;
+  const load = useLoad(fetchPolicies);
+  const { colors } = useTheme();
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+    <View style={styles.container}>
       <View style={styles.filters}>
-        {STATUSES.map((s) => (
-          <Chip key={s} selected={filter === s} onPress={() => setFilter(s)} style={styles.chip}>
-            {s.charAt(0).toUpperCase() + s.slice(1)}
+        {FILTERS.map((filter) => (
+          <Chip
+            key={filter.label}
+            selected={status === filter.status}
+            onPress={() => navigation.setParams({ status: filter.status })}
+          >
+            {filter.label}
           </Chip>
         ))}
       </View>
-      {filtered.length === 0 ? (
-        <View style={styles.empty}>
-          <MaterialCommunityIcons name="file-document-outline" size={64} color={theme.colors.outline} />
-          <Text style={[styles.emptyText, { color: theme.colors.onSurfaceVariant }]}>
-            {filter !== "all" ? "No policies match this filter" : "No policies yet"}
-          </Text>
-          {filter === "all" && (
-            <Button mode="contained" onPress={() => navigation.navigate("PolicyCreate")} style={styles.emptyBtn}>
-              Add Policy
-            </Button>
-          )}
-        </View>
-      ) : (
-        <FlatList
-          data={filtered}
-          keyExtractor={(item) => item.id}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />}
-          renderItem={({ item }) => (
-            <Card style={[styles.card, { backgroundColor: theme.colors.surface }]} onPress={() => navigation.navigate("PolicyDetail", { id: item.id })}>
-              <Card.Content>
-                <Text variant="titleMedium" style={{ color: theme.colors.onSurface }}>{item.clients?.name || "Unknown Client"}</Text>
-                <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>{item.insurance_types?.name || "Unknown Type"} — ${item.premium_amount}</Text>
-                <Text variant="bodySmall" style={{
-                  color: item.status === "active" ? "#81c784" : "#e57373",
-                }}>
-                  {item.status.charAt(0).toUpperCase() + item.status.slice(1)}
+      <Loaded load={load}>
+        {(policies) => (
+          <FlatList
+            data={status ? policies.filter((policy) => policy.status === status) : policies}
+            keyExtractor={(policy) => policy.id}
+            contentContainerStyle={styles.list}
+            // The bar above the list already shows that it is loading.
+            refreshControl={<RefreshControl refreshing={false} onRefresh={load.reload} tintColor={colors.primary} />}
+            ListEmptyComponent={
+              <View style={styles.empty}>
+                <MaterialCommunityIcons name="file-document-outline" size={64} color={colors.outline} />
+                <Text style={{ color: colors.onSurfaceVariant }}>
+                  {policies.length > 0 ? "No policies match this filter" : "No policies yet"}
                 </Text>
-              </Card.Content>
-            </Card>
-          )}
-        />
-      )}
-      <FAB icon="plus" style={[styles.fab, { backgroundColor: theme.colors.primary }]} color={theme.colors.onPrimary} onPress={() => navigation.navigate("PolicyCreate")} />
-      <Snackbar visible={!!error} onDismiss={() => setError(null)} style={{ backgroundColor: theme.colors.surface }}>{error}</Snackbar>
+                {policies.length === 0 ? (
+                  <Button mode="contained" onPress={() => navigation.navigate("PolicyCreate")}>Add Policy</Button>
+                ) : null}
+              </View>
+            }
+            renderItem={({ item }) => (
+              <Card
+                style={{ backgroundColor: colors.surface }}
+                onPress={() => navigation.navigate("PolicyDetail", { id: item.id })}
+              >
+                <Card.Content>
+                  <Text variant="titleMedium" style={{ color: colors.onSurface }}>{item.clients.name}</Text>
+                  <Text variant="bodyMedium" style={{ color: colors.onSurfaceVariant }}>
+                    {policyLabel(item)}, premium {formatRupees(item.premium_amount)}
+                  </Text>
+                  <Text variant="bodySmall" style={{ color: item.status === "active" ? colors.primary : colors.error }}>
+                    {item.status === "active" ? "Active" : "Inactive"}
+                  </Text>
+                </Card.Content>
+              </Card>
+            )}
+          />
+        )}
+      </Loaded>
+      <FAB
+        icon="plus"
+        accessibilityLabel="Add Policy"
+        style={[styles.fab, { backgroundColor: colors.primary }]}
+        color={colors.onPrimary}
+        onPress={() => navigation.navigate("PolicyCreate")}
+      />
     </View>
   );
 }
@@ -98,10 +84,8 @@ export default function PolicyListScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   filters: { flexDirection: "row", padding: 8, gap: 8 },
-  chip: { marginRight: 4 },
-  card: { margin: 8 },
-  empty: { alignItems: "center", padding: 48 },
-  emptyText: { textAlign: "center", marginTop: 16 },
-  emptyBtn: { marginTop: 16 },
+  // Room at the end so that the round button never covers the last policy.
+  list: { padding: 8, paddingBottom: 88, gap: 8 },
+  empty: { alignItems: "center", padding: 48, gap: 16 },
   fab: { position: "absolute", right: 16, bottom: 16 },
 });

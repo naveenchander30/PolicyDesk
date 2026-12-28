@@ -1,146 +1,88 @@
-import { useState, useEffect } from "react";
-import { ScrollView, StyleSheet, TouchableOpacity, Platform } from "react-native";
-import { TextInput, Button, Text, Snackbar, Menu, useTheme } from "react-native-paper";
-import DateTimePicker from "@react-native-community/datetimepicker";
-import { useNavigation, useRoute, NavigationProp, RouteProp } from "@react-navigation/native";
-import { createPolicy, updatePolicy, fetchPolicy } from "./policy.queries";
+import { useCallback, useState } from "react";
+import { AmountField } from "@/components/amount-field";
+import { ChoiceField } from "@/components/choice-field";
+import { DateField, isDay } from "@/components/date-field";
+import { Form } from "@/components/form";
+import { Loaded, useLoad } from "@/components/load";
+import { AMOUNT_HELP, parseRupees } from "@/lib/money";
 import { fetchClients } from "@/features/clients/client.queries";
-import { fetchInsuranceTypes } from "@/features/insurance-types/insurance-type.queries";
 import { Client } from "@/features/clients/client.types";
+import { fetchInsuranceTypes } from "@/features/insurance-types/insurance-type.queries";
 import { InsuranceType } from "@/features/insurance-types/insurance-type.types";
-
-type Nav = NavigationProp<Record<string, { id?: string; clientId?: string }>>;
-type PolRoute = RouteProp<Record<string, { id?: string; clientId?: string }>>;
+import { useAppRoute } from "@/navigation/routes";
+import { createPolicy, fetchPolicy, updatePolicy } from "./policy.queries";
+import { Policy } from "./policy.types";
 
 export default function PolicyFormScreen() {
-  const [clientId, setClientId] = useState("");
-  const [insuranceTypeId, setInsuranceTypeId] = useState("");
-  const [premiumAmount, setPremiumAmount] = useState("");
-  const [signedOn, setSignedOn] = useState("");
-  const [expiresOn, setExpiresOn] = useState("");
-  const [status, setStatus] = useState<"active" | "inactive">("active");
-  const [clients, setClients] = useState<Client[]>([]);
-  const [insuranceTypes, setInsuranceTypes] = useState<InsuranceType[]>([]);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [showClientMenu, setShowClientMenu] = useState(false);
-  const [showTypeMenu, setShowTypeMenu] = useState(false);
-  const [showSignedPicker, setShowSignedPicker] = useState(false);
-  const [showExpiresPicker, setShowExpiresPicker] = useState(false);
-  const navigation = useNavigation<Nav>();
-  const route = useRoute<PolRoute>();
-  const theme = useTheme();
-  const editId = route.params?.id;
-  const prefillClientId = route.params?.clientId;
-  const isEdit = !!editId;
+  const params: { id?: string; clientId?: string } | undefined = useAppRoute<"PolicyCreate" | "PolicyEdit">().params;
+  const id = params?.id;
 
-  useEffect(() => {
-    loadFormData();
-  }, []);
+  const load = useLoad(
+    useCallback(async () => {
+      const [clients, types, policy] = await Promise.all([
+        fetchClients(),
+        fetchInsuranceTypes(),
+        id ? fetchPolicy(id) : null,
+      ]);
+      return { clients, types, policy };
+    }, [id]),
+  );
 
-  async function loadFormData() {
-    const [clientsData, typesData] = await Promise.all([fetchClients(), fetchInsuranceTypes()]);
-    setClients(clientsData);
-    setInsuranceTypes(typesData);
-    if (prefillClientId) setClientId(prefillClientId);
-    if (editId) {
-      const policy = await fetchPolicy(editId);
-      setClientId(policy.client_id);
-      setInsuranceTypeId(policy.insurance_type_id);
-      setPremiumAmount(String(policy.premium_amount));
-      setSignedOn(policy.signed_on);
-      setExpiresOn(policy.expires_on || "");
-      setStatus(policy.status);
-    }
-  }
+  return <Loaded load={load}>{(data) => <PolicyForm {...data} forClientId={params?.clientId} />}</Loaded>;
+}
 
-  async function handleSubmit() {
-    if (!clientId || !insuranceTypeId || !premiumAmount || !signedOn) {
-      setError("Client, Insurance Type, Premium, and Signed On date are required");
-      return;
-    }
+type Props = {
+  clients: Client[];
+  types: InsuranceType[];
+  policy: Policy | null;
+  forClientId?: string;
+};
 
-    setSubmitting(true);
-    try {
-      const input = {
-        client_id: clientId,
-        insurance_type_id: insuranceTypeId,
-        premium_amount: parseFloat(premiumAmount),
-        signed_on: signedOn,
-        expires_on: expiresOn || undefined,
-        status,
-      };
-      if (isEdit) {
-        await updatePolicy(editId, input);
-      } else {
-        await createPolicy(input);
-      }
-      navigation.goBack();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setSubmitting(false);
-    }
+function PolicyForm({ clients, types, policy, forClientId }: Props) {
+  const [clientId, setClientId] = useState(policy?.client_id ?? forClientId ?? "");
+  const [typeId, setTypeId] = useState(policy?.insurance_type_id ?? "");
+  const [premium, setPremium] = useState(policy?.premium_amount?.toString() ?? "");
+  const [signedOn, setSignedOn] = useState(policy?.signed_on ?? "");
+  const [expiresOn, setExpiresOn] = useState(policy?.expires_on ?? "");
+
+  async function save() {
+    const premiumAmount = parseRupees(premium);
+    if (!clientId) throw new Error("Choose a client.");
+    if (!typeId) throw new Error("Choose an insurance type.");
+    if (premium.trim() && premiumAmount === null) throw new Error(AMOUNT_HELP);
+    if (signedOn && !isDay(signedOn)) throw new Error("Enter a valid signing date, or leave it empty.");
+    if (expiresOn && !isDay(expiresOn)) throw new Error("Enter a valid expiry date, or leave it empty.");
+
+    const input = {
+      client_id: clientId,
+      insurance_type_id: typeId,
+      premium_amount: premiumAmount,
+      signed_on: signedOn || null,
+      expires_on: expiresOn || null,
+      status: policy?.status ?? "active",
+    };
+    await (policy ? updatePolicy(policy.id, input) : createPolicy(input));
   }
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Text variant="titleMedium" style={[styles.label, { color: theme.colors.onSurface }]}>Client</Text>
-      <Menu visible={showClientMenu} onDismiss={() => setShowClientMenu(false)} anchor={<Button mode="outlined" onPress={() => setShowClientMenu(true)} textColor={theme.colors.primary}>{clients.find((c) => c.id === clientId)?.name || "Select Client"}</Button>}>
-        {clients.map((c) => (
-          <Menu.Item key={c.id} title={c.name} onPress={() => { setClientId(c.id); setShowClientMenu(false); }} />
-        ))}
-      </Menu>
-
-      <Text variant="titleMedium" style={[styles.label, { color: theme.colors.onSurface }]}>Insurance Type</Text>
-      <Menu visible={showTypeMenu} onDismiss={() => setShowTypeMenu(false)} anchor={<Button mode="outlined" onPress={() => setShowTypeMenu(true)} textColor={theme.colors.primary}>{insuranceTypes.find((t) => t.id === insuranceTypeId)?.name || "Select Type"}</Button>}>
-        {insuranceTypes.map((t) => (
-          <Menu.Item key={t.id} title={t.name} onPress={() => { setInsuranceTypeId(t.id); setShowTypeMenu(false); }} />
-        ))}
-      </Menu>
-
-      <TextInput label="Premium Amount *" value={premiumAmount} onChangeText={setPremiumAmount} mode="outlined" keyboardType="decimal-pad" style={styles.input} />
-
-      <TouchableOpacity onPress={() => setShowSignedPicker(true)}>
-        <TextInput label="Signed On *" value={signedOn} mode="outlined" style={styles.input} editable={false} />
-      </TouchableOpacity>
-      {showSignedPicker && (
-        <DateTimePicker
-          value={signedOn ? new Date(signedOn) : new Date()}
-          mode="date"
-          display={Platform.OS === "ios" ? "spinner" : "default"}
-          onChange={(event, date) => {
-            setShowSignedPicker(Platform.OS !== "ios");
-            if (date) setSignedOn(date.toISOString().split("T")[0]);
-          }}
-        />
-      )}
-
-      <TouchableOpacity onPress={() => setShowExpiresPicker(true)}>
-        <TextInput label="Expires On" value={expiresOn} mode="outlined" style={styles.input} editable={false} />
-      </TouchableOpacity>
-      {showExpiresPicker && (
-        <DateTimePicker
-          value={expiresOn ? new Date(expiresOn) : new Date()}
-          mode="date"
-          display={Platform.OS === "ios" ? "spinner" : "default"}
-          onChange={(event, date) => {
-            setShowExpiresPicker(Platform.OS !== "ios");
-            if (date) setExpiresOn(date.toISOString().split("T")[0]);
-          }}
-        />
-      )}
-
-      <Button mode="contained" onPress={handleSubmit} loading={submitting} disabled={submitting}>
-        {isEdit ? "Update" : "Create"}
-      </Button>
-      <Snackbar visible={!!error} onDismiss={() => setError(null)} style={{ backgroundColor: theme.colors.surface }}>{error}</Snackbar>
-    </ScrollView>
+    <Form saveLabel={policy ? "Update" : "Create"} onSave={save}>
+      <ChoiceField
+        label="Client"
+        choices={clients.map(({ id, name, phone }) => ({ id, label: name, detail: phone }))}
+        emptyText="There are no clients yet. Add the client first."
+        value={clientId}
+        onChange={setClientId}
+      />
+      <ChoiceField
+        label="Insurance type"
+        choices={types.map(({ id, name }) => ({ id, label: name }))}
+        emptyText="There are no insurance types yet. Add them in the PolicyDesk web app."
+        value={typeId}
+        onChange={setTypeId}
+      />
+      <AmountField label="Premium (₹)" value={premium} onChange={setPremium} />
+      <DateField label="Signed on" value={signedOn} onChange={setSignedOn} optional />
+      <DateField label="Expires on" value={expiresOn} onChange={setExpiresOn} optional />
+    </Form>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  label: { marginTop: 12, marginBottom: 4, fontWeight: "700" },
-  input: { marginBottom: 12 },
-});
