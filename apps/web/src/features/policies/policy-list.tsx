@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { formatDate } from "@/lib/dates";
-import { formatRupees } from "@/lib/money";
+import { formatRupees } from "@policydesk/shared/money";
 import { PolicyWithDetails } from "./policy.types";
 
 export interface PolicyListProps {

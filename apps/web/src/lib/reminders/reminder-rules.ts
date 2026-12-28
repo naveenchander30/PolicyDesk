@@ -1,6 +1,6 @@
 import { amountOwed } from "@/features/payments/payment-status";
 import { addDays, dayInIndia, formatDate } from "@/lib/dates";
-import { formatRupees } from "@/lib/money";
+import { formatRupees } from "@policydesk/shared/money";
 
 const DAYS_AHEAD = 7;
 const DAYS_BETWEEN_REMINDERS = 3;

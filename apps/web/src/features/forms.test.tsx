@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AMOUNT_HELP } from "@/lib/money";
+import { AMOUNT_HELP } from "@policydesk/shared/money";
 import { fakeDataApi, uuid } from "@/test/fake-data-api";
 import { ClientForm } from "./clients/client-form";
 import { InsuranceTypeForm } from "./insurance-types/insurance-type-form";

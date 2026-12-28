@@ -2,7 +2,7 @@ import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { Button, Card, Chip, FAB, Text, useTheme } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Loaded, useLoad } from "@/components/load";
-import { formatRupees } from "@/lib/money";
+import { formatRupees } from "@policydesk/shared/money";
 import { useAppNavigation, useAppRoute } from "@/navigation/routes";
 import { fetchPolicies } from "./policy.queries";
 import { policyLabel } from "./policy-label";

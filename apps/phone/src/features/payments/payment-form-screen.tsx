@@ -7,7 +7,7 @@ import { DateField, isDay } from "@/components/date-field";
 import { Form } from "@/components/form";
 import { Loaded, useLoad } from "@/components/load";
 import { dayInIndia } from "@/lib/dates";
-import { AMOUNT_HELP, parseRupees } from "@/lib/money";
+import { AMOUNT_HELP, parseRupees } from "@policydesk/shared/money";
 import { newId } from "@/lib/new-id";
 import { fetchPolicies } from "@/features/policies/policy.queries";
 import { policyDetail, policyLabel } from "@/features/policies/policy-label";

@@ -1,6 +1,6 @@
 import { amountOwed } from "@/features/payments/payment-status";
 import { PolicyWithPayments } from "@/features/policies/policy.types";
-import { formatRupees } from "@/lib/money";
+import { formatRupees } from "@policydesk/shared/money";
 
 type Props = {
   policies: PolicyWithPayments[];

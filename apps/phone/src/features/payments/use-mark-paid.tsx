@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Snackbar } from "react-native-paper";
 import { errorMessage } from "@/lib/errors";
-import { formatRupees } from "@/lib/money";
+import { formatRupees } from "@policydesk/shared/money";
 import { withinLimit } from "@/lib/within-limit";
 import { markPaymentAsPaid, undoMarkAsPaid } from "./payment.queries";
 import { Payment } from "./payment.types";

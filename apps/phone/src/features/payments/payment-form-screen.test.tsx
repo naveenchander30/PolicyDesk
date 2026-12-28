@@ -2,7 +2,7 @@ import { fireEvent, screen } from "@testing-library/react-native";
 import {
   breakDown, loseAnswers, openApp, pass, pickDay, press, repair, sentWith, tables, type, useTestApp,
 } from "../test-app";
-import { AMOUNT_HELP } from "@/lib/money";
+import { AMOUNT_HELP } from "@policydesk/shared/money";
 
 const policy = (id: string, client: string, number: string | null) => ({
   id,

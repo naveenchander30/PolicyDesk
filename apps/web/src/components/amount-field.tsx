@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { AMOUNT_HELP, formatRupees, parseRupees } from "@/lib/money";
+import { AMOUNT_HELP, formatRupees, parseRupees } from "@policydesk/shared/money";
 
 export interface AmountFieldProps {
   label: string;

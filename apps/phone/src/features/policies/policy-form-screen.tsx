@@ -4,7 +4,7 @@ import { ChoiceField } from "@/components/choice-field";
 import { DateField, isDay } from "@/components/date-field";
 import { Form } from "@/components/form";
 import { Loaded, useLoad } from "@/components/load";
-import { AMOUNT_HELP, parseRupees } from "@/lib/money";
+import { AMOUNT_HELP, parseRupees } from "@policydesk/shared/money";
 import { newId } from "@/lib/new-id";
 import { fetchClients } from "@/features/clients/client.queries";
 import { Client } from "@/features/clients/client.types";

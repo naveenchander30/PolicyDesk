@@ -4,7 +4,7 @@ import { fetchPolicy } from "@/features/policies/policy.queries.server";
 import { fetchPaymentsByPolicy } from "@/features/payments/payment.queries.server";
 import { PaymentList } from "@/features/payments/payment-list";
 import { formatDate } from "@/lib/dates";
-import { formatRupees } from "@/lib/money";
+import { formatRupees } from "@policydesk/shared/money";
 
 export default async function PolicyDetailPage({
   params

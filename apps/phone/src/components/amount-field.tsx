@@ -1,6 +1,6 @@
 import { View } from "react-native";
 import { HelperText, TextInput } from "react-native-paper";
-import { AMOUNT_HELP, formatRupees, parseRupees } from "@/lib/money";
+import { AMOUNT_HELP, formatRupees, parseRupees } from "@policydesk/shared/money";
 
 type Props = {
   label: string;

@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react-native";
 import { FlatList } from "react-native";
 import { breakDown, openApp, openTab, press, repair, sentWith, tables, type, useTestApp } from "../test-app";
-import { AMOUNT_HELP } from "@/lib/money";
+import { AMOUNT_HELP } from "@policydesk/shared/money";
 
 const policy = (other = {}) => ({
   id: "p1",

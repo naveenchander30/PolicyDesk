@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { Button, Card, Divider, Text, useTheme } from "react-native-paper";
 import { Loaded, useLoad } from "@/components/load";
 import { formatDate } from "@/lib/dates";
-import { formatRupees } from "@/lib/money";
+import { formatRupees } from "@policydesk/shared/money";
 import { PaymentCard } from "@/features/payments/payment-card";
 import { useMarkPaid } from "@/features/payments/use-mark-paid";
 import { useAppNavigation, useAppRoute } from "@/navigation/routes";

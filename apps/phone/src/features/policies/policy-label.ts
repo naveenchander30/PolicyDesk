@@ -1,5 +1,5 @@
 import { formatDate } from "@/lib/dates";
-import { formatRupees } from "@/lib/money";
+import { formatRupees } from "@policydesk/shared/money";
 import { Policy, PolicyWithDetails } from "./policy.types";
 
 /** "Motor POL-1" */
