@@ -50,6 +50,13 @@ describe("AppShell", () => {
     expect(push).toHaveBeenCalledWith("/login");
   });
 
+  it("signs out this browser only", async () => {
+    renderShell();
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
   it("says so when signing out failed", async () => {
     signOut.mockResolvedValue({ error: { message: "Failed to fetch" } });
     renderShell();

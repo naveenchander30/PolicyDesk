@@ -30,7 +30,8 @@ export function AppShell({ children }: AppShellProps) {
 
   const handleSignOut = useCallback(async () => {
     const supabase = createBrowserSupabaseClient();
-    const { error } = await supabase.auth.signOut();
+    // Only this browser. Without the scope it would also sign the agent out on the phone.
+    const { error } = await supabase.auth.signOut({ scope: "local" });
 
     if (error) {
       // The session is still active, so do not pretend otherwise.
