@@ -841,6 +841,11 @@ td.actions button:disabled {
   border-color: var(--primary);
 }
 
+/* Chrome and Safari add their own clear button to search fields, next to ours. */
+.search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
 .search-clear {
   position: absolute;
   right: 8px;
