@@ -3,7 +3,7 @@ import { dueListTexts, dueMessage, dueRange, type DueRow, groupDue } from "./due
 
 const row = (facts: Partial<DueRow> = {}): DueRow => ({
   payment_id: "a", due_date: "2026-12-30", owed: 1200, policy_id: "p", policy_number: "M-1", vehicle_number: null, insurance_type: "Motor",
-  client_id: "asha", client_name: "Asha\nRao", client_phone: "98765 43210", family_id: null, family_name: null, contact_name: null, contact_phone: null, ...facts
+  client_id: "asha", client_name: "Asha\nRao", client_phone: "98765 43210", family_id: null, family_name: null, contact_id: null, contact_name: null, contact_phone: null, ...facts
 });
 const range = { from: "2026-12-28", until: "2027-01-03" };
 const options = { today: "2026-12-28" };
@@ -39,12 +39,12 @@ describe("dueListTexts", () => {
 });
 
 describe("telling clients", () => {
-  const family = { family_id: "f", family_name: "Rao", contact_name: "Meena", contact_phone: "1" };
+  const family = { family_id: "f", family_name: "Rao", contact_id: "meena", contact_name: "Meena", contact_phone: "1" };
 
   it("writes to each client once, and to the contact for a family", () => {
     const groups = groupDue([row({ ...family }), row({ client_id: "ravi", client_name: "Ravi" }), row({ ...family, client_id: "bela", client_name: "Bela", owed: 0.5 })]);
-    expect(groups.map(({ id, name, phone, familyName, total }) => [id, name, phone, familyName, total])).toEqual([
-      ["f", "Meena", "1", "Rao", 1200.5], ["ravi", "Ravi", "98765 43210", null, 1200]
+    expect(groups.map(({ id, clientId, name, phone, familyName, total }) => [id, clientId, name, phone, familyName, total])).toEqual([
+      ["f", "meena", "Meena", "1", "Rao", 1200.5], ["ravi", "ravi", "Ravi", "98765 43210", null, 1200]
     ]);
     expect(dueMessage(groups[0])).toBe(
       "Hello Meena, these insurance payments are due:\n- Asha Rao, Motor M-1: ₹1,200, due 30 Dec 2026\n- Bela, Motor M-1: ₹0.50, due 30 Dec 2026\nIf you have already paid, please tell me."

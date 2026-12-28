@@ -80,14 +80,14 @@ create or replace trigger leave_family_when_deleted
 create or replace function public.due_list(p_from date, p_until date, p_with_overdue boolean default false)
 returns table (
   payment_id uuid, due_date date, owed numeric, policy_id uuid, policy_number text, vehicle_number text, insurance_type text,
-  client_id uuid, client_name text, client_phone text, family_id uuid, family_name text, contact_name text, contact_phone text
+  client_id uuid, client_name text, client_phone text, family_id uuid, family_name text, contact_id uuid, contact_name text, contact_phone text
 )
 language sql stable
 set search_path = ''
 as $$
   select a.id, a.due_date, greatest(coalesce(a.amount_due, 0) - coalesce(a.amount_paid, 0), 0),
     p.id, p.policy_number, p.vehicle_number, t.name,
-    c.id, c.name, c.phone, f.id, f.name, k.name, k.phone
+    c.id, c.name, c.phone, f.id, f.name, k.id, k.name, k.phone
   from public.payments a
   join public.policies p on p.id = a.policy_id
   join public.insurance_types t on t.id = p.insurance_type_id

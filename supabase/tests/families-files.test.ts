@@ -63,14 +63,14 @@ describe("families", () => {
 
 describe("due_list", () => {
   const list = async (overdue = false, run = asA) =>
-    (await run("select due_date::text as day, owed::float, client_name, family_name, contact_name from due_list('2026-12-28', '2027-01-03', $1)", [overdue]));
+    (await run("select due_date::text as day, owed::float, client_name, family_name, contact_id, contact_name from due_list('2026-12-28', '2027-01-03', $1)", [overdue]));
 
   it("lists what is not paid, with the family and its contact", async () => {
     await asA("update families set contact_client_id = $1", [asha]);
     await asA(`insert into payments (policy_id, amount_due, amount_paid, due_date, status, paid_on) values
       ($1, 100, 0, '2026-12-28', 'pending', null), ($1, 100, 30, '2027-01-03', 'pending', null), ($1, 100, 0, '2027-01-04', 'pending', null),
       ($1, 100, 0, '2026-12-27', 'pending', null), ($1, 100, 100, '2026-12-30', 'paid', '2026-12-30'), ($1, 100, 0, null, 'pending', null)`, [policy]);
-    const who = { client_name: "Bela", family_name: "Rao", contact_name: "Asha" };
+    const who = { client_name: "Bela", family_name: "Rao", contact_id: asha, contact_name: "Asha" };
     expect(await list()).toEqual([{ day: "2026-12-28", owed: 100, ...who }, { day: "2027-01-03", owed: 70, ...who }]);
     expect((await list(true)).map(({ day }) => day)).toEqual(["2026-12-27", "2026-12-28", "2027-01-03"]);
     expect(await list(true, asB)).toEqual([]);

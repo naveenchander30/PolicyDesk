@@ -20,6 +20,7 @@ export type DueRow = {
   client_phone: string;
   family_id: string | null;
   family_name: string | null;
+  contact_id: string | null;
   contact_name: string | null;
   contact_phone: string | null;
 };
@@ -39,6 +40,8 @@ export function dueRange(span: "week" | "month", day: string = dayInIndia()): Du
 export type DueGroup = {
   /** The client or the family. */
   id: string;
+  /** The person it goes to. Their answer about messages counts. */
+  clientId: string;
   name: string;
   phone: string;
   /** Set when the message goes to the contact of a family. */
@@ -51,10 +54,11 @@ export type DueGroup = {
 export function groupDue(rows: DueRow[]): DueGroup[] {
   const groups = new Map<string, DueGroup>();
   for (const row of rows) {
-    const isFamily = row.family_id !== null && row.contact_name !== null && row.contact_phone !== null;
+    const isFamily = row.family_id !== null && row.contact_id !== null && row.contact_name !== null && row.contact_phone !== null;
     const id = isFamily ? row.family_id! : row.client_id;
     const group = groups.get(id) ?? {
       id,
+      clientId: isFamily ? row.contact_id! : row.client_id,
       name: isFamily ? row.contact_name! : row.client_name,
       phone: isFamily ? row.contact_phone! : row.client_phone,
       familyName: isFamily ? row.family_name : null,
