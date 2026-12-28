@@ -1,6 +1,8 @@
 // Meta's error codes in words an agent can act on. Its own list:
 // developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes
 
+import { cut } from "@/lib/text";
+
 const TOKEN = "WhatsApp refused the access token. Enter a new one in Settings.";
 const TOO_MANY = "Too many messages were sent in a short time. Try again later.";
 const TEMPLATE_VALUES = "The template expects other values than were sent. Check it in WhatsApp Manager.";
@@ -47,5 +49,5 @@ export function isTokenProblem(code: number | undefined): boolean {
 export function plainReason(code: number | undefined, details?: string): string {
   if (code !== undefined && REASONS[code]) return REASONS[code];
   if (isTokenProblem(code)) return TOKEN;
-  return `WhatsApp did not accept this: ${(details || `error ${code ?? "without a number"}`).slice(0, 300)}`;
+  return `WhatsApp did not accept this: ${cut(details || `error ${code ?? "without a number"}`, 300)}`;
 }

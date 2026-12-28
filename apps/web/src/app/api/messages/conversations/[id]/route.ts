@@ -1,5 +1,6 @@
-import { asAgent, isUuid, refuse } from "@/lib/auth/agent";
+import { asAgent, refuse } from "@/lib/auth/agent";
 import { deleteConversation } from "@/lib/messages/files";
+import { isUuid } from "@/lib/text";
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

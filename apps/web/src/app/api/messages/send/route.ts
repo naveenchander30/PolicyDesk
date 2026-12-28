@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { asAgent, isUuid, refuse } from "@/lib/auth/agent";
+import { asAgent, refuse } from "@/lib/auth/agent";
 import { sendInConversation } from "@/lib/messages/reply";
+import { isUuid } from "@/lib/text";
 
 export function POST(request: Request) {
   return asAgent(async ({ supabase }) => {

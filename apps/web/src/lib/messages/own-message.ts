@@ -54,10 +54,10 @@ export function ownMessageText(clientName: string, payments: PaymentToMention[])
 
 /** Opens the agent's own WhatsApp with the text filled in. Nothing is sent until the agent presses send there. */
 export function ownWhatsAppLink(phone: string, text: string): string {
-  return `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(text.toWellFormed())}`;
 }
 
 /** WhatsApp refuses a value with line breaks, tabs or several spaces in a row. */
 export function oneLine(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
+  return text.toWellFormed().replace(/\s+/g, " ").trim();
 }

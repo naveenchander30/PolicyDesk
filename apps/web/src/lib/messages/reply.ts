@@ -42,7 +42,7 @@ export async function sendInConversation(supabase: SupabaseClient, message: Mess
   const to = { phone: talk.contact_phone, userId: talk.contact_user_id };
 
   if (!message.template) {
-    const text = typeof message.text === "string" ? message.text.trim() : "";
+    const text = typeof message.text === "string" ? message.text.toWellFormed().trim() : "";
     if (!text) return { refused: "Write a message first." };
     if (text.length > LONGEST_TEXT) return { refused: `A message can have at most ${LONGEST_TEXT} characters.` };
     if (!freeTextUntil(talk, access.connection.external_id)) {

@@ -1,5 +1,6 @@
-import { asAgent, isUuid, refuse } from "@/lib/auth/agent";
+import { asAgent, refuse } from "@/lib/auth/agent";
 import { answerOwnMessage, recordOwnMessage } from "@/lib/messages/own-message.server";
+import { isUuid } from "@/lib/text";
 
 const done = () => new Response(null, { status: 204 });
 

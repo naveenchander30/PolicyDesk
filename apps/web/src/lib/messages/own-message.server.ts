@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchOne } from "@/lib/database";
 import { whatsAppNumber } from "@/lib/phone";
+import { cut } from "@/lib/text";
 import { contactName, LONGEST_TEXT, whyNotAllowed } from "./message-rules";
 import { conversationWith } from "./send-message";
 
@@ -34,7 +35,7 @@ export async function recordOwnMessage(
     conversation_id: await conversationWith(supabase, phone),
     direction: "out",
     sent_from: "own_whatsapp",
-    body: text.slice(0, LONGEST_TEXT),
+    body: cut(text, LONGEST_TEXT),
     status: "opened"
   });
   // A repeated request may have to add what the first one did not get to.

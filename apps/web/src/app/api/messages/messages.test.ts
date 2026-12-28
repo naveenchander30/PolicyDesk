@@ -203,11 +203,38 @@ describe("the webhook", () => {
     expect(await messages()).toEqual([]);
   });
 
-  it("takes 1,000 updates at once", async () => {
+  it("records the rest when one update cannot be stored", async () => {
     const { address } = await setUp();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Too long for the index over these ids, however well it is compressed.
+    const tooLong = Array.from({ length: 1000 }, () => randomUUID()).join("");
+    const body = delivery({ messages: [text("wamid.1"), text(tooLong, "A private word"), text("wamid.2")] });
+    expect((await app.webhookRoute(signed(address, body))).status).toBe(200);
+    expect((await messages()).map((message) => message.external_id)).toEqual(["wamid.1", "wamid.2"]);
+    expect(log.mock.calls).toEqual([[expect.stringMatching(/^1 updates .* left out/)]]);
+  });
+
+  it("records a file whose long name has an emoji at the end", async () => {
+    await setUp();
+    const name = `${"a".repeat(199)}😀.pdf`;
+    const answer = await app.standIn.writeAs({ from: ASHA, file: { kind: "document", type: "application/pdf", name, bytes: PDF } });
+    expect(answer!.status).toBe(200);
+    expect((await messages())[0].media_name).toBe("a".repeat(199));
+    expect((await openFile(ask("GET"), of((await messages())[0].id as string))).status).toBe(200);
+  });
+
+  it("takes 1,000 updates at once, in parts that each stay far below the 3 seconds Supabase allows", async () => {
+    const { address } = await setUp();
+    const parts: number[] = [];
+    const handle = app.data.handle;
+    vi.spyOn(app.data, "handle").mockImplementation(async (request, caller) => {
+      if (request.url.endsWith("/rpc/receive_channel_events")) parts.push((await request.clone().json()).p_events.length);
+      return handle(request, caller);
+    });
     const all = Array.from({ length: 1000 }, (_, i) => text(`wamid.${i}`, `Message ${i}`));
     expect((await app.webhookRoute(signed(address, delivery({ messages: all })))).status).toBe(200);
     expect((await app.asA("select count(*)::int as n from messages"))[0].n).toBe(1000);
+    expect(parts).toEqual(Array(10).fill(100));
   }, 30_000);
 
   it("refuses more than Meta ever sends, and asks for a repeat while the database is down", async () => {

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cut } from "@/lib/text";
 import { askMeta, demoUrl, downloadFile, isMetaId } from "./graph";
 import { isTokenProblem, plainReason } from "./reasons";
 import { decrypt, encrypt, hasServerSecret, isSignedByMeta, isWebhookId, newWebhookId, serverKey, verifyToken } from "./secrets";
@@ -101,8 +102,21 @@ describe("a delivery from Meta", () => {
     expect(changed).toMatchObject({ direction: "note", phone: "+919876543210", userId: "IN.2", body: "Changed" });
   });
 
+  it("never cuts an emoji in half", () => {
+    const half = (length: number) => "a".repeat(length - 1) + "😀 and more";
+    const [file, failed] = read({
+      contacts: [{ profile: { name: half(200) }, wa_id: "919876543210" }],
+      messages: [{ ...from, from_user_id: undefined, type: "document", document: { id: "5", filename: half(200) } }],
+      statuses: [{ id: "x", status: "failed", errors: [{ code: 5, message: half(300) }] }]
+    });
+    expect(file).toMatchObject({ name: "a".repeat(199), mediaName: "a".repeat(199) });
+    expect(failed).toMatchObject({ problem: `WhatsApp did not accept this: ${"a".repeat(299)}` });
+    expect(cut("ab😀", 4)).toBe("ab😀");
+  });
+
   it("becomes statuses with a plain reason", () => {
-    const status = { id: "wamid.2", timestamp: "1766383200", recipient_id: "919876543210", biz_opaque_callback_data: "our-id" };
+    const OUR_ID = "00000000-0000-4000-8000-000000000001";
+    const status = { id: "wamid.2", timestamp: "1766383200", recipient_id: "919876543210", biz_opaque_callback_data: OUR_ID };
     expect(
       read({
         statuses: [
@@ -112,9 +126,17 @@ describe("a delivery from Meta", () => {
         ]
       })
     ).toEqual([
-      expect.objectContaining({ status: "read", ref: "our-id", problem: null }),
+      expect.objectContaining({ status: "read", ref: OUR_ID, problem: null }),
       expect.objectContaining({ status: "failed", problem: expect.stringContaining("may not be on WhatsApp") })
     ]);
+  });
+
+  it("is read as far as possible when one item makes no sense", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const odd = { ...from, type: "location", location: { latitude: { valueOf: 1, toString: 1 } } };
+    expect(read({ messages: [odd, { ...from, type: "text", text: { body: "Hi" } }] })).toMatchObject([{ body: "Hi" }]);
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 
   it("ignores other numbers, other news, and anything malformed", () => {

@@ -496,7 +496,7 @@ as $$
 $$;
 
 create or replace function public.receive_channel_events(p_webhook_id text, p_server_key text, p_events jsonb)
-returns void
+returns integer
 language plpgsql security definer
 set search_path = ''
 as $$
@@ -506,6 +506,7 @@ declare
   talk uuid;
   added uuid;
   sent public.messages;
+  left_out integer := 0;
   wrong_secret constant text :=
     'A delivery from WhatsApp had a signature that does not match your app secret. Enter the app secret again.';
 begin
@@ -530,98 +531,113 @@ begin
   end if;
 
   for event in select value from jsonb_array_elements(p_events) loop
-    if event ->> 'type' = 'confirmed' then
-      update public.channel_connections set webhook_confirmed_at = now() where id = line.id;
+    -- An update that cannot be stored is left out and counted. Otherwise it would
+    -- keep out everything else in the same delivery, each time WhatsApp repeats it.
+    -- Problems of the database itself still stop everything, so that WhatsApp
+    -- delivers again.
+    begin
+      if event ->> 'type' = 'confirmed' then
+        update public.channel_connections set webhook_confirmed_at = now() where id = line.id;
 
-    elsif event ->> 'type' = 'refused' then
-      update public.channel_connections set problem = wrong_secret, problem_at = now() where id = line.id;
+      elsif event ->> 'type' = 'refused' then
+        update public.channel_connections set problem = wrong_secret, problem_at = now() where id = line.id;
 
-    elsif event ->> 'type' = 'message' then
-      select c.id into talk from public.conversations c
-      where c.owner_id = line.owner_id and c.channel = line.channel
-        and (c.contact_user_id = event ->> 'userId' or c.contact_phone = event ->> 'phone')
-      order by (c.contact_user_id = event ->> 'userId') desc nulls last
-      limit 1;
+      elsif event ->> 'type' = 'message' then
+        select c.id into talk from public.conversations c
+        where c.owner_id = line.owner_id and c.channel = line.channel
+          and (c.contact_user_id = event ->> 'userId' or c.contact_phone = event ->> 'phone')
+        order by (c.contact_user_id = event ->> 'userId') desc nulls last
+        limit 1;
 
-      if talk is null then
-        insert into public.conversations (owner_id, channel, contact_phone, contact_user_id, contact_name)
-        values (line.owner_id, line.channel, event ->> 'phone', event ->> 'userId', event ->> 'name')
-        returning id into talk;
-      end if;
+        if talk is null then
+          insert into public.conversations (owner_id, channel, contact_phone, contact_user_id, contact_name)
+          values (line.owner_id, line.channel, event ->> 'phone', event ->> 'userId', event ->> 'name')
+          returning id into talk;
+        end if;
 
-      insert into public.messages
-        (owner_id, conversation_id, direction, kind, body, status, external_id, media_id, media_type, media_name, sent_at)
-      values (
-        line.owner_id, talk, event ->> 'direction', event ->> 'kind', coalesce(event ->> 'body', ''), 'received',
-        event ->> 'id', event ->> 'mediaId', event ->> 'mediaType', event ->> 'mediaName',
-        least((event ->> 'at')::timestamptz, now())
-      )
-      on conflict (owner_id, external_id) do nothing
-      returning id into added;
-
-      -- A repeated delivery ends here.
-      if added is null then
-        continue;
-      end if;
-
-      update public.conversations c set
-        contact_name = coalesce(event ->> 'name', c.contact_name),
-        contact_phone = coalesce(c.contact_phone, (
-          select event ->> 'phone' where not exists (
-            select 1 from public.conversations o
-            where o.owner_id = c.owner_id and o.channel = c.channel and o.contact_phone = event ->> 'phone'
-          )
-        )),
-        contact_user_id = case
-          when event ->> 'userId' is null or event ->> 'direction' = 'note' then c.contact_user_id
-          when exists (
-            select 1 from public.conversations o
-            where o.owner_id = c.owner_id and o.channel = c.channel and o.id <> c.id
-              and o.contact_user_id = event ->> 'userId'
-          ) then c.contact_user_id
-          else event ->> 'userId'
-        end
-      where c.id = talk and (
-        c.contact_name is distinct from coalesce(event ->> 'name', c.contact_name)
-        or (c.contact_phone is null and event ->> 'phone' is not null)
-        or c.contact_user_id is distinct from coalesce(event ->> 'userId', c.contact_user_id)
-      );
-
-      if event -> 'allowed' in ('true'::jsonb, 'false'::jsonb) then
-        perform public.record_contact_permission(
-          talk, (event ->> 'allowed')::boolean, 'client_message', event ->> 'body',
+        insert into public.messages
+          (owner_id, conversation_id, direction, kind, body, status, external_id, media_id, media_type, media_name, sent_at)
+        values (
+          line.owner_id, talk, event ->> 'direction', event ->> 'kind', coalesce(event ->> 'body', ''), 'received',
+          event ->> 'id', event ->> 'mediaId', event ->> 'mediaType', event ->> 'mediaName',
           least((event ->> 'at')::timestamptz, now())
+        )
+        on conflict (owner_id, external_id) do nothing
+        returning id into added;
+
+        -- A repeated delivery ends here.
+        if added is null then
+          continue;
+        end if;
+
+        update public.conversations c set
+          contact_name = coalesce(event ->> 'name', c.contact_name),
+          contact_phone = coalesce(c.contact_phone, (
+            select event ->> 'phone' where not exists (
+              select 1 from public.conversations o
+              where o.owner_id = c.owner_id and o.channel = c.channel and o.contact_phone = event ->> 'phone'
+            )
+          )),
+          contact_user_id = case
+            when event ->> 'userId' is null or event ->> 'direction' = 'note' then c.contact_user_id
+            when exists (
+              select 1 from public.conversations o
+              where o.owner_id = c.owner_id and o.channel = c.channel and o.id <> c.id
+                and o.contact_user_id = event ->> 'userId'
+            ) then c.contact_user_id
+            else event ->> 'userId'
+          end
+        where c.id = talk and (
+          c.contact_name is distinct from coalesce(event ->> 'name', c.contact_name)
+          or (c.contact_phone is null and event ->> 'phone' is not null)
+          or c.contact_user_id is distinct from coalesce(event ->> 'userId', c.contact_user_id)
         );
-      end if;
 
-    elsif event ->> 'type' = 'status' then
-      -- "ref" is our own id, which WhatsApp sends back. It finds the message
-      -- even when the answer to the sending request was lost.
-      update public.messages m set
-        status = event ->> 'status',
-        problem = event ->> 'problem',
-        external_id = coalesce(m.external_id, event ->> 'id')
-      where m.owner_id = line.owner_id and m.direction = 'out' and m.sent_from = 'connection'
-        and (m.external_id = event ->> 'id' or (m.external_id is null and m.id::text = event ->> 'ref'))
-      returning m.* into sent;
-
-      if found then
-        update public.reminder_logs r set
-          status = case when sent.status = 'failed' then 'failed' else 'sent' end,
-          provider_message_id = sent.external_id,
-          provider_response = case when sent.status = 'failed' then sent.problem end,
-          sent_at = coalesce(r.sent_at, sent.sent_at)
-        where r.message_id = sent.id and r.owner_id = line.owner_id;
-
-        update public.conversations c set contact_user_id = event ->> 'userId'
-        where c.id = sent.conversation_id and c.contact_user_id is null and event ->> 'userId' is not null
-          and not exists (
-            select 1 from public.conversations o
-            where o.owner_id = c.owner_id and o.channel = c.channel and o.contact_user_id = event ->> 'userId'
+        if event -> 'allowed' in ('true'::jsonb, 'false'::jsonb) then
+          perform public.record_contact_permission(
+            talk, (event ->> 'allowed')::boolean, 'client_message', event ->> 'body',
+            least((event ->> 'at')::timestamptz, now())
           );
+        end if;
+
+      elsif event ->> 'type' = 'status' then
+        update public.messages m set status = event ->> 'status', problem = event ->> 'problem'
+        where m.owner_id = line.owner_id and m.external_id = event ->> 'id'
+          and m.direction = 'out' and m.sent_from = 'connection'
+        returning m.* into sent;
+
+        -- "ref" is our own id, which WhatsApp sends back. It finds the message
+        -- even when the answer to the sending request was lost.
+        if not found and event ->> 'ref' is not null then
+          update public.messages m set
+            status = event ->> 'status', problem = event ->> 'problem', external_id = event ->> 'id'
+          where m.owner_id = line.owner_id and m.id = (event ->> 'ref')::uuid and m.external_id is null
+            and m.direction = 'out' and m.sent_from = 'connection'
+          returning m.* into sent;
+        end if;
+
+        if found then
+          update public.reminder_logs r set
+            status = case when sent.status = 'failed' then 'failed' else 'sent' end,
+            provider_message_id = sent.external_id,
+            provider_response = case when sent.status = 'failed' then sent.problem end,
+            sent_at = coalesce(r.sent_at, sent.sent_at)
+          where r.message_id = sent.id and r.owner_id = line.owner_id;
+
+          update public.conversations c set contact_user_id = event ->> 'userId'
+          where c.id = sent.conversation_id and c.contact_user_id is null and event ->> 'userId' is not null
+            and not exists (
+              select 1 from public.conversations o
+              where o.owner_id = c.owner_id and o.channel = c.channel and o.contact_user_id = event ->> 'userId'
+            );
+        end if;
       end if;
-    end if;
+    exception
+      when data_exception or integrity_constraint_violation or program_limit_exceeded then
+        left_out := left_out + 1;
+    end;
   end loop;
+  return left_out;
 end
 $$;
 

@@ -12,13 +12,22 @@ type Context = { params: Promise<{ id: string }> };
 const reply = (status: number, text = "") =>
   new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
 
+// Supabase stops a request without a signed-in agent after 3 seconds, and Meta
+// puts up to 1,000 updates into one delivery.
+const AT_ONCE = 100;
+
 async function record(supabase: SupabaseClient, webhookId: string, events: ChannelEvent[]) {
-  const { error } = await supabase.rpc("receive_channel_events", {
-    p_webhook_id: webhookId,
-    p_server_key: serverKey(webhookId),
-    p_events: events
-  });
-  if (error) throw error;
+  // When a later part fails, Meta sends everything again. What is recorded already
+  // is then recognised.
+  for (let i = 0; i < events.length; i += AT_ONCE) {
+    const { data, error } = await supabase.rpc("receive_channel_events", {
+      p_webhook_id: webhookId,
+      p_server_key: serverKey(webhookId),
+      p_events: events.slice(i, i + AT_ONCE)
+    });
+    if (error) throw error;
+    if (data > 0) console.error(`${data} updates from WhatsApp were left out, because the database cannot store them.`);
+  }
 }
 
 /** Meta checks the address once, when the agent enters it. */

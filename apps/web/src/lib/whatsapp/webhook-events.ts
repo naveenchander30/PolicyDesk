@@ -1,4 +1,5 @@
 import { permissionIn } from "@/lib/messages/message-rules";
+import { cut, isUuid } from "@/lib/text";
 import { plainReason } from "./reasons";
 
 /** What the database function receive_channel_events() understands. */
@@ -45,6 +46,8 @@ const text = (value: unknown): string | null =>
   // The database cannot store the character zero.
   typeof value === "string" && value ? value.replaceAll("\0", "").toWellFormed() || null : null;
 
+const shortText = (value: unknown): string | null => cut(text(value) ?? "", 200) || null;
+
 function time(value: unknown): string {
   const seconds = Number(value);
   const isUsable = seconds > 0 && seconds < 1e11;
@@ -67,16 +70,24 @@ export function readDelivery(payload: unknown, numberId: string): ChannelEvent[]
     if (change.field !== "messages" || inside(value, "metadata").phone_number_id !== numberId) continue;
 
     const contacts = list(value.contacts);
-    for (const message of list(value.messages)) {
-      const event = readMessage(message, contacts);
-      if (event) events.push(event);
-    }
-    for (const status of list(value.statuses)) {
-      const event = readStatus(status);
-      if (event) events.push(event);
-    }
+    events.push(
+      ...readEach(list(value.messages), (message) => readMessage(message, contacts)),
+      ...readEach(list(value.statuses), readStatus)
+    );
   }
   return events;
+}
+
+/** One that cannot be read must not keep the others out. */
+function readEach(items: Json[], read: (item: Json) => ChannelEvent | null): ChannelEvent[] {
+  return items.flatMap((item) => {
+    try {
+      return read(item) ?? [];
+    } catch {
+      console.error("One item of a WhatsApp delivery could not be read.");
+      return [];
+    }
+  });
 }
 
 function readMessage(message: Json, contacts: Json[]): ChannelEvent | null {
@@ -95,7 +106,7 @@ function readMessage(message: Json, contacts: Json[]): ChannelEvent | null {
     id,
     phone: number,
     userId,
-    name: text(inside(contact, "profile").name)?.slice(0, 200) ?? null,
+    name: shortText(inside(contact, "profile").name),
     at: time(message.timestamp),
     direction: isNote ? "note" : "in",
     allowed: content.kind === "text" ? permissionIn(content.body) : null,
@@ -126,7 +137,7 @@ function readContent(message: Json): Content {
         body: text(part.caption) ?? "",
         mediaId: text(part.id) ?? undefined,
         mediaType: text(part.mime_type)?.split(";")[0].trim().toLowerCase(),
-        mediaName: text(part.filename)?.slice(0, 200)
+        mediaName: shortText(part.filename) ?? undefined
       };
     case "reaction":
       return other(text(part.emoji) ? `Reacted with ${text(part.emoji)}` : "Took back a reaction");
@@ -162,7 +173,7 @@ function readStatus(status: Json): ChannelEvent | null {
   return {
     type: "status",
     id,
-    ref: text(status.biz_opaque_callback_data),
+    ref: isUuid(status.biz_opaque_callback_data) ? status.biz_opaque_callback_data : null,
     userId: text(status.recipient_user_id),
     status: step,
     at: time(status.timestamp),

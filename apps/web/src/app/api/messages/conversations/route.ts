@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { asAgent, isUuid, refuse } from "@/lib/auth/agent";
+import { asAgent, refuse } from "@/lib/auth/agent";
 import { fetchOne } from "@/lib/database";
 import { conversationWith } from "@/lib/messages/send-message";
 import { whatsAppNumber } from "@/lib/phone";
+import { isUuid } from "@/lib/text";
 
 /** Finds or starts the conversation with a client. */
 export function POST(request: Request) {

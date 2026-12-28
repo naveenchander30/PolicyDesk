@@ -49,7 +49,7 @@ export async function linkClient(conversationId: string, clientId: string | null
 export async function recordPermission(clientIds: string[], allowed: boolean, source: string, note: string) {
   const { error } = await createBrowserSupabaseClient()
     .from("message_permissions")
-    .insert(clientIds.map((client_id) => ({ client_id, allowed, source, note: note.trim() || null })));
+    .insert(clientIds.map((client_id) => ({ client_id, allowed, source, note: note.toWellFormed().trim() || null })));
   if (error) throw error;
 }
 

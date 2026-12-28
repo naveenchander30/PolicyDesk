@@ -1,3 +1,5 @@
+import { cut } from "@/lib/text";
+
 type FileType = {
   mime: string;
   extension: string;
@@ -43,12 +45,12 @@ export function isGenuine(mime: string, bytes: Uint8Array): boolean {
 
 /** A harmless name with the ending that belongs to the real type. */
 export function safeFileName(name: string | null | undefined, mime: string): string {
-  const base = (name ?? "")
+  const plain = (name ?? "")
     .replace(/\.[^.]*$/, "")
     .replace(/[^\p{L}\p{M}\p{N} _-]+/gu, " ")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 80);
+    .trim();
+  const base = cut(plain, 80);
   return `${base || "file"}.${fileTypeOf(mime)?.extension ?? "bin"}`;
 }
 
