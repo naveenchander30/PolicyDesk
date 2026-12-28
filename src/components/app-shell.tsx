@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useCallback } from "react";
+import { useToast } from "@/components/toast-context";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 
 type AppShellProps = {
@@ -20,6 +21,7 @@ const navLinks = [
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { addToast } = useToast();
 
   function isActive(href: string) {
     if (href === "/dashboard") return pathname === "/dashboard";
@@ -28,10 +30,17 @@ export function AppShell({ children }: AppShellProps) {
 
   const handleSignOut = useCallback(async () => {
     const supabase = createBrowserSupabaseClient();
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      // The session is still active, so do not pretend otherwise.
+      addToast("Could not sign you out. Check your connection and try again.", "error");
+      return;
+    }
+
     router.push("/login");
     router.refresh();
-  }, [router]);
+  }, [router, addToast]);
 
   return (
     <div className="app-shell">
