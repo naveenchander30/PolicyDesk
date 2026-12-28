@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react-native";
-import { goBack, openApp, openTab, pickDay, press, sentWith, tables, type, useTestApp } from "@/features/test-app";
+import { answerAfter, goBack, openApp, openTab, pass, pickDay, press, sentWith, tables, type, useTestApp } from "@/features/test-app";
 
 describe("moving between screens", () => {
   useTestApp();
@@ -50,6 +50,41 @@ describe("moving between screens", () => {
     await goBack();
     expect(screen.queryByText("Phone: 98765 43210")).toBeNull();
     expect(screen.getByPlaceholderText("Search clients")).toBeTruthy();
+  });
+
+  it("closes a form that is saved while the agent is in another tab", async () => {
+    await openApp();
+    await openTab("Clients");
+    await press("Asha");
+    await press("Motor POL-1");
+    await press("Add Payment");
+    type("Amount due (₹)", "12000");
+    await pickDay("Due date", "2027-01-15");
+    answerAfter(5);
+    await press("Create Payment");
+    await openTab("Payments");
+    await pass(10);
+    expect(sentWith("POST")).toHaveLength(1);
+
+    await openTab("Clients");
+    expect(screen.queryByText("Create Payment")).toBeNull();
+    expect(screen.getByText("Policy POL-1")).toBeTruthy();
+  });
+
+  it("goes back only once when a form is closed while it saves", async () => {
+    await openApp();
+    await openTab("Clients");
+    await press("Asha");
+    await press("Motor POL-1");
+    await press("Add Payment");
+    type("Amount due (₹)", "12000");
+    await pickDay("Due date", "2027-01-15");
+    answerAfter(5);
+    await press("Create Payment");
+    await goBack();
+    await pass(10);
+    expect(sentWith("POST")).toHaveLength(1);
+    expect(screen.getByText("Policy POL-1")).toBeTruthy();
   });
 
   it("adds a policy for the client whose page is open", async () => {

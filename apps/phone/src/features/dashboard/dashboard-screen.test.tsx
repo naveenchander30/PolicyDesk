@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react-native";
-import { breakDown, openApp, openTab, pass, press, repair, tables, useTestApp } from "../test-app";
+import { answerAfter, breakDown, openApp, openTab, pass, press, repair, tables, useTestApp } from "../test-app";
 import { supabase } from "@/lib/supabase";
 
 const FIGURES = ["Overdue payments", "Pending payments", "Paid this month", "Clients", "Active policies"];
@@ -55,11 +55,7 @@ describe("dashboard", () => {
     await openTab("Clients");
     tables.clients.push({ id: "c3", name: "Meera" });
 
-    const answer = globalThis.fetch;
-    globalThis.fetch = async (...request) => {
-      await new Promise((resolve) => setTimeout(resolve, 5000));
-      return answer(...request);
-    };
+    answerAfter(5);
     await openTab("Dashboard");
     expect(shownFigures()).toContain("Clients: 2");
     await pass(5);

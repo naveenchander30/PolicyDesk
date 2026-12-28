@@ -53,6 +53,14 @@ export function repair() {
   failures = [];
 }
 
+/** Makes every request from now on take this long. */
+export function answerAfter(seconds: number) {
+  globalThis.fetch = async (...request) => {
+    await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+    return fakeServer(...request);
+  };
+}
+
 const OPERATORS: Record<string, (value: unknown, wanted: string) => boolean> = {
   eq: (value, wanted) => String(value) === wanted,
   neq: (value, wanted) => String(value) !== wanted,
