@@ -68,6 +68,14 @@ describe("choosing a new password", () => {
     expect(screen.getByRole("link", { name: "Go to Today" })).toHaveAttribute("href", "/today");
   });
 
+  it("leads to the log-in page when the link did not leave the agent signed in", async () => {
+    answers(200, { email: "asha@example.test", signedIn: false, othersSignedOut: true });
+    render(<NewPasswordForm />);
+    await type("New password", "a long password");
+    await press("Save password");
+    expect(await screen.findByRole("link", { name: "Log in with your new password" })).toHaveAttribute("href", "/login");
+  });
+
   it("leads to a new link when this one is used up", async () => {
     answers(410, { error: LINK_INVALID });
     render(<NewPasswordForm />);

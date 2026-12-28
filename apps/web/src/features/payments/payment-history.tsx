@@ -84,7 +84,8 @@ export function PaymentHistory({ policyId, payments }: PaymentHistoryProps) {
           {events.map((event) => (
             <li key={event.id}>
               <i>{formatDate(dayInIndia(new Date(event.happened_at)))}</i>
-              <span>{eventInWords(event)}</span>
+              {/* Whoever changed the premium of a policy did not touch its payments, and would wonder. */}
+              <span>{eventInWords(event)}{event.is_automatic && ", by PolicyDesk"}</span>
               {isGone(event) && <button className="quiet-button" onClick={() => bringBack(event.before!)}>Bring back</button>}
             </li>
           ))}

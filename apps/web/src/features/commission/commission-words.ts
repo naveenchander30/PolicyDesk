@@ -1,5 +1,6 @@
 import { formatDate } from "@policydesk/shared/dates";
-import type { SavedRate } from "./commission";
+import { formatRupees } from "@policydesk/shared/money";
+import type { CommissionChange, SavedRate } from "./commission";
 
 /** "Dec 2026" */
 export const monthText = (day: string): string => formatDate(`${day.slice(0, 7)}-01`).split(" ").slice(1).join(" ");
@@ -18,6 +19,17 @@ export function monthsOf(from: unknown, until: unknown, months: string[]): { fro
   const known = (value: unknown) => months.find((month) => month.slice(0, 7) === value);
   const chosen = [known(from) ?? months[5], known(until) ?? months[0]].sort();
   return { from: chosen[0], until: chosen[1] };
+}
+
+/** What a change of a policy does to commission that is noted, with the first premium as the example. Null when nothing. */
+export function commissionChangesInWords(changes: CommissionChange[]): string | null {
+  if (changes.length === 0) return null;
+  const [{ before, after, amount_paid, paid_on }] = changes;
+  const amount = (noted: CommissionChange["before"]) => (noted ? formatRupees(noted.amount) : "not known");
+  const year = after ? ` (${after.is_first_year ? "first" : "renewal"} year)` : "";
+  const premiums = changes.length === 1 ? "1 paid premium" : `${changes.length} paid premiums`;
+  const more = changes.length > 1 ? `, and ${changes.length - 1} more` : "";
+  return `Changes the commission of ${premiums}: ${amount(before)} → ${amount(after)}${year} for ${formatRupees(amount_paid)} paid on ${formatDate(paid_on)}${more}.`;
 }
 
 type Percents = Pick<SavedRate, "first_year_rate" | "renewal_rate" | "gst_percent">;

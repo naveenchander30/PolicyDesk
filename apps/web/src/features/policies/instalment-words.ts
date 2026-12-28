@@ -23,12 +23,14 @@ function daysOf(list: Instalments): string {
 }
 
 /** What saving a policy does to its payments. Nothing when it changes none. */
-export function previewInWords({ added, removed, changed, counted, next_day }: InstalmentPreview, today: string): { lines: string[]; warning: string | null } {
+export function previewInWords({ added, removed, changed, counted, near, next_day }: InstalmentPreview, today: string): { lines: string[]; warning: string | null } {
   const lines = [
     added.length > 0 && `Adds ${payments(added)}: ${daysOf(added)}.`,
     changed.length > 0 && `Changes ${payments(changed)}: ${daysOf(changed)}.`,
     removed.length > 0 && `Removes ${payments(removed)} not paid yet: ${daysOf(removed)}.`,
     ...counted.map(({ due_date }) => `Your payment due ${formatDate(due_date)} counts as one of them.`),
+    ...near.map(({ due_date, amount_due }) =>
+      `You also have a payment of ${formatRupees(amount_due)} due ${formatDate(due_date)}. If it is this premium, delete one of the two.`),
     next_day && (added.length > 0
       ? `The next one is due ${formatDate(next_day)}.`
       : `The next payment is due ${formatDate(next_day)}, and is added 60 days before.`)
@@ -41,4 +43,10 @@ export function previewInWords({ added, removed, changed, counted, next_day }: I
     lines,
     warning: `${isOne ? "One of them is" : `${late} of them are`} already overdue. If ${isOne ? "it was" : "they were"} paid, choose a later first day.`
   };
+}
+
+/** "5 payments from the pause are not added: ₹1,000 due from 5 Jan 2027 to 5 May 2027." */
+export function missedInWords(missed: Instalments): string | null {
+  if (missed.length === 0) return null;
+  return `${payments(missed)} from the pause ${missed.length === 1 ? "is" : "are"} not added: ${daysOf(missed)}.`;
 }

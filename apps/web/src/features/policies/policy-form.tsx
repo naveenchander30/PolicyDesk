@@ -11,15 +11,18 @@ import { checkPolicy, type PolicyProblems } from "@policydesk/shared/policy-chec
 import { TEXTS } from "@policydesk/shared/texts";
 import { AmountField } from "@/components/amount-field";
 import { Field } from "@/components/field";
-import type { Insurer } from "@/features/commission/commission";
+import { type Insurer, previewCommission } from "@/features/commission/commission";
+import { commissionChangesInWords } from "@/features/commission/commission-words";
 import { InsuranceType } from "@/features/insurance-types/insurance-type.types";
 import { insertOnce } from "@/lib/insert-once";
 import { newId } from "@/lib/new-id";
-import { previewInWords } from "./instalment-words";
+import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { missedInWords, previewInWords } from "./instalment-words";
+import { addMissedInstalments, previewInstalments } from "./instalments";
 import { type InsurerChoice, InsurerField } from "./insurer-field";
 import { createPolicyFromBrowser, updatePolicyFromBrowser } from "./policy.queries";
 import { Policy, PolicyInput } from "./policy.types";
-import { useInstalmentPreview } from "./use-instalment-preview";
+import { usePolicyPreview } from "./use-policy-preview";
 
 export interface PolicyFormProps {
   client: { id: string; name: string };
@@ -55,6 +58,7 @@ export function PolicyForm({ client, insuranceTypes, insurers = [], policy, star
   });
   const [isAutomatic, setIsAutomatic] = useState(initial.auto_instalments ?? false);
   const [insurer, setInsurer] = useState<InsurerChoice>({ id: initial.insurer_id ?? "" });
+  const [addsMissed, setAddsMissed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [problems, setProblems] = useState<Problems>({});
@@ -81,14 +85,27 @@ export function PolicyForm({ client, insuranceTypes, insurers = [], policy, star
 
   // Payments only change while the policy creates them, or when it stops doing so.
   const isAsked = (isAutomatic || policy?.auto_instalments) && facts.insurance_type_id && Object.keys(checkPolicy(input)).length === 0;
-  const { preview, error: previewError, isLoading } = useInstalmentPreview(
+  const { result: preview, error: previewError, isLoading } = usePolicyPreview(
     isAsked
       ? {
           ...(policy ? { id: policy.id } : { client_id: client.id, insurance_type_id: facts.insurance_type_id }),
           premium_amount: input.premium_amount, frequency: input.frequency, due_date: input.due_date, starts_on: input.starts_on,
           expires_on: input.expires_on, last_premium_on: input.last_premium_on, auto_instalments: isAutomatic, status: input.status
         }
-      : null
+      : null,
+    previewInstalments
+  );
+
+  // These decide which rate counts, also for premiums that are paid already.
+  const insurerId = "id" in insurer ? insurer.id || null : null;
+  const isOtherRate = policy && (
+    input.starts_on !== (policy.starts_on ?? null) || insurerId !== (policy.insurer_id ?? null) || input.insurance_type_id !== policy.insurance_type_id
+  );
+  const { result: commission, error: commissionError } = usePolicyPreview(
+    isOtherRate && input.insurance_type_id
+      ? { id: policy.id, starts_on: input.starts_on, insurer_id: insurerId, insurance_type_id: input.insurance_type_id }
+      : null,
+    previewCommission
   );
 
   const set = (name: keyof typeof facts) => (value: string) => setFacts((before) => ({ ...before, [name]: value }));
@@ -127,6 +144,11 @@ export function PolicyForm({ client, insuranceTypes, insurers = [], policy, star
         : createPolicyFromBrowser(newPolicyId, {
             ...saved, client_id: client.id, ...(start?.renews_policy_id && { renews_policy_id: start.renews_policy_id })
           }));
+      if (policy && missed && addsMissed) {
+        await addMissedInstalments(createBrowserSupabaseClient(), policy.id).catch((reason) => {
+          throw new Error(`The policy is saved, but the payments from the pause were not added. ${errorMessage(reason)}`);
+        });
+      }
       router.push(backTo);
       router.refresh();
     } catch (err) {
@@ -147,6 +169,8 @@ export function PolicyForm({ client, insuranceTypes, insurers = [], policy, star
   );
 
   const words = isAsked && preview ? previewInWords(preview, today) : null;
+  const missed = isAsked && preview ? missedInWords(preview.missed) : null;
+  const commissionWords = isOtherRate && commission ? commissionChangesInWords(commission) : null;
 
   return (
     <form method="post" onSubmit={handleSubmit} noValidate>
@@ -240,6 +264,19 @@ export function PolicyForm({ client, insuranceTypes, insurers = [], policy, star
           {!words && !previewError && <p>Working out the payments...</p>}
         </div>
       )}
+      {missed && (
+        <div className="choices">
+          <p>{missed}</p>
+          <label>
+            <input type="checkbox" checked={addsMissed} onChange={(e) => setAddsMissed(e.target.checked)} disabled={isSaving} />
+            Add them as well
+          </label>
+        </div>
+      )}
+      <div role="status">
+        {commissionWords && <p className="notice">{commissionWords}</p>}
+        {isOtherRate && commissionError && <p className="notice is-late">What this does to the commission could not be worked out. {commissionError}</p>}
+      </div>
 
       <div className="form-actions">
         <button type="submit" disabled={isSaving}>

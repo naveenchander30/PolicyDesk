@@ -16,7 +16,7 @@ const policy = {
   frequency: "monthly", status: "active", auto_instalments: true, expires_on: "2027-12-31", created_at: "2026-01-01"
 };
 const two = [{ due_date: "2027-01-05", amount_due: 1000 }, { due_date: "2027-02-05", amount_due: 1000 }];
-const nothing = { added: [], removed: [], changed: [], counted: [], next_day: null };
+const nothing = { added: [], removed: [], changed: [], counted: [], near: [], missed: [], next_day: null };
 
 let api: ReturnType<typeof fakeDataApi>;
 const type = (label: string, text: string) => fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
@@ -61,6 +61,45 @@ describe("PolicyForm", () => {
     expect(await screen.findByText("Changes 1 payment: ₹1,200 due 5 Jan 2027.")).toBeInTheDocument();
     expect(screen.getByText("Removes 1 payment not paid yet: ₹1,000 due 5 Feb 2027.")).toBeInTheDocument();
     expect(asked().at(-1)).toMatchObject({ id: policy.id, premium_amount: 1200 });
+  });
+
+  it("points out a payment of another amount that may be the same premium", async () => {
+    api.functions.preview_instalments = () => ({ ...nothing, added: two, near: [{ due_date: "2027-01-08", amount_due: 950 }] });
+    render(<PolicyForm client={client} insuranceTypes={[life]} policy={policy} />);
+    expect(await screen.findByText("You also have a payment of ₹950 due 8 Jan 2027. If it is this premium, delete one of the two.")).toBeInTheDocument();
+  });
+
+  it("adds the payments of a pause only when that is wanted, and says when it did not work", async () => {
+    api.functions.preview_instalments = () => ({ ...nothing, missed: two });
+    const add = vi.fn();
+    api.functions.add_missed_instalments = add.mockImplementationOnce(() => { throw new TypeError("Failed to fetch"); }).mockReturnValue(2);
+    render(<PolicyForm client={client} insuranceTypes={[life]} policy={policy} />);
+
+    expect(await screen.findByText("2 payments from the pause are not added: ₹1,000 due 5 Jan 2027 and 5 Feb 2027.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Add them as well" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText(/The policy is saved, but the payments from the pause were not added/)).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(add).toHaveBeenLastCalledWith({ p_policy_id: policy.id });
+  });
+
+  it("shows what another start date does to commission that is noted", async () => {
+    const paid = { payment_id: uuid(5), due_date: "2026-12-05", paid_on: "2026-12-05", amount_paid: 1000 };
+    const ask = vi.fn(() => [
+      { ...paid, before: { rate: 15, is_first_year: true, amount: 150 }, after: { rate: 7.5, is_first_year: false, amount: 75 } },
+      { ...paid, before: null, after: null }
+    ]);
+    api.functions.preview_commission = ask;
+    render(<PolicyForm client={client} insuranceTypes={[life]} insurers={[insurer]} policy={policy} />);
+    type("Start date", "2025-01-05");
+
+    expect(
+      await screen.findByText("Changes the commission of 2 paid premiums: ₹150 → ₹75 (renewal year) for ₹1,000 paid on 5 Dec 2026, and 1 more.")
+    ).toBeInTheDocument();
+    expect(ask).toHaveBeenCalledWith({ p_policy: { id: policy.id, starts_on: "2025-01-05", insurer_id: null, insurance_type_id: life.id } });
   });
 
   it("warns about payments that would be late at once", async () => {

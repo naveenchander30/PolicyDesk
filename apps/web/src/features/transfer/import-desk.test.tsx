@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TEXTS } from "@policydesk/shared/texts";
 import { ToastProvider } from "@/components/toast-context";
 import { ImportDesk } from "./import-desk";
 import { addedInWords, columnName, workInWords } from "./import-words";
@@ -129,6 +130,29 @@ describe("ImportDesk", () => {
 
     await userEvent.selectOptions(screen.getByLabelText("Phone"), "Mobile (98765 43210)");
     await waitFor(() => expect(button("Add 1 client")).toBeEnabled());
+  });
+
+  it("asks whether Excel's dates are right when it only understood some of them", async () => {
+    const swapped = TEXTS.import.dateMaybeSwapped.replace("{day}", "5 Mar 2027");
+    const show = (excelDates: string | null) => async (options: Sent["options"]) => {
+      const lines = new TextEncoder().encode([HEADINGS, GOOD].join("\n"));
+      const preview = await previewImport(emptyBook, lines, { ...options, leaveOut: [] });
+      return Response.json({
+        ...preview,
+        sheets: preview.sheets.map((sheet) => ({ ...sheet, excelDates })),
+        rows: preview.rows.map((row) => (excelDates ? row : { ...row, status: "problem", problems: [{ field: "dueDate", text: swapped }] }))
+      });
+    };
+    answers = [show(null) as never, show("swapped") as never];
+    await choose(HEADINGS, GOOD);
+    expect(screen.getByText(/^Due date: Excel shows 5 Mar 2027 here/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Day and month are swapped" }));
+
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Day and month are swapped" })).toBeChecked());
+    expect(sent.at(-1)!.options.sheets![0].excelDates).toBe("swapped");
+    // The answer goes along with every later request.
+    await userEvent.click(screen.getByRole("radio", { name: /^Month first/ }));
+    await waitFor(() => expect(sent.at(-1)!.options.sheets![0]).toMatchObject({ monthFirst: true, excelDates: "swapped" }));
   });
 
   it("matches the columns anew when the sheet is something else", async () => {

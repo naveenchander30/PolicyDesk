@@ -39,7 +39,7 @@ export function usePaymentCorrections() {
         label: "Undo",
         onClick: () =>
           withRetry("Not undone.", async () => {
-            const isUndone = (await undoCorrection(supabase, seen, input)) === "saved";
+            const isUndone = (await undoCorrection(supabase, { ...seen, ...input })) === "saved";
             addToast(isUndone ? "Undone. The payment is as before." : "Not undone, because this payment was changed in the meantime.", isUndone ? "success" : "info");
           })
       });

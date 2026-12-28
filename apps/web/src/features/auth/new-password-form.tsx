@@ -7,7 +7,7 @@ import { answerOf } from "@/lib/api";
 import { FORGOT_PAGE, PASSWORD_HELP } from "@/lib/auth/recovery";
 import { newPasswordError } from "./new-password";
 
-type Changed = { email: string; othersSignedOut: boolean };
+type Changed = { email: string; signedIn: boolean; othersSignedOut: boolean };
 
 /** The page behind the emailed link. */
 export function NewPasswordForm() {
@@ -38,7 +38,9 @@ export function NewPasswordForm() {
           {changed.othersSignedOut === false && " Other devices may still be signed in."}
         </p>
         {/* A full load, so that nothing of an earlier session stays in the page. */}
-        <a className="button" href="/today">Go to Today</a>
+        {changed.signedIn === false
+          ? <a className="button" href="/login">Log in with your new password</a>
+          : <a className="button" href="/today">Go to Today</a>}
       </div>
     );
   }

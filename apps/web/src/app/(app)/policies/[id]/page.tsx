@@ -15,6 +15,8 @@ import { PaymentHistory } from "@/features/payments/payment-history";
 import { PaymentList } from "@/features/payments/payment-list";
 import { GraceNote } from "@/features/policies/grace-note";
 import { frequencyText } from "@/features/policies/instalment-words";
+import { previewInstalments } from "@/features/policies/instalments";
+import { MissedPayments } from "@/features/policies/missed-payments";
 import { PolicyDocuments } from "@/features/policies/policy-documents";
 import { fetchPolicyFiles } from "@/features/policies/policy-files";
 import { fetchPolicy } from "@/features/policies/policy.queries.server";
@@ -34,11 +36,12 @@ export default async function PolicyDetailPage({
   if (!policy) notFound();
 
   const supabase = await createServerSupabaseClient();
-  const [payments, files, rates] = await Promise.all([
+  const [payments, files, rates, preview] = await Promise.all([
     fetchPaymentsByPolicy(id),
     fetchPolicyFiles(supabase, id),
     // Commission is only of interest to agents who keep their insurers here.
-    policy.insurer_id ? fetchRates(supabase) : []
+    policy.insurer_id ? fetchRates(supabase) : [],
+    policy.missed_from ? previewInstalments(supabase, { id }) : null
   ]);
   const today = dayInIndia();
   const current = currentPayment(payments);
@@ -119,6 +122,7 @@ export default async function PolicyDetailPage({
           <h2>Payments</h2>
           <Link href={`/policies/${id}/payments/new`} className="button button-secondary">Add payment</Link>
         </div>
+        {preview && <MissedPayments policyId={id} missed={preview.missed} />}
         <PaymentList payments={payments} policy={policy} />
         <PaymentHistory policyId={id} payments={payments} />
       </section>

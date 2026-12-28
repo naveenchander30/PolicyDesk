@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TEXTS } from "@policydesk/shared/texts";
 import { ToastProvider } from "@/components/toast-context";
 import { uuid } from "@/test/fake-data-api";
 import { PolicyDocuments } from "./policy-documents";
@@ -33,6 +34,18 @@ describe("PolicyDocuments", () => {
     });
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ["during the upload", () => upload.mockRejectedValue(new Error(TEXTS.file.policyGone))],
+    ["just after it", () => answers.push(Response.json({ error: "Not found" }, { status: 404 }))]
+  ])("offers no other try when the policy was deleted %s", async (_when, prepare) => {
+    prepare();
+    show([]);
+    choose();
+    expect(await screen.findByText(`health.pdf was not saved. ${TEXTS.file.policyGone}`)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See the clients" })).toHaveAttribute("href", "/clients");
+  });
 
   it("lists documents as downloads, and says when there are none", () => {
     show().unmount();

@@ -5,7 +5,7 @@ import { type ChangeEvent, type DragEvent, type ReactNode, useEffect, useRef, us
 import { ImportPayments } from "./import-payments";
 import { ImportRows } from "./import-rows";
 import { ImportSheet } from "./import-sheet";
-import { addedInWords, listInWords, resultOf } from "./import-words";
+import { addedInWords, asksAboutExcel, listInWords, resultOf } from "./import-words";
 import { UndoImport } from "./undo-import";
 import { useImport } from "./use-import";
 
@@ -77,6 +77,7 @@ export function ImportDesk({ isNew, children }: ImportDeskProps) {
           sheet={sheet}
           open={current.openFields(i)}
           hasSeveralSheets={preview.sheets.length > 1}
+          asksAboutExcel={preview.rows.some((row) => row.sheet === i && row.problems.some(asksAboutExcel))}
           disabled={busy !== null}
           onChange={(change) => current.changeSheet(i, change)}
           onColumn={(field, column) => current.changeColumn(i, field, column)}

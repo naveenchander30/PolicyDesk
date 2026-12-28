@@ -63,9 +63,15 @@ describe("editing a payment", () => {
     expect(api.tables.payments[0]).toMatchObject({ amount_paid: 11500, paid_on: "2026-12-06", status: "paid" });
     expect(push).toHaveBeenCalledWith(`/policies/${policy.id}`);
 
+    const takeBack = vi.fn(() => true);
+    api.functions.undo_payment_change = takeBack;
     await press("Undo");
     expect(await screen.findByText("Undone. The payment is as before.")).toBeInTheDocument();
-    expect(api.tables.payments[0]).toMatchObject({ amount_paid: 12000, paid_on: "2026-12-05" });
+    // The payment as it was after the correction, so that a later change by somebody else is not lost.
+    expect(takeBack).toHaveBeenCalledWith({
+      p_payment_id: paid.id,
+      p_seen: { amount_due: 12000, due_date: "2026-12-01", status: "paid", amount_paid: 11500, paid_on: "2026-12-06" }
+    });
   });
 
   it("says what is taken back before a paid payment becomes unpaid", async () => {
@@ -157,7 +163,7 @@ describe("the history of payments", () => {
     api.tables.payment_history = [
       event(1, { action: "deleted", payment_id: uuid(7), before: { ...open, id: uuid(7), amount_due: 700 }, after: null }),
       event(3, { action: "deleted", payment_id: uuid(7), before: { ...open, id: uuid(7), amount_due: 750 }, after: null }),
-      event(2, { action: "deleted", payment_id: paid.id, before: paid, after: null })
+      event(2, { action: "deleted", payment_id: paid.id, before: paid, after: null, is_automatic: true })
     ];
     const restored = vi.fn(() => true);
     api.functions.restore_payment = restored;
@@ -168,7 +174,7 @@ describe("the history of payments", () => {
     const items = await screen.findAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual([
       "24 Dec 2026Deleted: ₹750 due 1 Jan 2027Bring back",
-      "23 Dec 2026Deleted: ₹12,000 due 1 Dec 2026",
+      "23 Dec 2026Deleted: ₹12,000 due 1 Dec 2026, by PolicyDesk",
       "22 Dec 2026Deleted: ₹700 due 1 Jan 2027"
     ]);
     await userEvent.click(within(items[0]).getByRole("button", { name: "Bring back" }));

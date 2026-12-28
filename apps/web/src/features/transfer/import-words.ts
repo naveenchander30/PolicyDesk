@@ -1,4 +1,5 @@
 import type { ImportKind } from "@policydesk/shared/import-fields";
+import { TEXTS } from "@policydesk/shared/texts";
 import type { ImportPreview, ImportResult, PreviewSheet, WorkSince } from "./import.server";
 
 const NOUNS: Record<keyof ImportResult, [one: string, many: string]> = {
@@ -38,12 +39,18 @@ const WORK: Record<keyof WorkSince, [one: string, many: string]> = {
   added_policies: ["policy was added", "policies were added"],
   added_payments: ["payment was added", "payments were added"],
   reminders: ["reminder was sent", "reminders were sent"],
-  permissions: ["answer about messages was noted", "answers about messages were noted"]
+  permissions: ["answer about messages was noted", "answers about messages were noted"],
+  commission_rates: ["commission rate was entered", "commission rates were entered"]
 };
 
 /** What was done since an import, and would be lost with it. */
 export const workInWords = (work: WorkSince): string[] =>
   (Object.keys(WORK) as (keyof WorkSince)[]).filter((kind) => work[kind] > 0).map((kind) => count(work[kind], WORK[kind]));
+
+const [, MAYBE_SWAPPED] = TEXTS.import.dateMaybeSwapped.split("{day}");
+
+/** Whether a problem goes away once the agent says if Excel's dates are right. */
+export const asksAboutExcel = ({ text }: { text: string }) => text.endsWith(MAYBE_SWAPPED);
 
 /** A column as the agent sees it in the file. One without a heading goes by its letter in Excel. */
 export function columnName(sheet: Pick<PreviewSheet, "headings">, column: number): string {

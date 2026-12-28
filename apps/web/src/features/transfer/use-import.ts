@@ -45,6 +45,7 @@ export function useImport() {
       kind: sheet.kind ?? undefined,
       headingRow: sheet.headingRow,
       monthFirst: sheet.monthFirst,
+      excelDates: sheet.excelDates ?? undefined,
       columns: choices[i]?.columns,
       // Once one column is chosen by hand, the server takes all others as given.
       open: choices[i]?.columns ? choices[i].open : sheet.unsure
@@ -88,7 +89,7 @@ export function useImport() {
     },
 
     /** Another kind or another row with headings gives the columns another meaning, so they are matched again. */
-    changeSheet(index: number, change: Pick<SheetChoice, "kind" | "headingRow" | "monthFirst">) {
+    changeSheet(index: number, change: Pick<SheetChoice, "kind" | "headingRow" | "monthFirst" | "excelDates">) {
       const keepsColumns = change.kind === undefined && change.headingRow === undefined;
       const next = choices.map((choice, i) =>
         i === index ? { ...choice, ...change, ...(!keepsColumns && { columns: undefined }) } : choice

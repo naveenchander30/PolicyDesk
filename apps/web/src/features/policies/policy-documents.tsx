@@ -2,15 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { formatDate } from "@policydesk/shared/dates";
 import { errorMessage } from "@policydesk/shared/errors";
+import { TEXTS } from "@policydesk/shared/texts";
 import { useToast } from "@/components/toast-context";
 import { answerOf } from "@/lib/api";
 import { newId } from "@/lib/new-id";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { type PolicyFile, uploadPolicyFile } from "./policy-files";
 
-type Upload = { id: string; file: File; problem?: string };
+type Upload = { id: string; file: File; problem?: string; isPolicyGone?: boolean };
 
 const pathOf = (id: string) => `/api/policies/files/${id}`;
 
@@ -34,13 +36,14 @@ export function PolicyDocuments({ policyId, files }: { policyId: string; files: 
       if (!data) throw new Error("Please log in again.");
       await uploadPolicyFile(supabase, data.claims.sub, id, policyId, file);
       // Only the server's look at what arrived makes it a document.
-      const { error } = await answerOf(pathOf(id), "POST");
-      if (error) throw new Error(error);
+      const { status, error } = await answerOf(pathOf(id), "POST");
+      if (error) throw new Error(status === 404 ? TEXTS.file.policyGone : error);
       addToast(`Saved ${file.name}.`, "success");
       setUpload(null);
       router.refresh();
     } catch (error) {
-      setUpload({ id, file, problem: errorMessage(error) });
+      const problem = errorMessage(error);
+      setUpload({ id, file, problem, isPolicyGone: problem === TEXTS.file.policyGone });
     }
   }
 
@@ -72,7 +75,9 @@ export function PolicyDocuments({ policyId, files }: { policyId: string; files: 
       {upload?.problem && (
         <div className="section-line">
           <p className="field-error" role="alert">{upload.file.name} was not saved. {upload.problem}</p>
-          <button className="button button-secondary" onClick={() => send(upload)}>Try again</button>
+          {upload.isPolicyGone
+            ? <Link className="button button-secondary" href="/clients">See the clients</Link>
+            : <button className="button button-secondary" onClick={() => send(upload)}>Try again</button>}
         </div>
       )}
 
