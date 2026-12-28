@@ -901,7 +901,8 @@ button:disabled::after,
 
 .client-policy-payments > a {
   display: inline-block;
-  margin-top: 12px;
+  margin-top: 6px;
+  padding: 11px 0;
   font-weight: 700;
 }
 
@@ -1053,7 +1054,7 @@ th[aria-sort="descending"] button {
 }
 
 .view-tabs a {
-  padding: 10px 0;
+  padding: 11px 0;
   color: var(--dim);
   font-weight: 600;
   text-decoration: none;
@@ -1784,6 +1785,25 @@ dialog::backdrop {
   /* A payment that is already paid has no action. */
   td:empty {
     display: none;
+  }
+}
+
+/* Fingers need more room than the words of a link have. The text itself stays where it is. */
+@media (pointer: coarse) {
+  td:not(.actions) a,
+  .reminder-list a,
+  .more-rows a {
+    display: inline-block;
+    margin: -11px 0;
+    padding: 11px 0;
+  }
+
+  td.actions a {
+    padding: 11px 0;
+  }
+
+  th button {
+    min-height: 44px;
   }
 }
 

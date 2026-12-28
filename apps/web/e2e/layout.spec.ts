@@ -19,10 +19,17 @@ const OTHER_PAGES = [
 // The widest gap allowed between the content and the edge of the space it has.
 const GAP = 40;
 
+/** Opens a page and waits for its content. An error page also has a heading, but its layout proves nothing. */
+async function open(page: Page, path: string) {
+  await page.goto(path);
+  const heading = page.getByRole("main").getByRole("heading", { level: 1 });
+  await expect(heading).toBeVisible();
+  await expect(heading, path).not.toHaveText(/could not be loaded|not found/i);
+}
+
 /** Opens a page and measures what is in it, without the menu. */
 async function measure(page: Page, path: string) {
-  await page.goto(path);
-  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+  await open(page, path);
 
   return page.evaluate(() => {
     const boxes = [...document.querySelectorAll("main *")]
@@ -91,8 +98,7 @@ for (const width of [360, 390, 820]) {
 
 test("on a phone the menu is at the bottom, and the end of a page can be scrolled above it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await open(page, "/dashboard");
 
   const menu = page.getByRole("navigation", { name: "Main navigation" });
   const box = (await menu.boundingBox())!;
@@ -111,8 +117,7 @@ test("no page asks another server for its fonts", async ({ page }) => {
   page.on("request", (request) => {
     if (new URL(request.url()).hostname !== "localhost") elsewhere.push(request.url());
   });
-  await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await open(page, "/dashboard");
 
   expect(elsewhere).toEqual([]);
   const loaded = await page.evaluate(async () => [...(await document.fonts.ready)].filter((font) => font.status === "loaded").length);

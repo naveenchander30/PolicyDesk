@@ -12,14 +12,14 @@ It is one product with two apps that share one Supabase database:
 | | Web | Phone |
 |---|---|---|
 | **Sign-in** | Email and password. Each agent sees only their own records | The same account. The app stays signed in after it is closed. Signing out affects this phone only and works without a connection |
-| **Dashboard** | Overdue payments, pending payments, paid this month, clients and active policies, each linked to its list | The same five figures |
+| **Today** | What is late and what is due in the next 30 days, day by day, with "Mark paid" beside each payment. Every policy is a drawing: one band for each full year paid, and an outer ring that closes when the current payment is paid. Below are overdue and pending payments, paid this month, clients and active policies, each linked to its list | A dashboard with the same five figures |
 | **Clients** | Add, edit, search by name, email or phone number, and see what a client owes across all policies | Add, edit, search by name or email, and see a client's policies and what they owe |
 | **Policies** | Add and edit, linked to a client and an insurance type | The same, with a status filter |
 | **Payments** | Unpaid, overdue and paid lists. "Mark paid" records the full amount and today's date, and can be undone for a few seconds | The same |
 | **Insurance types** | Add and rename the categories you sell, such as Motor or Health | Only in the web app |
 | **Message on WhatsApp** | On clients, policies, payments and reminders. Opens your own WhatsApp with a ready text, then asks whether you sent it. Needs no setup | Only in the web app |
 | **Messages** | Chat with clients over a connected WhatsApp Business number: text, pictures and documents, with the client's open payments beside the chat | Only in the web app |
-| **Reminders** | The dashboard shows who would be messaged and what they would be told, then sends on your click over the connected number | Only in the web app |
+| **Reminders** | Today shows who would be messaged and what they would be told, then sends on your click over the connected number | Only in the web app |
 | **Settings** | Connect, test and disconnect the WhatsApp Business number, with help for each step at Meta | Only in the web app |
 
 Amounts are in rupees, and every date is a day in India. Apart from conversations, records cannot be deleted in the apps, and there is no sign-up or password reset page: accounts are managed in Supabase.
@@ -145,9 +145,9 @@ To run a command for one part only, add `-w` and its name: `policydesk-web`, `po
 ```
 apps/web/
   src/app/           — Next.js App Router pages, and the routes for messages, reminders, settings and WhatsApp's deliveries
-  src/components/    — Shared components (app-shell, toasts, amount field)
+  src/components/    — Shared components (app-shell, policy drawing, toasts, amount field)
   src/features/      — Feature modules with their database queries (clients, policies, payments, ...)
-  src/lib/           — Supabase client, rules for messages and reminders; whatsapp/ knows Meta's formats
+  src/lib/           — Supabase client, rules for messages and reminders, theme; whatsapp/ knows Meta's formats
   demo/whatsapp.ts   — Stand-in for WhatsApp, for the demo and the tests
   src/proxy.ts       — Sends visitors who are not signed in to the login page
   e2e/               — Browser tests
@@ -158,7 +158,7 @@ apps/phone/
   src/navigation/    — Bottom tabs, each with its own stack
   src/lib/           — Supabase client
   src/theme.ts       — Dark theme colours
-packages/shared/     — Rules for money, dates and payment status, and the error texts of both apps
+packages/shared/     — Rules for money, dates and payment status, the drawings and colours, and the error texts of both apps
 supabase/            — Migrations, access check and database tests
 docs/database-contract.md — Tables and rules both apps rely on
 docs/whatsapp.md     — Connecting a number, message rules, what is stored
@@ -166,9 +166,13 @@ docs/whatsapp.md     — Connecting a number, message rules, what is stored
 
 There is one `package-lock.json`, but each part has its own `node_modules`: the web app and the phone app need different versions of React, and `.npmrc` keeps npm from mixing them. Add a package to one part with, for example, `npm install <package> -w policydesk-web`.
 
-## Dark theme
+## Design
 
-Both apps use the colours of the Stitch "PolicyDesk Insurance Manager" dark variant: background `#0b1326`, surface `#171f33`, primary `#adc6ff`, tertiary `#ffb786`. The web app defines them in `apps/web/src/app/globals.css` as CSS custom properties, the phone app in `apps/phone/src/theme.ts`, which extends `MD3DarkTheme`.
+The web app follows the light or dark setting of the device. Its colours are in `packages/shared/src/tokens.ts`, and `apps/web/src/lib/theme.ts` turns them into CSS custom properties. The fonts are part of the app, in `apps/web/src/app/fonts/` with their licences, so no page asks another company's server for them.
+
+The drawings are worked out in `packages/shared/src/rosette.ts` (one policy) and `ribbon.ts` (money by day). They return SVG paths and a description in words for screen readers, and need no browser, so the phone app can use them too.
+
+The phone app still has its earlier dark colours, in `apps/phone/src/theme.ts`, which extends `MD3DarkTheme`.
 
 ## Licence
 
