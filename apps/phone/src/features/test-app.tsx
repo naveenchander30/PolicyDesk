@@ -177,7 +177,10 @@ export async function press(name: string | RegExp) {
 }
 
 export async function openTab(name: string) {
-  fireEvent.press(screen.getByLabelText(new RegExp(`^${name}, tab`)));
+  // The tabs come last on the screen, after a header that can have the same words.
+  const label = screen.getAllByText(name).at(-1);
+  if (!label) throw new Error(`There is no tab called ${name}`);
+  fireEvent.press(label);
   await pass(1);
 }
 
