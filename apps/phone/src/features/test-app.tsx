@@ -85,6 +85,14 @@ function inOrder(rows: Row[], order = ""): Row[] {
   });
 }
 
+/** Joined records are part of an answer only when the request asked for them. */
+function selected(rows: Row[], select: string): unknown {
+  return JSON.parse(JSON.stringify(rows), (key, value) => {
+    const isJoined = value !== null && typeof value === "object" && key in tables;
+    return isJoined && !select.includes(`${key}(`) ? undefined : value;
+  });
+}
+
 const SETTINGS = /^(select|columns|limit|offset)$|order$/;
 
 /** Answers like the data API of a Supabase project, including its limit of 1,000 rows. */
@@ -95,7 +103,7 @@ async function fakeServer(input: RequestInfo | URL, init: RequestInit = {}): Pro
 
   const method = init.method ?? "GET";
   const table = url.pathname.split("/").pop() ?? "";
-  const { order, limit = "1000", offset = "0", ...params } = Object.fromEntries(url.searchParams);
+  const { select = "*", order, limit = "1000", offset = "0", ...params } = Object.fromEntries(url.searchParams);
   const body = init.body ? JSON.parse(String(init.body)) : undefined;
   sent.push({ method, table, params, body });
 
@@ -120,12 +128,12 @@ async function fakeServer(input: RequestInfo | URL, init: RequestInit = {}): Pro
 
   if (method === "PATCH") {
     found.forEach((row) => Object.assign(row, body));
-    return reply(200, found);
+    return reply(200, selected(found, select));
   }
 
   const first = Number(offset);
   const rows = inOrder(found, order).slice(first, first + Math.min(Number(limit), 1000));
-  return reply(200, rows, { "content-range": `${first}-${first + rows.length}/${found.length}` });
+  return reply(200, selected(rows, select), { "content-range": `${first}-${first + rows.length}/${found.length}` });
 }
 
 /** Call this in `describe`. It is 1:30 at night on 23 December 2026 in India, still the 22nd elsewhere. */
