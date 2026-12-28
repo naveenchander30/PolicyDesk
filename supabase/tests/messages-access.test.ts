@@ -34,7 +34,7 @@ describe.each([
     for (const file of MIGRATIONS) await runInSqlEditor(file);
     const [{ rows }] = await runInSqlEditor(readFile("check-access.sql"));
     const access = rows.map((row) => `${row.name}: ${String(row.access).split(":")[0]}`);
-    expect(access).toHaveLength(73);
+    expect(access).toHaveLength(84);
     expect(access.filter((line) => !line.endsWith(" PROTECTED"))).toEqual(["channel_secrets: SEALED"]);
   });
 
@@ -51,7 +51,21 @@ describe.each([
     ["function receive_channel_events", "grant execute on function receive_channel_events to authenticated", /^SHARED/],
     ["function receive_channel_events", "alter function receive_channel_events reset search_path", /^CHECK/],
     ["function message_pulse", "revoke execute on function message_pulse from authenticated", /^BLOCKED/],
-    ["function peek", "create function peek() returns bigint language sql security definer as 'select count(*) from public.messages'; grant execute on function peek to anon", /^CHECK/],
+    ["function peek()", "create function peek() returns bigint language sql security definer as 'select count(*) from public.messages'; grant execute on function peek to anon", /^CHECK/],
+    // Nobody can call this one yet, but it is there.
+    ["function peek(uuid)", "create function peek(uuid) returns bigint language sql security definer as 'select count(*) from public.messages'; revoke all on function peek from public, anon, authenticated", /^CHECK/],
+    ["function peek()", "create function peek() returns trigger language plpgsql security definer as 'begin return new; end'", /^CHECK/],
+    // The same name as a function of the migrations, with other types.
+    ["function delete_client(text, jsonb)", "create function delete_client(text, jsonb) returns text language sql as 'select $1'", /^CHECK.*name of one/],
+    ["function delete_client", "alter function delete_client security definer", /^CHECK.*should not/],
+    ["old_book", "create table old_book (name text); grant select on old_book to anon", /^OPEN/],
+    ["old_book", "create table old_book (name text); revoke all on old_book from anon; grant select on old_book to authenticated", /^SHARED/],
+    ["old_book", "create table old_book (name text); revoke all on old_book from anon, authenticated; grant select (name) on old_book to anon", /^OPEN/],
+    ["old_book", "create table old_book (name text); revoke all on old_book from anon, authenticated", /^PROTECTED/],
+    ["old_book", "create materialized view old_book as select name from clients; grant select on old_book to anon", /^OPEN/],
+    ["old_book", "create view old_book as select name from clients; revoke all on old_book from anon; grant select on old_book to authenticated", /^SHARED/],
+    ["files of messages", "create policy \"Avatars\" on storage.objects for update to authenticated using (bucket_id = 'avatars') with check (true)", /^CHECK/],
+    ["files of policies", "create policy \"Avatars\" on storage.objects for update to authenticated using (bucket_id = 'avatars') with check (bucket_id = 'policy-files')", /^CHECK/],
     ["files of messages", "update storage.buckets set public = true", /^OPEN/],
     ["files of messages", "alter policy \"Agents use only their own message files\" on storage.objects using (bucket_id = 'message-files')", /^CHECK/],
     ["files of messages", 'create policy "All files" on storage.objects for select to anon using (true)', /^CHECK/],

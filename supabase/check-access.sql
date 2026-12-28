@@ -5,7 +5,9 @@
 -- and again afterwards: every line should then say PROTECTED, except
 -- channel_secrets, which should say SEALED.
 --
--- It lists the tables and views, then the functions, then the folders for files.
+-- It lists every table and view that the data API can show, then the functions, then
+-- the folders for files. Whatever is not from the migrations is listed as well, and
+-- judged by the same rules.
 -- An access rule counts only when its text is exactly the one from the
 -- migrations, because a rule that merely looks similar can let everyone in.
 
@@ -32,14 +34,27 @@ rules as (
   from pg_policies p
   cross join rule_text t
 ),
+-- The tables and views of the migrations.
+known_tables (name) as (
+  values
+    ('clients'), ('insurance_types'), ('policies'), ('payments'), ('reminder_logs'),
+    ('channel_connections'), ('channel_secrets'), ('conversations'), ('messages'), ('message_permissions'),
+    ('conversation_overview'), ('client_permissions'), ('conversation_permissions'),
+    ('payment_history'), ('imports'),
+    ('insurers'), ('commission_rates'), ('commission_expected'), ('commission_received'),
+    ('families'), ('policy_files'), ('removed_files')
+),
 tables as (
   select
     c.relname::text as name,
+    c.relname in (select k.name from known_tables k) as is_known,
     c.relkind = 'v' as is_view,
-    'security_invoker=true' = any (c.reloptions) as follows_rules,
+    c.reloptions && '{security_invoker=true,security_invoker=on,security_invoker=1}' as follows_rules,
     c.relrowsecurity as rules_on,
-    has_table_privilege('anon', c.oid, 'select, insert, update, delete, truncate') as anon_allowed,
-    has_table_privilege('authenticated', c.oid, 'select') as users_allowed,
+    has_table_privilege('anon', c.oid, 'select, insert, update, delete, truncate')
+      or has_any_column_privilege('anon', c.oid, 'select, insert, update') as anon_allowed,
+    has_table_privilege('authenticated', c.oid, 'select, insert, update, delete')
+      or has_any_column_privilege('authenticated', c.oid, 'select, insert, update') as users_allowed,
     has_table_privilege('authenticated', c.oid, 'truncate')
       or (c.relname = 'message_permissions' and has_table_privilege('authenticated', c.oid, 'update, delete'))
       or (c.relname in ('payment_history') and has_table_privilege('authenticated', c.oid, 'insert, update, delete'))
@@ -56,97 +71,107 @@ tables as (
     where r.schemaname = 'public' and r.tablename = c.relname
   ) r
   where c.relnamespace = 'public'::regnamespace
-    and c.relkind in ('r', 'v')
-    and c.relname in (
-      'clients', 'insurance_types', 'policies', 'payments', 'reminder_logs',
-      'channel_connections', 'channel_secrets', 'conversations', 'messages', 'message_permissions',
-      'conversation_overview', 'client_permissions', 'conversation_permissions',
-      'payment_history', 'imports',
-      'insurers', 'commission_rates', 'commission_expected', 'commission_received',
-      'families', 'policy_files', 'removed_files'
-    )
+    -- Also parts of tables, stored views and tables of other servers.
+    and c.relkind in ('r', 'p', 'v', 'm', 'f')
 ),
--- Who may call each function of the migrations, and which one creates it.
-expected_functions (migration, name, anon_expected, users_expected) as (
+-- The functions of the migrations: which file creates them, the types they take,
+-- whether they skip the access rules with the rights of their owner, and who may
+-- call them.
+expected_functions (migration, name, takes, owner_expected, anon_expected, users_expected) as (
   values
-    ('004', 'receive_channel_events', true, false),
-    ('004', 'channel_secrets_for', true, true),
-    ('004', 'connect_channel', false, true),
-    ('004', 'message_pulse', false, true),
-    ('004', 'whatsapp_number', false, true),
-    ('004', 'reminder_is_wanted', false, true),
-    ('004', 'start_reminder', false, true),
-    ('004', 'record_contact_permission', false, true),
-    ('004', 'answer_stop_question', false, true),
-    ('004', 'keep_message_status', false, false),
-    ('004', 'update_conversation', false, false),
-    ('004', 'keep_stop', false, false),
-    ('005', 'keep_payment_history', false, false),
-    ('005', 'restore_payment', false, true),
-    ('005', 'keep_stop_of_deleted_client', false, false),
-    ('005', 'client_contents', false, true),
-    ('005', 'delete_client', false, true),
-    ('006', 'note_change', false, false),
-    ('006', 'book_state', false, true),
-    ('006', 'insert_imported', false, true),
-    ('006', 'run_import', false, true),
-    ('006', 'work_since_import', false, true),
-    ('006', 'undo_import', false, true),
-    ('007', 'india_today', false, true),
-    ('007', 'months_between_instalments', false, true),
-    ('007', 'instalment_day', false, true),
-    ('007', 'instalments_until', false, true),
-    ('007', 'has_payment_near', false, true),
-    ('007', 'create_instalments', false, true),
-    ('007', 'ensure_instalments', false, true),
-    ('007', 'follow_policy', false, false),
-    ('007', 'preview_instalments', false, true),
-    ('007', 'open_renewals', false, true),
-    ('008', 'category_of', false, true),
-    ('008', 'fill_in_category', false, false),
-    ('009', 'search_key', false, true),
-    ('009', 'search_clients', false, true),
-    ('010', 'commission_terms', false, true),
-    ('010', 'note_commission', false, true),
-    ('010', 'keep_commission', false, false),
-    ('010', 'follow_policy_commission', false, false),
-    ('010', 'apply_commission_rates', false, true),
-    ('010', 'commission_summary', false, true),
-    ('010', 'commission_gaps', false, true),
-    ('011', 'check_family_contact', false, false),
-    ('011', 'leave_family', false, false),
-    ('011', 'due_list', false, true),
-    ('012', 'note_removed_file', false, false),
-    ('012', 'note_added_file', false, false)
+    ('004', 'receive_channel_events', 'text text jsonb', true, true, false),
+    ('004', 'channel_secrets_for', 'text text', true, true, true),
+    ('004', 'connect_channel', 'text text text text text text text text text', true, false, true),
+    ('004', 'message_pulse', 'uuid', false, false, true),
+    ('004', 'whatsapp_number', 'text', false, false, true),
+    ('004', 'reminder_is_wanted', 'uuid jsonb uuid timestamptz', false, false, true),
+    ('004', 'start_reminder', 'uuid jsonb jsonb timestamptz', false, false, true),
+    ('004', 'record_contact_permission', 'uuid bool text text timestamptz', false, false, true),
+    ('004', 'answer_stop_question', 'uuid bool', false, false, true),
+    ('004', 'keep_message_status', '', false, false, false),
+    ('004', 'update_conversation', '', false, false, false),
+    ('004', 'keep_stop', '', false, false, false),
+    ('005', 'keep_payment_history', '', true, false, false),
+    ('005', 'check_mark_from_before', '', false, false, false),
+    ('005', 'restore_payment', 'uuid', true, false, true),
+    ('005', 'payment_facts', 'jsonb', false, false, true),
+    ('005', 'undo_payment_change', 'uuid jsonb', true, false, true),
+    ('005', 'whatsapp_numbers', 'text', false, false, true),
+    ('005', 'keep_former_phone', '', false, false, false),
+    ('005', 'keep_stop_of_deleted_client', '', false, false, false),
+    ('005', 'client_contents', 'uuid', false, false, true),
+    ('005', 'delete_client', 'uuid jsonb', false, false, true),
+    ('006', 'note_change', '', false, false, false),
+    ('006', 'book_state', '', false, false, true),
+    ('006', 'insert_imported', 'text jsonb uuid', false, false, true),
+    ('006', 'run_import', 'uuid text text jsonb', false, false, true),
+    ('006', 'work_since_import', 'uuid', false, false, true),
+    ('006', 'undo_import', 'uuid jsonb', false, false, true),
+    ('007', 'india_today', '', false, false, true),
+    ('007', 'months_between_instalments', 'text', false, false, true),
+    ('007', 'instalment_day', 'date int4 text date', false, false, true),
+    ('007', 'instalments_until', 'policies', false, false, true),
+    ('007', 'has_payment_near', 'uuid date', false, false, true),
+    ('007', 'add_instalments', 'policies date date', false, false, true),
+    ('007', 'create_instalments', 'uuid', false, false, true),
+    ('007', 'missed_until', 'policies', false, false, true),
+    ('007', 'add_missed_instalments', 'uuid', false, false, true),
+    ('007', 'ensure_instalments', '', false, false, true),
+    ('007', 'follow_policy', '', false, false, false),
+    ('007', 'preview_instalments', 'jsonb', false, false, true),
+    ('007', 'open_renewals', 'date date', false, false, true),
+    ('008', 'category_of', 'text', false, false, true),
+    ('008', 'fill_in_category', '', false, false, false),
+    ('009', 'search_key', 'text', false, false, true),
+    ('009', 'search_clients', 'text int4', false, false, true),
+    ('010', 'is_first_year', 'policies date', false, false, true),
+    ('010', 'commission_terms', 'uuid date', false, false, true),
+    ('010', 'earlier_commission', 'payments', false, false, true),
+    ('010', 'note_commission', 'payments bool', false, false, true),
+    ('010', 'keep_commission', '', false, false, false),
+    ('010', 'follow_policy_commission', '', false, false, false),
+    ('010', 'preview_commission', 'jsonb', false, false, true),
+    ('010', 'apply_commission_rates', 'date bool uuid', false, false, true),
+    ('010', 'commission_summary', 'date date', false, false, true),
+    ('010', 'commission_gaps', 'date date', false, false, true),
+    ('011', 'check_family_contact', '', false, false, false),
+    ('011', 'leave_family', '', false, false, false),
+    ('011', 'due_list', 'date date bool', false, false, true),
+    ('012', 'note_removed_file', '', false, false, false),
+    ('012', 'note_added_file', '', false, false, false)
 ),
 functions as (
   select
-    p.proname::text as name,
+    p.name,
+    p.takes,
     p.prosecdef as has_owner_rights,
     coalesce('search_path=""' = any (p.proconfig), false) as is_fixed,
     has_function_privilege('anon', p.oid, 'execute') as anon_allowed,
     has_function_privilege('authenticated', p.oid, 'execute') as users_allowed,
     e.name is not null as is_known,
     e.migration,
+    e.owner_expected,
     e.anon_expected,
     e.users_expected
-  from pg_proc p
-  left join expected_functions e on e.name = p.proname
-  where p.pronamespace = 'public'::regnamespace
-    and (
-      e.name is not null
-      -- Any other function that skips the access rules and can be called.
-      or (
-        p.prosecdef
-        and p.prorettype not in ('trigger'::regtype, 'event_trigger'::regtype)
-        and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))
-      )
-    )
+  from (
+    select f.oid, f.prosecdef, f.proconfig, f.proname::text as name, coalesce((
+      select string_agg(t.typname, ' ' order by a.position)
+      from unnest(f.proargtypes) with ordinality as a (type, position) join pg_type t on t.oid = a.type
+    ), '') as takes
+    from pg_proc f
+    where f.pronamespace = 'public'::regnamespace
+  ) p
+  left join expected_functions e on e.name = p.name and e.takes = p.takes
+  -- Also one that only shares its name with a function of the migrations, and every other
+  -- one that skips the access rules, whoever may call it.
+  where p.prosecdef or p.name in (select x.name from expected_functions x)
 )
 select
   1 as part,
   name,
   case
+    when not is_known and not anon_allowed and not users_allowed
+      then 'PROTECTED: not from the migrations, and nobody reaches it from outside'
     when is_view and anon_allowed
       then 'OPEN: anyone with the public key can use this view'
     when is_view and follows_rules is not true
@@ -175,10 +200,14 @@ union all
 
 select
   2,
-  'function ' || name,
+  'function ' || name || case when is_known then '' else '(' || replace(takes, ' ', ', ') || ')' end,
   case
+    when not is_known and has_owner_rights
+      then 'CHECK: this function is not from the migrations and skips the access rules, read it under Database > Functions'
     when not is_known
-      then 'CHECK: this function is not from the migrations, skips the access rules and can be called from outside'
+      then 'CHECK: this function is not from the migrations but has the name of one, and may be called in its place'
+    when has_owner_rights and not owner_expected
+      then 'CHECK: this function skips the access rules and should not, run migration ' || migration || ' again'
     when has_owner_rights and not is_fixed
       then 'CHECK: this function can be tricked, run migration ' || migration || ' again'
     when anon_allowed and not anon_expected
@@ -215,14 +244,17 @@ select
       where r.schemaname = 'storage' and r.tablename = 'objects' and r.is_expected and strpos(r.qual, '''' || folder.bucket || '''') > 0
     )
       then 'CHECK: the access rule is missing or was changed, run migration ' || folder.migration || ' again'
-    -- A rule that names another folder does not concern this one.
+    -- A rule that names another folder in each of its conditions does not concern this one.
     when exists (
       select 1 from pg_policies p
       where p.schemaname = 'storage' and p.tablename = 'objects' and p.permissive = 'PERMISSIVE'
         and p.policyname <> 'Agents use only their own ' || replace(folder.bucket, '-', ' ')
         and (
-          coalesce(p.qual, p.with_check) !~ ('^\(*bucket_id = ''(?!' || folder.bucket || ''')[^'']*''::text\)( AND |$)')
-          or coalesce(p.qual, p.with_check) ~ ' OR '
+          -- What it lets people see and what it lets them write are two conditions.
+          select bool_or(
+            c.condition !~ ('^\(*bucket_id = ''(?!' || folder.bucket || ''')[^'']*''::text\)( AND |$)') or c.condition ~ ' OR '
+          )
+          from unnest(array[p.qual, p.with_check]) as c (condition) where c.condition is not null
         )
     )
       then 'CHECK: another access rule for files may include these, read it under Storage > Policies'
