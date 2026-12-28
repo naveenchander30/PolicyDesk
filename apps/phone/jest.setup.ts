@@ -1,3 +1,7 @@
+// The first test in a file also loads the app, which takes seconds on a busy computer.
+// This only ends a test that hangs. Waiting inside the app is tested with a fake clock.
+jest.setTimeout(30_000);
+
 jest.mock("@expo/vector-icons", () => {
   const React = jest.requireActual("react");
   const { Text } = jest.requireActual("react-native");
