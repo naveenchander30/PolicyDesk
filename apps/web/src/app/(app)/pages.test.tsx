@@ -84,15 +84,15 @@ describe("pages", () => {
 
   it("shows on a client's page what is owed, and never a payment that is marked as paid", async () => {
     const payments = [
-      { status: "paid", amount_due: 15000, amount_paid: 0 },
-      { status: "pending", amount_due: 15000, amount_paid: 5000 },
-      { status: "pending", amount_due: 2500.5, amount_paid: null }
+      { id: uuid(31), status: "paid", amount_due: 15000, amount_paid: 0 },
+      { id: uuid(32), status: "pending", amount_due: 15000, amount_paid: 5000 },
+      { id: uuid(33), status: "pending", amount_due: 2500.5, amount_paid: null }
     ];
     const home = { ...motor, id: uuid(11), policy_number: null, premium_amount: null, insurance_types: { name: "Home" } };
     const api = fakeDataApi({ ...book(), policies: [{ ...motor, payments }, { ...home, payments: [] }] });
     show(await ClientPage(of(asha.id)));
 
-    const summary = screen.getAllByRole("table")[1];
+    const summary = screen.getByRole("table");
     expect(within(summary).getAllByRole("columnheader").map((th) => th.textContent)).toEqual([
       "Policy #", "Type", "Premium", "Total Due", "Paid", "Remaining"
     ]);

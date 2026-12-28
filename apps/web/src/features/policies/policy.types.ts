@@ -31,6 +31,8 @@ export type PolicyWithDetails = Policy & {
   clients: { id: string; name: string };
 };
 
+export type PolicyWithHistory = PolicyWithDetails & { payments: Payment[] };
+
 /** One policy, with what is needed to write to its client. */
 export type PolicyOfClient = PolicyWithDetails & { clients: { id: string; name: string; phone: string } };
 

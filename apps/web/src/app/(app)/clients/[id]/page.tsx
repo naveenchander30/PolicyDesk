@@ -1,17 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { formatDate } from "@policydesk/shared/dates";
+import { formatRupees } from "@policydesk/shared/money";
+import { amountOwed, paymentState } from "@policydesk/shared/payment-status";
 import { fetchClient } from "@/features/clients/client.queries.server";
-import { fetchPoliciesByClient } from "@/features/policies/policy.queries.server";
-import { PolicyList } from "@/features/policies/policy-list";
 import { ClientPaymentSummary } from "@/features/clients/client-payment-summary";
+import { ClientPolicies } from "@/features/clients/client-policies";
 import { fetchPermission } from "@/features/messages/message.queries.server";
 import { OwnMessageButton } from "@/features/messages/own-message-button";
 import { PermissionStatus } from "@/features/messages/permission-form";
 import { StartChatButton } from "@/features/messages/start-chat-button";
+import { fetchPoliciesByClient } from "@/features/policies/policy.queries.server";
 import { byDueDate, paymentsToMention } from "@/lib/messages/own-message";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchConnection } from "@/lib/whatsapp/connection";
-import { formatDate } from "@policydesk/shared/dates";
 
 export default async function ClientDetailPage({
   params
@@ -28,41 +30,54 @@ export default async function ClientDetailPage({
     fetchConnection(await createServerSupabaseClient())
   ]);
   const openPayments = policies.flatMap((policy) => paymentsToMention(policy, policy.payments)).sort(byDueDate);
+  const late = policies
+    .flatMap((policy) => policy.payments)
+    .filter((payment) => paymentState(payment) === "overdue")
+    .reduce((sum, payment) => sum + amountOwed(payment), 0);
 
   return (
-    <div>
+    <div className="client-page">
       <Link href="/clients" className="back-link">&larr; Back to Clients</Link>
-      <h1>{client.name}</h1>
-
-      <dl className="detail-list">
-        <dt>Phone</dt>
-        <dd>{client.phone}</dd>
-
-        <dt>Email</dt>
-        <dd>{client.email || "—"}</dd>
-
-        <dt>Notes</dt>
-        <dd>{client.notes || "—"}</dd>
-
-        <dt>Added</dt>
-        <dd>{formatDate(client.created_at)}</dd>
-      </dl>
-
-      <div className="form-actions">
-        <Link href={`/clients/${id}/edit`} className="button">
-          Edit Client
-        </Link>
-        <OwnMessageButton client={client} payments={openPayments} />
-        {connection && <StartChatButton clientId={id} />}
+      <div className="client-heading">
+        <div>
+          <h1>{client.name}</h1>
+          {late > 0 && <p className="client-late">{formatRupees(late)} late</p>}
+        </div>
+        <div className="panel-actions">
+          <OwnMessageButton client={client} payments={openPayments} />
+          {connection && <StartChatButton clientId={id} />}
+          <Link href={`/clients/${id}/edit`} className="button button-secondary">
+            Edit Client
+          </Link>
+        </div>
       </div>
 
-      <h2>Policies</h2>
-      <PolicyList policies={policies} clientId={id} />
+      <dl className="client-facts">
+        <div>
+          <dt>Phone</dt>
+          <dd>{client.phone}</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd>{client.email || "—"}</dd>
+        </div>
+        <div>
+          <dt>Added</dt>
+          <dd>{formatDate(client.created_at)}</dd>
+        </div>
+        <div>
+          <dt>Notes</dt>
+          <dd>{client.notes || "—"}</dd>
+        </div>
+      </dl>
 
+      <ClientPolicies policies={policies} clientId={id} />
       <ClientPaymentSummary policies={policies} />
 
-      <h2>WhatsApp messages</h2>
-      <PermissionStatus clientId={id} permission={permission} />
+      <section>
+        <h2>WhatsApp messages</h2>
+        <PermissionStatus clientId={id} permission={permission} />
+      </section>
     </div>
   );
 }

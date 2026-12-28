@@ -1,12 +1,12 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchAllRows, fetchOne } from "@/lib/database";
-import { PolicyOfClient, PolicyWithDetails, PolicyWithPayments } from "./policy.types";
+import { PolicyOfClient, PolicyWithDetails, PolicyWithHistory } from "./policy.types";
 
-export async function fetchPoliciesByClient(clientId: string): Promise<PolicyWithPayments[]> {
+export async function fetchPoliciesByClient(clientId: string): Promise<PolicyWithHistory[]> {
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("policies")
-    .select("*, insurance_types(name), clients(id, name), payments(id, status, due_date, amount_due, amount_paid)")
+    .select("*, insurance_types(name), clients(id, name), payments(*)")
     .eq("client_id", clientId)
     .order("created_at", { ascending: false });
 
