@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { errorMessage } from "@policydesk/shared/errors";
@@ -12,6 +12,7 @@ import { TextField } from "@/components/text-field";
 import { useInsets } from "@/lib/insets";
 import { supabase } from "@/lib/supabase";
 import { COLUMN, EDGE, useColors } from "@/theme";
+import { ForgotPassword } from "./forgot-password";
 
 // Eleven years of one health policy, all paid.
 const PAID_UP: PolicyFacts = { years: 11, ring: "paid", daysLate: 0 };
@@ -30,6 +31,8 @@ export function AuthScreen() {
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const [hasForgotten, setHasForgotten] = useState(false);
+  const goBack = useCallback(() => setHasForgotten(false), []);
   const passwordInput = useRef<TextInput>(null);
 
   async function handleSubmit() {
@@ -79,43 +82,50 @@ export function AuthScreen() {
         </View>
 
         <View style={styles.form}>
-          <View>
-            <Text variant="title" accessibilityRole="header" style={styles.title}>Log in</Text>
-            <Text color="dim">Access your client book and payment dashboard.</Text>
-          </View>
+          {hasForgotten ? (
+            <ForgotPassword email={email} onEmail={setEmail} onBack={goBack} />
+          ) : (
+            <>
+              <View>
+                <Text variant="title" accessibilityRole="header" style={styles.title}>Log in</Text>
+                <Text color="dim">Access your client book and payment dashboard.</Text>
+              </View>
 
-          <TextField
-            label="Email"
-            autoCapitalize="none"
-            autoComplete="username"
-            autoCorrect={false}
-            inputMode="email"
-            onChangeText={setEmail}
-            onSubmitEditing={() => passwordInput.current?.focus()}
-            returnKeyType="next"
-            submitBehavior="submit"
-            textContentType="username"
-            value={email}
-            error={errors.email}
-          />
-          <TextField
-            ref={passwordInput}
-            label="Password"
-            autoCapitalize="none"
-            autoComplete="current-password"
-            onChangeText={setPassword}
-            onSubmitEditing={handleSubmit}
-            returnKeyType="go"
-            secureTextEntry
-            textContentType="password"
-            value={password}
-            error={errors.password}
-          />
+              <TextField
+                label="Email"
+                autoCapitalize="none"
+                autoComplete="username"
+                autoCorrect={false}
+                inputMode="email"
+                onChangeText={setEmail}
+                onSubmitEditing={() => passwordInput.current?.focus()}
+                returnKeyType="next"
+                submitBehavior="submit"
+                textContentType="username"
+                value={email}
+                error={errors.email}
+              />
+              <TextField
+                ref={passwordInput}
+                label="Password"
+                autoCapitalize="none"
+                autoComplete="current-password"
+                onChangeText={setPassword}
+                onSubmitEditing={handleSubmit}
+                returnKeyType="go"
+                secureTextEntry
+                textContentType="password"
+                value={password}
+                error={errors.password}
+              />
 
-          {errors.submit ? <Problem message={errors.submit} /> : null}
+              {errors.submit ? <Problem message={errors.submit} /> : null}
 
-          <Button title="Log in" onPress={handleSubmit} isBusy={submitting} />
-          <Text color="dim">No account, or forgot your password? Contact your agency admin.</Text>
+              <Button title="Log in" onPress={handleSubmit} isBusy={submitting} />
+              <Button title="Forgot your password?" onPress={() => setHasForgotten(true)} isQuiet />
+              <Text color="dim">No account yet? Contact your agency admin.</Text>
+            </>
+          )}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
