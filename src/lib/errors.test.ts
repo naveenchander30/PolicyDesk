@@ -20,6 +20,11 @@ describe("errorMessage", () => {
     expect(errorMessage({ message: "<!DOCTYPE html><title>521: Web server is down</title>" })).toMatch(/not responding/i);
   });
 
+  it("does not claim that a failed request is being retried", () => {
+    const error = { code: "PGRST001", message: "Database connection error. Retrying the connection." };
+    expect(errorMessage(error)).toMatch(/not responding/i);
+  });
+
   it("asks for a new sign-in when the session has ended", () => {
     expect(errorMessage({ code: "PGRST303", message: "JWT expired" })).toBe("Your session has ended. Sign in again.");
     expect(errorMessage({ code: "PGRST301", message: "No suitable key or wrong key type" })).toBe(
