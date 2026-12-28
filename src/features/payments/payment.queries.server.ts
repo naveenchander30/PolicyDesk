@@ -1,14 +1,17 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { Payment } from "./payment.types";
+import { fetchCount } from "@/lib/database";
+import { dayInIndia } from "@/lib/dates";
+import { Payment, PaymentView, PaymentWithPolicy } from "./payment.types";
 
-export type PaymentWithPolicy = Payment & {
-  policies: {
-    id: string;
-    policy_number?: string | null;
-    premium_amount: number;
-    clients: { name: string };
-    insurance_types: { name: string };
-  } | null;
+const PAGE_SIZE = 50;
+
+export type PaymentPage = {
+  payments: PaymentWithPolicy[];
+  total: number;
+  /** Position of the first payment on this page, counted from 1. */
+  first: number;
+  page: number;
+  lastPage: number;
 };
 
 export async function fetchPaymentsByPolicy(policyId: string): Promise<Payment[]> {
@@ -23,13 +26,27 @@ export async function fetchPaymentsByPolicy(policyId: string): Promise<Payment[]
   return data || [];
 }
 
-export async function fetchAllPayments(): Promise<PaymentWithPolicy[]> {
+/** One page of a view. A page past the end, for example after its last payment was marked as paid, gives the last one. */
+export async function fetchPaymentPage(view: PaymentView, requestedPage: number): Promise<PaymentPage> {
   const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("payments")
-    .select("*, policies(id, policy_number, premium_amount, clients(name), insurance_types(name))")
-    .order("due_date", { ascending: false });
+
+  function inView(columns: string, options?: { count: "exact"; head: true }) {
+    const payments = supabase.from("payments").select(columns, options);
+    if (view === "paid") return payments.eq("status", "paid");
+    const unpaid = payments.neq("status", "paid");
+    return view === "overdue" ? unpaid.lt("due_date", dayInIndia()) : unpaid;
+  }
+
+  const total = await fetchCount(inView("id", { count: "exact", head: true }));
+  const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(requestedPage, lastPage);
+  const from = (page - 1) * PAGE_SIZE;
+
+  const { data, error } = await inView("*, policies(id, policy_number, clients(id, name), insurance_types(name))")
+    .order(view === "paid" ? "paid_on" : "due_date", { ascending: view !== "paid", nullsFirst: false })
+    .order("id")
+    .range(from, from + PAGE_SIZE - 1);
 
   if (error) throw error;
-  return (data || []) as unknown as PaymentWithPolicy[];
+  return { payments: data as unknown as PaymentWithPolicy[], total, first: from + 1, page, lastPage };
 }

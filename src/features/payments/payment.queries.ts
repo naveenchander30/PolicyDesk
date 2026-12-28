@@ -1,4 +1,5 @@
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { dayInIndia } from "@/lib/dates";
 import { Payment, PaymentInput } from "./payment.types";
 
 export async function createPaymentFromBrowser(input: PaymentInput): Promise<Payment> {
@@ -13,25 +14,29 @@ export async function createPaymentFromBrowser(input: PaymentInput): Promise<Pay
   return data;
 }
 
-export async function updatePaymentStatus(id: string, status: string, amountPaid?: number): Promise<Payment> {
+/** Returns false when the payment was already marked as paid, for example on the phone. Nothing is changed then. */
+export async function markPaymentPaid({ id, amount_due }: Payment): Promise<boolean> {
   const supabase = createBrowserSupabaseClient();
-  const updates: Record<string, unknown> = { status };
-
-  if (status === "paid") {
-    updates.paid_on = new Date().toISOString().split("T")[0];
-  }
-
-  if (amountPaid !== undefined) {
-    updates.amount_paid = amountPaid;
-  }
-
   const { data, error } = await supabase
     .from("payments")
-    .update(updates)
+    .update({ status: "paid", amount_paid: amount_due, paid_on: dayInIndia() })
     .eq("id", id)
-    .select()
-    .single();
+    .eq("status", "pending")
+    .select("id");
 
   if (error) throw error;
-  return data;
+  return data.length > 0;
+}
+
+/** Puts back what the payment said before it was marked as paid. */
+export async function undoMarkPaid({ id, status, amount_paid, paid_on }: Payment): Promise<void> {
+  const supabase = createBrowserSupabaseClient();
+  const { data, error } = await supabase
+    .from("payments")
+    .update({ status, amount_paid, paid_on })
+    .eq("id", id)
+    .select("id");
+
+  if (error) throw error;
+  if (data.length === 0) throw new Error("This payment no longer exists.");
 }
