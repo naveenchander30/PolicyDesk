@@ -6,7 +6,7 @@ Built with **Expo 56**, **React Native Paper** (Material Design 3), and **Supaba
 
 ## Features
 
-- **Auth** — Supabase email/password login. The app stays signed in after it is closed, and each agent sees only their own records
+- **Auth** — Supabase email/password login. The app stays signed in after it is closed, and each agent sees only their own records. Signing out affects this phone only and works without a connection
 - **Dashboard** — Overdue payments, pending payments, paid this month, clients and active policies, each linked to its list
 - **Clients** — Add, edit, search by name or email, and see a client's policies and what they owe
 - **Policies** — Add and edit, linked to a client and an insurance type, with a status filter
@@ -14,7 +14,7 @@ Built with **Expo 56**, **React Native Paper** (Material Design 3), and **Supaba
 
 Amounts are in rupees, and every date is a day in India.
 
-Some things are not in the phone app: insurance types and WhatsApp reminders are in the web app, records cannot be deleted, and there is no sign-up or password reset page. The app cannot show or save records without a connection.
+Some things are not in the phone app: insurance types and WhatsApp reminders are in the web app, records cannot be deleted, and there is no sign-up or password reset page. The app cannot show or save records without a connection. In a browser it does not use the address bar: Back leaves the app, and a reload opens the dashboard again.
 
 ## Tech Stack
 
