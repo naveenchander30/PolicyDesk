@@ -7,7 +7,7 @@
     "start": "expo start --localhost",
     "android": "expo start --android",
     "lint": "eslint .",
-    "test": "jest --runInBand",
+    "test": "jest --maxWorkers=3",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
