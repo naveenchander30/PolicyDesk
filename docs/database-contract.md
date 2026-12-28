@@ -73,6 +73,9 @@ Stores agent-defined policy categories.
 - `id`
 - `owner_id`
 - `name`: required
+- `category`: `life`, `health`, `motor`, `other` or empty. It decides which usual
+  grace period applies. The database fills it in for new types with a name that
+  leaves no doubt, such as "Term life". Otherwise the agent chooses
 - `created_at`
 
 Examples: vehicle, life, health, travel, business. A type that a policy still
@@ -95,10 +98,46 @@ Stores one insurance policy of one client.
   payment for the whole term). Show a value you do not know as it is, and keep it
   when something else is changed
 - `status`: `active` (the default) or `inactive`
+- `starts_on`: when the cover begins
+- `last_premium_on`: for policies that are paid for a shorter time than they run
+- `auto_instalments`: off by default, see "Instalments"
+- `grace_days`: days a premium can be paid late. Empty means the usual rule
+- `renews_policy_id`: the policy that this one follows. Each is followed once
+- `renewal_closed_for`: the `expires_on` for which the client does not renew
+- `due_day`, `instalments_from`: kept by the database. Apps never send them
 - `created_at`
 
 Policy number, signing date, and expiry date belong here because one client can
 hold multiple policies.
+
+### Instalments
+
+With `auto_instalments` on, a policy needs a premium, a frequency and a
+`due_date`, which is then the first instalment. The database creates the payments,
+whichever app saves the policy:
+
+- everything that is due, and the next 60 days. More are created when an app calls
+  `ensure_instalments()`, and every night where the extension `pg_cron` is switched
+  on. Every app calls it once when it is opened. Calling it often or at the same
+  time adds nothing.
+- the day of the month stays, and shorter months use their last day: 31 January,
+  28 February, 31 March.
+- none on or after `expires_on`, and none after `last_premium_on`.
+- none where the agent already has a payment due within ten days of it.
+- none again for one that was deleted.
+
+A changed premium, frequency, first day, end or status affects only instalments
+after today that are not paid, not even in part. A new frequency begins with the
+next premium of the old one, and `due_date` moves there. So read a policy again
+after saving it.
+
+`preview_instalments(p_policy)` says what saving a policy would do, and saves
+nothing.
+
+### Renewals
+
+`open_renewals(p_from, p_until)` lists active policies that end between two days,
+without those that another policy follows or that were closed for that end date.
 
 ## `payments`
 
@@ -112,6 +151,8 @@ Stores payment tracking entries for a policy.
 - `paid_on`
 - `due_date`
 - `status`: `pending` (the default) or `paid`
+- `instalment_on`: the day of the schedule, for payments that the database
+  created. Empty for all others. Apps never send it
 - `created_at`
 
 Any correction is an ordinary update or delete. To avoid overwriting somebody

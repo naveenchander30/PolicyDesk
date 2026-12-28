@@ -50,6 +50,34 @@ On the client's edit page, below everything else.
 ## Policy form and lists
 
 - Frequency has two more values. Take the names from `TEXTS.frequency` in `@policydesk/shared/texts`: Monthly, Quarterly, Half-yearly, Yearly, Single premium. The list and the policy page now print the stored word, which would be "half_yearly".
+- New fields: "Start date" (`starts_on`), "Last premium on" (optional, "Only when premiums end before the policy does"), "Days to pay late" (`grace_days`, see "Grace period").
+- **"Create the payments for me"** (`auto_instalments`), off by default. When on, "Due date" is called "First instalment due". Check with `checkPolicy()` from `@policydesk/shared/policy-check`, which returns one text per field.
+- While it is on, call `previewInstalments(supabase, policy)` when one of the fields changes, and show the answer above "Save": "Adds 2 payments: ₹1,000 due 5 Jan 2027 and 5 Feb 2027. The next one is due 5 Mar 2027." Also `removed`, `changed`, and `counted`: "Your payment due 8 Jan 2027 counts as one of them."
+- When some of `added` are in the past, warn: "3 of them are already overdue. If they were paid, choose a later first day." Up to 120 can be added at once. The database says so when it is more.
+- Switching it off or setting the policy to inactive removes unpaid payments that are due after today. The preview shows them.
+- Every app calls `ensureInstalments(supabase)` once when it is opened, before it loads payments. A failure must not stop the page: show "New instalments could not be created. Payments may be missing here." with "Try again".
+- After an import: `startInstalmentsOfImport(supabase, importId, today)` switches them on for policies with a first day from today on. Say "Payments are created for 80 policies. 12 others need a look: their due date has passed or something is missing."
+
+All functions are in `features/policies/instalments.ts`.
+
+## Renewals
+
+A list "Policies that end", on the dashboard and on Policies. `fetchOpenRenewals(supabase)` gives those that end within 45 days or ended within the last 90, the next one first.
+
+Each line: client, type, number, "Ends on 10 Jan 2027" or "Ended on 10 Jan 2027", premium, and:
+- **WhatsApp:** `renewalText(renewal)` from `@policydesk/shared/renewal`, opened in the agent's own WhatsApp like the other ready texts. A reminder over the connected number would need an approved template of its own and is not built.
+- **Renew:** the policy form, filled in from `renewalOf(policy)`. The agent enters the new number, end date and premium. Saving it takes the old one off the list. If the insurer keeps the same policy, "Same policy, new end date" changes `expires_on` instead.
+- **Not renewing:** `closeRenewal(supabase, renewal)`, with "Undo" (`reopenRenewal`).
+- Nothing there: "No policy ends in the next 45 days."
+
+A renewed policy stays active until the agent sets it to inactive, because its last payments may still be open.
+
+## Grace period
+
+- On a policy and on each overdue payment: `graceText(graceOf(policy, payments))` from `@policydesk/shared/grace`. It needs `insurance_types(category)`, which the policy queries load. Null means that nothing is late.
+- Always with `TEXTS.grace.help` nearby. Never "covered" or "still insured".
+- Policy form: "Days to pay late", empty by default, with the usual number as a hint from `usualGraceDays(category, frequency)`.
+- Insurance types: a choice "Kind" with `TEXTS.category`. Types without one show "Choose a kind, so that PolicyDesk knows the usual time to pay late."
 
 ## Import
 
