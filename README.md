@@ -15,9 +15,9 @@ It is one product with two apps that share one Supabase database:
 | **Passwords** | "Forgot your password?" sends a link to choose a new one. An agent who knows the current one changes it in Settings | Only in the web app |
 | **Today** | What is late and what is due in the next 30 days, day by day, with "Mark paid" beside each payment. Every policy is a drawing: one band for each full year paid (a dot in the middle before the first one), and an outer ring that closes when the current payment is paid. Late payments are sorted by how many days are usually left to pay them. Below are overdue and pending payments, paid this month, clients and active policies, each linked to its list | The same, with the next two weeks as a line that swells on the days when money is due. A payment that is marked as paid fills the screen for a moment |
 | **Import and export** | Reads your own Excel or CSV file, finds the columns, and shows every row with its problems before anything is saved. One button takes an import back. Everything can be exported again as Excel or CSV | Only in the web app |
-| **Clients** | Add, edit, search by name, phone, policy or vehicle number. The list starts with what is due next. Delete a client after seeing exactly what goes. Put clients together as a family, with one contact | Add, edit, search by name or email, and see every policy of a client as a drawing, with its payments and what they owe |
+| **Clients** | Add, edit, search by name, phone, policy or vehicle number. The list starts with what is due next. Delete a client after seeing exactly what goes. Put clients together as a family, with one contact | Every client with what they owe, and a list of the late ones. Search by name, email, phone number or policy number. Press a phone number to call or to open WhatsApp. Every policy of a client is a drawing, with its payments |
 | **Policies** | Add and edit, linked to a client, an insurance type and an insurer. PolicyDesk can create the payments from the premium and how often it is paid, and shows them before you save. Policies that end soon are listed for renewal, and PDFs are kept with their policy | The same, with a status filter |
-| **Payments** | Unpaid, overdue and paid lists. "Mark paid" records the full amount and today's date, and can be undone for a few seconds. Payments can be corrected and deleted, with a history of every change | Lists and "Mark paid" |
+| **Payments** | Unpaid, overdue and paid lists. "Mark paid" records the full amount and today's date, and can be undone for a few seconds. Payments can be corrected and deleted, with a history of every change | Lists and "Mark paid". Pressing a payment opens its policy |
 | **Due lists** | This or next week or month, by day or by person, to print or to send to yourself | Only in the web app |
 | **Commission** | What each insurer should pay by your rates, next to what came in, month by month | Only in the web app |
 | **Insurance types** | Add and rename the categories you sell, such as Motor or Health | Only in the web app |
@@ -122,7 +122,7 @@ cp apps/phone/.env.example apps/phone/.env.local
 npm run dev:phone
 ```
 
-Then press `w` for a browser or `a` for an Android emulator. This server can only be reached from this computer. For a phone in the same network, run `npx expo start --lan` in `apps/phone` instead and open it in Expo Go, in a version that supports SDK 56.
+Then press `w` for a browser or `a` for an Android emulator. This server can only be reached from this computer. For a phone in the same network, run `npx expo start --lan` in `apps/phone` instead and open it in Expo Go, in a version that supports SDK 56. [Try the app on an Android phone](docs/try-on-a-phone.md) goes through it step by step.
 
 After changing the two settings, start once with `--clear`; otherwise Expo reuses the old ones from its cache without saying so:
 
@@ -190,6 +190,7 @@ docs/plan-screens.md — What the screens of the web app show, and the functions
 docs/grace-periods.md — The usual time to pay late, with sources
 docs/staff-accounts.md — Why there are no staff accounts yet, and how to build them
 docs/whatsapp.md     — Connecting a number, message rules, what is stored
+docs/try-on-a-phone.md — How to try the phone app, and what to check
 ```
 
 There is one `package-lock.json`, but each part has its own `node_modules`: the web app and the phone app need different versions of React, and `.npmrc` keeps npm from mixing them. Add a package to one part with, for example, `npm install <package> -w policydesk-web`.
