@@ -1,8 +1,9 @@
 import { generateKeyPairSync } from "node:crypto";
 import { type BrowserContext, expect, test } from "@playwright/test";
-import { AGENT, answerRenewals, CLIENT, createToken, POLICY } from "./fake-supabase";
+import { AGENT, answerRenewals, CLIENT, createToken, FIRST_PORT, POLICY } from "./fake-supabase";
 import { signIn } from "./sign-in";
 
+const FROM_THIS_SITE = { headers: { Origin: `http://localhost:${FIRST_PORT}` } };
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const decode = (text: string) => JSON.parse(Buffer.from(text, "base64url").toString());
 
@@ -63,7 +64,7 @@ test("nothing works without signing in", async ({ page }) => {
     await expect(page).toHaveURL(`/login?redirect=${encodeURIComponent(path)}`);
   }
 
-  const reminders = await page.request.post("/api/reminders/send");
+  const reminders = await page.request.post("/api/reminders/send", FROM_THIS_SITE);
   expect(reminders.status()).toBe(401);
 });
 
@@ -94,7 +95,7 @@ test("an edited session cookie does not get in", async ({ page, context }) => {
     await openWith(forged);
     await expect(page).toHaveURL("/login?redirect=%2Fclients");
 
-    const reminders = await page.request.post("/api/reminders/send");
+    const reminders = await page.request.post("/api/reminders/send", FROM_THIS_SITE);
     expect(reminders.status()).toBe(401);
   }
 });
