@@ -1,130 +1,137 @@
-import { useEffect, useState, useRef } from "react";
-import { View, ScrollView, StyleSheet, Animated, RefreshControl } from "react-native";
-import { Card, Text, Button, ActivityIndicator, Snackbar, useTheme, Chip } from "react-native-paper";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Button, Card, Chip, Snackbar, Text, useTheme } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Loaded, useLoad } from "@/components/load";
+import { errorMessage } from "@/lib/errors";
 import { supabase } from "@/lib/supabase";
-import { API_BASE_URL } from "@/lib/config";
-import { useDashboardStats } from "./use-dashboard-stats";
+import { useAppNavigation } from "@/navigation/routes";
+import { fetchDashboardStats } from "./dashboard.queries";
+
+type Stats = Awaited<ReturnType<typeof fetchDashboardStats>>;
 
 export default function DashboardScreen() {
-  const { totalClients, totalPolicies, pendingPayments, paidThisMonth, loading, refetch } = useDashboardStats();
-  const theme = useTheme();
-  const [reminderResult, setReminderResult] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const fadeAnims = useRef([0, 1, 2, 3].map(() => new Animated.Value(0))).current;
+  const navigation = useAppNavigation<"DashboardHome">();
+  const load = useLoad(fetchDashboardStats);
+  const [signOutProblem, setSignOutProblem] = useState("");
+  const { colors } = useTheme();
+
+  async function handleSignOut() {
+    const { error } = await supabase.auth.signOut();
+    if (error) setSignOutProblem(`You are still signed in. ${errorMessage(error)}`);
+  }
+
+  return (
+    <View style={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        // The bar above the numbers already shows that they are loading.
+        refreshControl={<RefreshControl refreshing={false} onRefresh={load.reload} tintColor={colors.primary} />}
+      >
+        <Text variant="headlineMedium" style={[styles.title, { color: colors.onBackground }]}>Dashboard</Text>
+        <Loaded load={load}>{(stats) => <StatCards stats={stats} />}</Loaded>
+
+        <View style={styles.quickActions}>
+          <Chip icon="account-plus" mode="outlined" onPress={() => navigation.navigate("ClientCreate")}>Add Client</Chip>
+          <Chip icon="currency-inr" mode="outlined" onPress={() => navigation.navigate("PaymentCreate")}>Record Payment</Chip>
+          <Chip
+            icon="file-document"
+            mode="outlined"
+            onPress={() => navigation.navigate("Policies", { screen: "PolicyList", pop: true })}
+          >
+            View Policies
+          </Chip>
+        </View>
+
+        <Button mode="outlined" onPress={handleSignOut} style={{ borderColor: colors.error }} textColor={colors.error}>
+          Sign Out
+        </Button>
+      </ScrollView>
+      <Snackbar visible={signOutProblem !== ""} onDismiss={() => setSignOutProblem("")}>
+        {signOutProblem}
+      </Snackbar>
+    </View>
+  );
+}
+
+function StatCards({ stats }: { stats: Stats }) {
+  const navigation = useAppNavigation<"DashboardHome">();
+  const { colors } = useTheme();
+
+  // `pop` returns to the list if a record or a form is open on top of it in that tab.
+  const cards = [
+    {
+      label: "Overdue payments",
+      value: stats.overdue,
+      icon: "alert-circle-outline",
+      color: colors.error,
+      open: () => navigation.navigate("Payments", { screen: "PaymentList", params: { view: "overdue" }, pop: true }),
+    },
+    {
+      label: "Pending payments",
+      value: stats.pending,
+      icon: "clock-outline",
+      color: colors.tertiaryContainer,
+      open: () => navigation.navigate("Payments", { screen: "PaymentList", params: { view: "unpaid" }, pop: true }),
+    },
+    {
+      label: "Paid this month",
+      value: stats.paidThisMonth,
+      icon: "currency-inr",
+      color: colors.tertiary,
+      open: () => navigation.navigate("Payments", { screen: "PaymentList", params: { view: "paid" }, pop: true }),
+    },
+    {
+      label: "Clients",
+      value: stats.clients,
+      icon: "account-group",
+      color: colors.primary,
+      open: () => navigation.navigate("Clients", { screen: "ClientList", pop: true }),
+    },
+    {
+      label: "Active policies",
+      value: stats.activePolicies,
+      icon: "file-document",
+      color: colors.secondary,
+      open: () => navigation.navigate("Policies", { screen: "PolicyList", params: { status: "active" }, pop: true }),
+    },
+  ] as const;
+
+  const fadeAnims = useRef(cards.map(() => new Animated.Value(0))).current;
 
   useEffect(() => {
-    refetch();
     Animated.stagger(100, fadeAnims.map((anim) =>
       Animated.timing(anim, { toValue: 1, duration: 400, useNativeDriver: true })
     )).start();
   }, []);
 
-  async function handleSendReminders() {
-    setSending(true);
-    setReminderResult(null);
-    try {
-      const res = await fetch(`${API_BASE_URL}/reminders/send`, {
-        method: "POST",
-        credentials: "include",
-      });
-      const data = await res.json();
-      setReminderResult(`Sent to ${data.sent}, ${data.failed} failed`);
-    } catch {
-      setReminderResult("Failed to send reminders");
-    } finally {
-      setSending(false);
-    }
-  }
-
-  async function onRefresh() {
-    setRefreshing(true);
-    await refetch();
-    setRefreshing(false);
-  }
-
-  if (loading) {
-    return <ActivityIndicator />;
-  }
-
-  async function handleSignOut() {
-    await supabase.auth.signOut();
-  }
-
-  const cards = [
-    { label: "Total Clients", value: totalClients, icon: "account-group" as const, color: theme.colors.primary },
-    { label: "Active Policies", value: totalPolicies, icon: "file-document" as const, color: theme.colors.secondary },
-    { label: "Pending Payments", value: pendingPayments, icon: "clock-outline" as const, color: theme.colors.tertiaryContainer },
-    { label: "Paid This Month", value: paidThisMonth, icon: "currency-usd" as const, color: theme.colors.tertiary },
-  ];
-
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: theme.colors.background }]}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.primary} />}
-    >
-      <Text variant="headlineMedium" style={[styles.title, { color: theme.colors.onBackground }]}>Dashboard</Text>
-      <View style={styles.grid}>
-        {cards.map((card, i) => (
-          <Animated.View key={card.label} style={{ opacity: fadeAnims[i], transform: [{ translateY: fadeAnims[i].interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }}>
-            <Card style={[styles.card, { backgroundColor: theme.colors.surface, borderLeftColor: card.color }]}>
+    <View style={styles.grid}>
+      {cards.map((card, i) => (
+        <Animated.View key={card.label} style={{ opacity: fadeAnims[i], transform: [{ translateY: fadeAnims[i].interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${card.label}: ${card.value}`} onPress={card.open}>
+            <Card style={[styles.card, { backgroundColor: colors.surface, borderLeftColor: card.color }]}>
               <Card.Content>
                 <View style={styles.cardHeader}>
                   <MaterialCommunityIcons name={card.icon} size={20} color={card.color} />
-                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{card.label}</Text>
+                  <Text variant="bodySmall" style={{ color: colors.onSurfaceVariant }}>{card.label}</Text>
                 </View>
                 <Text variant="headlineLarge" style={{ color: card.color, fontWeight: "700" }}>{card.value}</Text>
-                <View style={styles.trend}>
-                  <MaterialCommunityIcons name="trending-up" size={14} color={theme.colors.tertiary} />
-                  <Text variant="labelSmall" style={{ color: theme.colors.tertiary }}>Since last month</Text>
-                </View>
               </Card.Content>
             </Card>
-          </Animated.View>
-        ))}
-      </View>
-
-      <View style={styles.quickActions}>
-        <Chip icon="account-plus" mode="outlined" onPress={() => {}} style={styles.chip}>Add Client</Chip>
-        <Chip icon="currency-usd" mode="outlined" onPress={() => {}} style={styles.chip}>Record Payment</Chip>
-        <Chip icon="file-document" mode="outlined" onPress={() => {}} style={styles.chip}>View Policies</Chip>
-      </View>
-
-      <Button
-        mode="contained"
-        onPress={handleSendReminders}
-        loading={sending}
-        disabled={sending}
-        style={styles.reminderBtn}
-        buttonColor={theme.colors.tertiary}
-        textColor={theme.colors.onTertiary}
-      >
-        Send Reminders
-      </Button>
-      <Button mode="outlined" onPress={handleSignOut} style={styles.signOut} textColor={theme.colors.error}>
-        Sign Out
-      </Button>
-      <Snackbar
-        visible={!!reminderResult}
-        onDismiss={() => setReminderResult(null)}
-        style={{ backgroundColor: theme.colors.surface }}
-      >
-        {reminderResult}
-      </Snackbar>
-    </ScrollView>
+          </Pressable>
+        </Animated.View>
+      ))}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  title: { marginBottom: 16, fontWeight: "800" },
+  container: { flex: 1 },
+  content: { padding: 16, gap: 16 },
+  title: { fontWeight: "800" },
   grid: { gap: 12 },
   card: { borderLeftWidth: 4 },
   cardHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
-  trend: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 8 },
-  quickActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16 },
-  chip: { marginBottom: 4 },
-  signOut: { marginTop: 16, borderColor: "#F44336" },
-  reminderBtn: { marginTop: 16, borderRadius: 8 },
+  quickActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });
