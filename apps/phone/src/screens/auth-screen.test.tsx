@@ -10,7 +10,7 @@ describe("AuthScreen", () => {
     expect(screen.getByRole("header", { name: "Log in" })).toBeTruthy();
     expect(screen.getByLabelText("Email")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Log in" })).toBeTruthy();
-    expect(screen.getByText(/forgot your password\? Contact your agency admin/)).toBeTruthy();
+    expect(screen.getByText(/Forgot your password\? Choose a new one in the web app/)).toBeTruthy();
   });
 
   it("lets the phone fill in a saved password", () => {

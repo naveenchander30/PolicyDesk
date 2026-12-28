@@ -1,6 +1,6 @@
-# Screens still to build
+# What the screens need
 
-The database, the rules and the server side of these features exist and are tested. This says what each screen needs. Texts in quotes are ready to use. Everything follows the rules of the other screens: a failure says so in plain words and offers another try, and never looks like "nothing here" or zero.
+The web app has all of these screens, apart from staff accounts. This says what each one shows, and which functions and routes are behind it, for whoever builds them for the phone. Everything follows the rules of the other screens: a failure says so in plain words and offers another try, and never looks like "nothing here" or zero.
 
 Functions that take `supabase` as their first value work with the client of the browser and of the server.
 

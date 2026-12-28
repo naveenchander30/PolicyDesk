@@ -120,7 +120,7 @@ export function AuthScreen() {
           </Pressable>
 
           <Text style={[styles.help, { color: theme.colors.onSurfaceVariant }]}>
-            No account, or forgot your password? Contact your agency admin.
+            Forgot your password? Choose a new one in the web app, on its log-in page.
           </Text>
         </View>
       </ScrollView>

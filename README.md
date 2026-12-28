@@ -12,19 +12,21 @@ It is one product with two apps that share one Supabase database:
 | | Web | Phone |
 |---|---|---|
 | **Sign-in** | Email and password. Each agent sees only their own records | The same account. The app stays signed in after it is closed. Signing out affects this phone only and works without a connection |
-| **Today** | What is late and what is due in the next 30 days, day by day, with "Mark paid" beside each payment. Every policy is a drawing: one band for each full year paid, and an outer ring that closes when the current payment is paid. Below are overdue and pending payments, paid this month, clients and active policies, each linked to its list | A dashboard with the same five figures |
-| **Clients** | Add, edit, search by name, email or phone number, and see what a client owes across all policies | Add, edit, search by name or email, and see a client's policies and what they owe |
-| **Policies** | Add and edit, linked to a client and an insurance type | The same, with a status filter |
-| **Payments** | Unpaid, overdue and paid lists. "Mark paid" records the full amount and today's date, and can be undone for a few seconds | The same |
+| **Passwords** | "Forgot your password?" sends a link to choose a new one. An agent who knows the current one changes it in Settings | Only in the web app |
+| **Today** | What is late and what is due in the next 30 days, day by day, with "Mark paid" beside each payment. Every policy is a drawing: one band for each full year paid, and an outer ring that closes when the current payment is paid. Late payments are sorted by how many days are usually left to pay them. Below are overdue and pending payments, paid this month, clients and active policies, each linked to its list | A dashboard with the same five figures |
+| **Import and export** | Reads your own Excel or CSV file, finds the columns, and shows every row with its problems before anything is saved. One button takes an import back. Everything can be exported again as Excel or CSV | Only in the web app |
+| **Clients** | Add, edit, search by name, phone, policy or vehicle number. The list starts with what is due next. Delete a client after seeing exactly what goes. Put clients together as a family, with one contact | Add, edit, search by name or email, and see a client's policies and what they owe |
+| **Policies** | Add and edit, linked to a client, an insurance type and an insurer. PolicyDesk can create the payments from the premium and how often it is paid, and shows them before you save. Policies that end soon are listed for renewal, and PDFs are kept with their policy | The same, with a status filter |
+| **Payments** | Unpaid, overdue and paid lists. "Mark paid" records the full amount and today's date, and can be undone for a few seconds. Payments can be corrected and deleted, with a history of every change | Lists and "Mark paid" |
+| **Due lists** | This or next week or month, by day or by person, to print or to send to yourself | Only in the web app |
+| **Commission** | What each insurer should pay by your rates, next to what came in, month by month | Only in the web app |
 | **Insurance types** | Add and rename the categories you sell, such as Motor or Health | Only in the web app |
 | **Message on WhatsApp** | On clients, policies, payments and reminders. Opens your own WhatsApp with a ready text, then asks whether you sent it. Needs no setup | Only in the web app |
 | **Messages** | Chat with clients over a connected WhatsApp Business number: text, pictures and documents, with the client's open payments beside the chat | Only in the web app |
 | **Reminders** | Today says how many clients can be reminded. The list behind it shows who would be messaged and what they would be told, 50 at a time, then sends to the ones shown on your click over the connected number | Only in the web app |
 | **Settings** | Connect, test and disconnect the WhatsApp Business number, with help for each step at Meta | Only in the web app |
 
-Amounts are in rupees, and every date is a day in India. Apart from conversations, records cannot be deleted in the apps, and there is no sign-up or password reset page: accounts are managed in Supabase.
-
-Some features have their database, rules and routes, but no screens yet: password links, correcting and deleting payments, deleting clients, import and export, instalments, renewals, grace periods, the wider search, commission, due lists, families and policy documents. `docs/plan-screens.md` says what each screen needs.
+Amounts are in rupees, and every date is a day in India. There is no sign-up page: accounts are created in Supabase. The time that is left to pay late is a guide to the usual rules in India (`docs/grace-periods.md`) and can be set for each policy. It never says that somebody is insured.
 
 The phone app cannot show or save records without a connection. In a browser it does not use the address bar: Back leaves the app, and a reload opens the dashboard again.
 
@@ -183,7 +185,7 @@ apps/phone/
 packages/shared/     — Rules for money, dates, imports, due lists and commission, the drawings and colours, and all texts they produce (`texts.ts`, ready for a translation)
 supabase/            — Migrations, access check and database tests
 docs/database-contract.md — Tables and rules both apps rely on
-docs/plan-screens.md — What the screens for the newer features need
+docs/plan-screens.md — What the screens of the web app show, and the functions and routes behind them
 docs/grace-periods.md — The usual time to pay late, with sources
 docs/staff-accounts.md — Why there are no staff accounts yet, and how to build them
 docs/whatsapp.md     — Connecting a number, message rules, what is stored
