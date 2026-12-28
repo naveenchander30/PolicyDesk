@@ -10,6 +10,16 @@ export type Policy = {
   premium_amount?: number | null;
   due_date?: string | null;
   frequency?: string | null;
+  /** When the cover begins. */
+  starts_on?: string | null;
+  /** For policies that are paid for a shorter time than they run. */
+  last_premium_on?: string | null;
+  /** The database creates the payments from premium, frequency and due_date, the first instalment. */
+  auto_instalments?: boolean;
+  /** Days to pay late. Empty means the usual rule. */
+  grace_days?: number | null;
+  /** The policy that this one follows. */
+  renews_policy_id?: string | null;
   status: string;
   created_at: string;
 };
@@ -23,11 +33,21 @@ export type PolicyInput = {
   premium_amount?: number | null;
   due_date?: string | null;
   frequency?: string | null;
+  /** When the cover begins. */
+  starts_on?: string | null;
+  /** For policies that are paid for a shorter time than they run. */
+  last_premium_on?: string | null;
+  /** The database creates the payments from premium, frequency and due_date, the first instalment. */
+  auto_instalments?: boolean;
+  /** Days to pay late. Empty means the usual rule. */
+  grace_days?: number | null;
+  /** The policy that this one follows. */
+  renews_policy_id?: string | null;
   status?: string;
 };
 
 export type PolicyWithDetails = Policy & {
-  insurance_types: { name: string };
+  insurance_types: { name: string; category?: string | null };
   clients: { id: string; name: string };
 };
 
