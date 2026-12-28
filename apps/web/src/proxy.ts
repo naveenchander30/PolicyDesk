@@ -7,6 +7,9 @@ import { OUTAGE_PAGE } from "@/lib/outage-page";
 // Left alone, the library keeps trying for 25 seconds when Supabase is down.
 const LONGEST_WAIT_MS = 5000;
 
+// For agents who forgot their password. Neither page shows anything private.
+const OPEN_PAGES = ["/forgot-password", "/reset-password"];
+
 function giveUpAfter(ms: number) {
   return new Promise<{ data: null; error: AuthRetryableFetchError }>((resolve) => {
     setTimeout(() => resolve({ data: null, error: new AuthRetryableFetchError("No answer", 0) }), ms);
@@ -14,6 +17,8 @@ function giveUpAfter(ms: number) {
 }
 
 export async function proxy(request: NextRequest) {
+  if (OPEN_PAGES.includes(request.nextUrl.pathname)) return NextResponse.next({ request });
+
   const env = getSupabaseEnv();
   const renewedCookies: Parameters<SetAllCookies>[0] = [];
   const renewedHeaders = new Headers();

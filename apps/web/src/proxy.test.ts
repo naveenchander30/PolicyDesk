@@ -52,6 +52,13 @@ describe("proxy", () => {
     );
   });
 
+  it("shows the pages for a forgotten password to everyone", async () => {
+    for (const path of ["/forgot-password?problem=link", "/reset-password"]) {
+      expect((await visit(path)).headers.get("location")).toBeNull();
+    }
+    expect((await visit("/reset-password/more")).headers.get("location")).toContain("/login");
+  });
+
   it("does not let in a session that Supabase rejects", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ code: "bad_jwt", message: "invalid JWT" }, { status: 403 })));
 
