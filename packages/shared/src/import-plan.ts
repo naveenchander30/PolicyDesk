@@ -5,7 +5,7 @@ import { dayInIndia, formatDate } from "./dates";
 import type { Columns, Field, ImportKind } from "./import-fields";
 import {
   type Cell, type DateRules, type ExcelDates, type Frequency, isExcelDate, isMonthFirstOnly, isTextDate, keyOf, type Read, readAmount, readDate, readFrequency,
-  readNumber, readPaymentStatus, readPolicyStatus, readText
+  readNumber, readPaymentStatus, readPolicyStatus, readText, textOf
 } from "./import-values";
 import { formatRupees } from "./money";
 import { whatsAppNumber } from "./phone";
@@ -139,6 +139,8 @@ export function planImport(
   const clientsByPhone = new Lists<Known<Client>>();
   const types = new Map(book.insuranceTypes.map((type) => [keyOf(type.name), type]));
   const insurers = new Map(book.insurers.map((insurer) => [keyOf(insurer.name), insurer]));
+  const typeSpelling = spellings("insuranceType");
+  const insurerSpelling = spellings("insurer");
   const policiesById = new Map<string, Known<Policy>>();
   const policiesByNumber = new Lists<Known<Policy>>();
   const policiesByClient = new Lists<Known<Policy>>();
@@ -146,6 +148,25 @@ export function planImport(
   const paymentsById = new Map(book.payments.map((payment) => [payment.id, payment]));
   /** Payments in PolicyDesk that a row of the file stands for, with the id that this row has in the file. */
   const taken = new Map<string, string>();
+
+  /** How to write a name that is new: as most rows do, and not as the first one happens to. */
+  function spellings(field: Field) {
+    const counts = new Map<string, Map<string, number>>();
+    sheets.forEach(({ kind, columns, rows: lines }, index) => {
+      if (kind !== "policies" || columns[field] === undefined) return;
+      for (const { number, cells } of lines) {
+        const name = textOf(cells[columns[field]]);
+        if (!name || leftOut.has(`${index}:${number}`)) continue;
+        const same = counts.get(keyOf(name)) ?? new Map<string, number>();
+        counts.set(keyOf(name), same.set(name, (same.get(name) ?? 0) + 1));
+      }
+    });
+    return (name: string) => {
+      let [best, most] = [name, 0];
+      for (const [spelling, count] of counts.get(keyOf(name)) ?? []) if (count > most) [best, most] = [spelling, count];
+      return best;
+    };
+  }
 
   /** `fileId` is the id in an export. After a restore the record has a new one, but the file still points at the old one. */
   function rememberClient(client: Known<Client>, fileId?: string | null) {
@@ -308,22 +329,24 @@ export function planImport(
       if (!policyNumber) notes.push(texts.policyNoNumber);
       const typeId = type?.id ?? nextRef();
       if (!type) {
-        notes.push(fill(texts.typeNew, { name: typeName }));
+        const name = typeSpelling(typeName);
+        notes.push(fill(texts.typeNew, { name }));
         adds.push({
           record: {},
           write: () => {
-            types.set(keyOf(typeName), { id: typeId, name: typeName });
-            records.insurance_types.push({ ref: typeId, name: typeName });
+            types.set(keyOf(name), { id: typeId, name });
+            records.insurance_types.push({ ref: typeId, name });
           }
         });
       }
       if (insurerName && !insurer) {
-        notes.push(fill(texts.insurerNew, { name: insurerName }));
+        const name = insurerSpelling(insurerName);
+        notes.push(fill(texts.insurerNew, { name }));
         adds.push({
           record: {},
           write: () => {
-            insurers.set(keyOf(insurerName), { id: facts.insurer_id!, name: insurerName });
-            records.insurers.push({ ref: facts.insurer_id!, name: insurerName });
+            insurers.set(keyOf(name), { id: facts.insurer_id!, name });
+            records.insurers.push({ ref: facts.insurer_id!, name });
           }
         });
       }

@@ -15,10 +15,10 @@ const HEADINGS: Record<Field, string> = {
   email: "email emailid emailaddress mail mailid ईमेल",
   notes: "notes note remark remarks comment comments टिप्पणी",
   insuranceType:
-    "insurancetype type policytype typeofinsurance typeofpolicy category lineofbusiness lob class segment producttype बीमाप्रकार प्रकार",
-  insurer: "insurer insurername insurancecompany insurancecompanyname company companyname insuranceco बीमाकंपनी कंपनी",
+    "insurancetype type policytype typeofinsurance typeofpolicy category lineofbusiness lob class segment producttype typeofins instype बीमाप्रकार प्रकार",
+  insurer: "insurer insurername insurancecompany insurancecompanyname company companyname insuranceco coname co inscompany insco बीमाकंपनी कंपनी",
   vehicleNumber:
-    "vehiclenumber vehicleno vehicleregno vehicleregistrationno vehicleregistrationnumber registrationnumber registrationno regno regnno rcno गाड़ीनंबर वाहननंबर",
+    "vehiclenumber vehicleno vehicleregno vehicleregistrationno vehicleregistrationnumber registrationnumber registrationno regno regnno rcno vehno vehregno vehregnno गाड़ीनंबर वाहननंबर",
   policyNumber: "policynumber policyno polno policy policynum policycertificateno certificateno policyid पॉलिसीनंबर पॉलिसीसंख्या",
   signedOn:
     "signedon signingdate datesigned issuedate issuedon policydate dateofissue proposaldate",
@@ -81,7 +81,9 @@ const LONGEST_HEADING = 200;
 const headingKeys = (cell: Cell | undefined) => {
   if (typeof cell === "string" && cell.length > LONGEST_HEADING) return [];
   const text = textOf(cell);
-  return [keyOf(text), keyOf(text.replace(/[([][^()[\]]*[)\]]/g, ""))].filter(Boolean);
+  const keys = [keyOf(text), keyOf(text.replace(/[([][^()[\]]*[)\]]/g, ""))].filter(Boolean);
+  // "Due Dt." and "Dt. of Issue".
+  return [...keys, ...keys.map((key) => key.replace(/dt$/, "date").replace(/^dt(?=of)/, "date"))];
 };
 
 const fits = (field: Field, cell: Cell | undefined) => headingKeys(cell).some((key) => keysOf[field].has(key));

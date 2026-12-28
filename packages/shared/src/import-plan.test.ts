@@ -37,6 +37,15 @@ describe("matchColumns", () => {
     });
     expect(match(["नाम", "मोबाइल नंबर", "प्रीमियम"]).columns).toEqual({ clientName: 0, phone: 1, premium: 2 });
   });
+  it("knows short headings, and what such a sheet is about", () => {
+    const headings = ["Sr.No.", "Party Name", "Mob. No.", "Type of Ins.", "Co. Name", "Policy No.", "Veh. No.", "Premium Amt", "Mode", "Due Dt.", "Expiry Dt", "Remarks"];
+    expect(guessKind("Sheet1", headings)).toBe("policies");
+    expect(match(headings)).toEqual({
+      columns: { clientName: 1, phone: 2, insuranceType: 3, insurer: 4, policyNumber: 5, vehicleNumber: 6, premium: 7, frequency: 8, dueDate: 9, expiresOn: 10 },
+      unsure: []
+    });
+    expect(match(["Dt. of Issue", "Start Dt."]).columns).toEqual({ signedOn: 0, startsOn: 1 });
+  });
   it("leaves the choice to the agent when two columns fit", () => {
     expect(match(["Name", "Mobile", "Phone"], "clients")).toEqual({ columns: { clientName: 0 }, unsure: ["phone"] });
   });
@@ -324,4 +333,19 @@ it("never leaves a reference open, whatever is wrong in the file", () => {
     const count = (kind: ImportKind) => rows.filter((row) => row.kind === kind && row.status === "new").length;
     expect([records.policies.length, records.payments.length]).toEqual([count("policies"), count("payments")]);
   }
+});
+
+describe("the spelling of new names", () => {
+  const rows = [["Asha Rao", "9876543210", "HEALTH", "ACME"], ["Bela Shah", "9123456789", "Health", "Acme"], ["Dev", "9000000001", "health", "Acme"], ["Esha", "9000000002", "Health", "ACME"]];
+  const names = (leftOut: string[] = []) => {
+    const { records } = plan([sheet("policies", [["Client", "Phone", "Type", "Insurer"], ...rows])], emptyBook, leftOut);
+    return [records.insurance_types.map(({ name }) => name), records.insurers.map(({ name }) => name)];
+  };
+
+  it("is the one that most rows have, or else the first", () => {
+    expect(names()).toEqual([["Health"], ["ACME"]]);
+  });
+  it("does not count rows that are left out", () => {
+    expect(names(["0:5", "0:3"])).toEqual([["HEALTH"], ["ACME"]]);
+  });
 });
