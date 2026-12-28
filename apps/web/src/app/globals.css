@@ -176,6 +176,10 @@ h2[tabindex="-1"]:focus {
 }
 
 /* A part that opens. */
+.fold + h2 {
+  margin-top: 56px;
+}
+
 .fold summary {
   display: inline-block;
   padding: 11px 0;
@@ -1553,6 +1557,10 @@ form {
   max-width: 600px;
 }
 
+p + form {
+  margin-top: 24px;
+}
+
 form h1 {
   margin-bottom: 24px;
 }
@@ -1688,6 +1696,15 @@ form h2 {
   padding-top: 28px;
 }
 
+.delete-client h2 {
+  margin-bottom: 8px;
+}
+
+.delete-client form > p,
+.delete-client .plain-list {
+  margin-bottom: 14px;
+}
+
 .plain-list {
   margin: 12px 0 18px;
   border-top: 1.5px solid var(--text);
@@ -1740,6 +1757,8 @@ form h2 {
 
 .document-list li > a {
   justify-self: start;
+  /* A name alone in its row is touched like a button. */
+  padding: 11px 0;
   font-weight: 700;
   text-decoration: none;
 }
@@ -2128,7 +2147,8 @@ dialog::backdrop {
   font-size: 3.5rem;
 }
 
-.auth-form h1 + p {
+.auth-form h1 + p,
+.auth-form [role="status"]:empty + p {
   margin: 10px 0 32px;
 }
 

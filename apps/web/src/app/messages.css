@@ -563,7 +563,7 @@
   border-top-width: 1px;
 }
 
-.settings-page .field-hint {
+.settings-page :not(.field) > .field-hint {
   margin-top: -12px;
 }
 

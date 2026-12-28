@@ -119,8 +119,8 @@ describe("changing the password in the settings", () => {
     expect(screen.getByLabelText("New password")).toHaveValue("");
   });
 
-  it("changes nothing without the right current password", async () => {
-    auth.signInWithPassword.mockResolvedValue({ error: { code: "invalid_credentials", message: "Invalid login credentials" } });
+  it.each(["invalid_credentials", undefined])("changes nothing without the right current password (code %s)", async (code) => {
+    auth.signInWithPassword.mockResolvedValue({ error: { code, message: "Invalid login credentials" } });
     await type("Current password", "wrong");
     await type("New password", "new password");
     await press("Change password");

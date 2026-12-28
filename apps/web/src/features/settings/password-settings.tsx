@@ -20,7 +20,8 @@ export function PasswordSettings({ email }: { email: string }) {
     const { auth } = createBrowserSupabaseClient();
     const proof = await auth.signInWithPassword({ email, password: current });
     if (proof.error) {
-      return proof.error.code === "invalid_credentials"
+      // The code is missing when something between the browser and Supabase hides the header with its version.
+      return proof.error.code === "invalid_credentials" || proof.error.message === "Invalid login credentials"
         ? { current: "This is not your current password." }
         : { form: `Nothing was changed. ${errorMessage(proof.error)}` };
     }
