@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ScreenStackItem } from "react-native-screens";
 import type { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import AppNavigator from "@/navigation/app-navigator";
@@ -161,12 +162,22 @@ async function fakeServer(input: RequestInfo | URL, init: RequestInit = {}): Pro
   return reply(200, selected(rows, select), { "content-range": `${first}-${first + rows.length}/${found.length}` });
 }
 
+/** What the phone has stored for an agent who is signed in. */
+const SESSION = {
+  access_token: "access",
+  refresh_token: "refresh",
+  token_type: "bearer",
+  expires_at: Date.parse("2030-01-01T00:00:00Z") / 1000,
+  user: { id: "agent-1" },
+};
+
 /** Call this in `describe`. It is 1:30 at night on 23 December 2026 in India, still the 22nd elsewhere. */
 export function useTestApp() {
   // The first test of a file also compiles the whole app, which is slow on a busy computer.
   jest.setTimeout(60_000);
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    await AsyncStorage.setItem("sb-project-auth-token", JSON.stringify(SESSION));
     jest.useFakeTimers({ now: new Date("2026-12-22T20:00:00Z") });
     globalThis.fetch = fakeServer;
     tables = { clients: [], policies: [], payments: [], insurance_types: [] };

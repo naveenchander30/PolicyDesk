@@ -27,7 +27,7 @@ jest.mock("@/lib/supabase", () => ({
   },
 }));
 
-let network: "working" | "failing" | "silent";
+let network: "working" | "failing" | "silent" | "cannot renew";
 let acceptedRefreshToken: string;
 let dataRequestTokens: (string | null)[];
 let signOutScopes: (string | null)[];
@@ -57,6 +57,8 @@ async function fakeServer(input: RequestInfo | URL, init?: RequestInit): Promise
   }
 
   const url = new URL(String(input));
+
+  if (network === "cannot renew" && url.pathname.startsWith("/auth/")) return reply(503, { message: "Unavailable" });
 
   if (url.pathname.startsWith("/rest/")) {
     dataRequestTokens.push(new Headers(init?.headers).get("authorization"));
@@ -227,6 +229,21 @@ describe("signing in and staying signed in", () => {
       expect(screen.getByText("No clients yet")).toBeTruthy();
     },
   );
+
+  it("sends no data request with only the public key when the session cannot be renewed", async () => {
+    storeSession(3600);
+    startApp();
+    await pass(1);
+    dataRequestTokens = [];
+    storeSession(-60);
+    network = "cannot renew";
+    fireEvent.press(screen.getAllByText("Clients").at(-1)!);
+    await pass(20);
+    expect(screen.getByText("Could not reach the server. Check your connection and try again.")).toBeTruthy();
+
+    await pass(120);
+    expect(dataRequestTokens).toEqual([]);
+  });
 
   // A failing network refuses every request at once. A silent one never answers.
   describe.each(["failing", "silent"] as const)("when an expired session meets a %s network", (trouble) => {
