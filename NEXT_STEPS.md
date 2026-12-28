@@ -1,5 +1,7 @@
 # What You Need To Do Next — Phase 1.1 Web CRUD Implementation
 
+> This is the plan from May 2026, kept for reference. The work in it is done, and some details have changed since. For the current setup, see [README.md](README.md).
+
 **Status:** Ready to begin  
 **Estimated Duration:** 3-5 days of focused development  
 **Current Phase:** 1.0 Stable Base (✅ COMPLETE) → 1.1 CRUD (🔄 STARTING NOW)
@@ -50,82 +52,7 @@ npm run typecheck
 
 **Step 1.3: Create Database Schema**
 
-1. In Supabase dashboard, go to "SQL Editor"
-2. Click "New Query"
-3. Copy and paste this entire SQL block:
-
-```sql
--- Enable UUID extension
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-
--- clients table
-CREATE TABLE IF NOT EXISTS clients (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  name TEXT NOT NULL,
-  phone TEXT NOT NULL,
-  email TEXT,
-  notes TEXT,
-  created_at TIMESTAMP DEFAULT now()
-);
-
--- insurance_types table
-CREATE TABLE IF NOT EXISTS insurance_types (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  name TEXT NOT NULL,
-  created_at TIMESTAMP DEFAULT now()
-);
-
--- policies table
-CREATE TABLE IF NOT EXISTS policies (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  client_id UUID NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
-  insurance_type_id UUID NOT NULL REFERENCES insurance_types(id),
-  policy_number TEXT,
-  signed_on DATE,
-  expires_on DATE,
-  premium_amount DECIMAL(10,2),
-  due_date DATE,
-  frequency TEXT,
-  status TEXT DEFAULT 'active',
-  created_at TIMESTAMP DEFAULT now()
-);
-
--- payments table
-CREATE TABLE IF NOT EXISTS payments (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  policy_id UUID NOT NULL REFERENCES policies(id) ON DELETE CASCADE,
-  amount_due DECIMAL(10,2),
-  amount_paid DECIMAL(10,2) DEFAULT 0,
-  paid_on DATE,
-  due_date DATE,
-  status TEXT DEFAULT 'pending',
-  created_at TIMESTAMP DEFAULT now()
-);
-
--- reminder_logs table (for Phase 3)
-CREATE TABLE IF NOT EXISTS reminder_logs (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  payment_id UUID NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
-  destination_phone TEXT,
-  template_name TEXT,
-  status TEXT,
-  provider_message_id TEXT,
-  provider_response TEXT,
-  sent_at TIMESTAMP,
-  created_at TIMESTAMP DEFAULT now()
-);
-
--- Create indexes for common queries
-CREATE INDEX idx_clients_created ON clients(created_at);
-CREATE INDEX idx_policies_client ON policies(client_id);
-CREATE INDEX idx_policies_type ON policies(insurance_type_id);
-CREATE INDEX idx_payments_policy ON payments(policy_id);
-CREATE INDEX idx_payments_status ON payments(status);
-CREATE INDEX idx_reminder_logs_payment ON reminder_logs(payment_id);
-```
-
-4. Click "Run"
-5. You should see success message
+Run the files in `supabase/migrations/` in the SQL Editor, in order, as described under "Set up the database" in [README.md](README.md). Run all of them: the first one creates the tables, and only the later ones keep strangers out.
 
 **Step 1.4: Verify Tables Exist**
 
@@ -163,7 +90,7 @@ git commit -m "chore: setup supabase environment variables"
 **Solution:** Make sure you're logged into Supabase with correct project selected
 
 **Problem:** "Error: relation already exists"
-**Solution:** Tables already exist (from a previous run). That's fine, skip this step and move to Task 2.
+**Solution:** Tables already exist (from a previous run). Run the migration files anyway: they can be repeated, and the later ones add the access rules.
 
 **Problem:** `npm run typecheck` fails after adding `.env.local`
 **Solution:** Check that env variable names are exactly correct:
