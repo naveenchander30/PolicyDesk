@@ -1,5 +1,7 @@
+// Every test runs twice, once as the Android app and once as the iOS app.
 module.exports = {
-  preset: "jest-expo",
-  setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
-  testMatch: ["**/*.test.ts", "**/*.test.tsx"]
+  projects: ["android", "ios"].map((platform) => ({
+    preset: `jest-expo/${platform}`,
+    setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"]
+  }))
 };
