@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BackHandler, View } from "react-native";
+import { BackHandler, Platform, View } from "react-native";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { errorMessage } from "@policydesk/shared/errors";
 import { Button } from "@/components/button";
@@ -21,6 +21,8 @@ export function ForgotPassword({ email, onEmail, onBack }: Props) {
   const [isSent, setIsSent] = useState(false);
 
   useEffect(() => {
+    // A browser has no such button, and would complain.
+    if (Platform.OS === "web") return;
     const back = BackHandler.addEventListener("hardwareBackPress", () => {
       onBack();
       return true;
