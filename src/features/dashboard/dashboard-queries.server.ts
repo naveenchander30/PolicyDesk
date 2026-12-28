@@ -1,35 +1,29 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { fetchCount } from "@/lib/database";
+import { dayInIndia, monthRange } from "@/lib/dates";
 
 export type DashboardStats = {
-  totalClients: number;
-  totalPolicies: number;
-  pendingPayments: number;
   overduePayments: number;
-  paidPayments: number;
+  pendingPayments: number;
+  paidThisMonth: number;
+  clients: number;
+  activePolicies: number;
 };
 
 export async function getDashboardStats(): Promise<DashboardStats> {
   const supabase = await createServerSupabaseClient();
+  const today = dayInIndia();
+  const month = monthRange(today);
 
-  const [
-    { count: totalClients },
-    { count: totalPolicies },
-    { count: pendingPayments },
-    { count: paidPayments },
-    { count: overduePayments }
-  ] = await Promise.all([
-    supabase.from("clients").select("*", { count: "exact", head: true }),
-    supabase.from("policies").select("*", { count: "exact", head: true }),
-    supabase.from("payments").select("*", { count: "exact", head: true }).eq("status", "pending"),
-    supabase.from("payments").select("*", { count: "exact", head: true }).eq("status", "paid"),
-    supabase.from("payments").select("*", { count: "exact", head: true }).eq("status", "overdue")
+  const rows = (table: string) => supabase.from(table).select("id", { count: "exact", head: true });
+
+  const [overduePayments, pendingPayments, paidThisMonth, clients, activePolicies] = await Promise.all([
+    fetchCount(rows("payments").neq("status", "paid").lt("due_date", today)),
+    fetchCount(rows("payments").neq("status", "paid").or(`due_date.gte.${today},due_date.is.null`)),
+    fetchCount(rows("payments").eq("status", "paid").gte("paid_on", month.start).lt("paid_on", month.nextStart)),
+    fetchCount(rows("clients")),
+    fetchCount(rows("policies").eq("status", "active"))
   ]);
 
-  return {
-    totalClients: totalClients || 0,
-    totalPolicies: totalPolicies || 0,
-    pendingPayments: pendingPayments || 0,
-    overduePayments: overduePayments || 0,
-    paidPayments: paidPayments || 0
-  };
+  return { overduePayments, pendingPayments, paidThisMonth, clients, activePolicies };
 }
