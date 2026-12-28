@@ -14,7 +14,7 @@ import { freeTextUntil, whyNotAllowed } from "@/lib/messages/message-rules";
 import { listPayments } from "@/lib/messages/own-message";
 import { whatsAppNumber } from "@/lib/phone";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { type Connection, fetchConnection } from "@/lib/whatsapp/connection";
+import { type Connection, fetchCheckedConnection } from "@/lib/whatsapp/connection";
 
 const MESSAGES_AT_ONCE = 100;
 
@@ -35,7 +35,7 @@ export default async function ConversationPage({
   if (!talk) notFound();
 
   const [connection, list, history, client, options] = await Promise.all([
-    fetchConnection(await createServerSupabaseClient()),
+    fetchCheckedConnection(await createServerSupabaseClient()),
     fetchConversations(filter),
     fetchMessages(id, messageLimit),
     talk.client_id ? fetchChatClient(talk.client_id, talk.id) : null,

@@ -22,6 +22,10 @@ export type Access = { connection: Connection; accessToken: string };
 
 export const NOT_CONNECTED = "No WhatsApp Business number is connected. Connect one in Settings.";
 
+export const KEY_CHANGED =
+  "The saved access token and app secret cannot be read any more, because the server's secret key has changed. " +
+  "No WhatsApp messages arrive or go out until you enter both again in Settings.";
+
 export async function fetchConnection(supabase: SupabaseClient): Promise<Connection | null> {
   const { data, error } = await supabase
     .from("channel_connections")
@@ -35,7 +39,7 @@ export async function fetchConnection(supabase: SupabaseClient): Promise<Connect
   return data as unknown as Connection | null;
 }
 
-/** The secrets of a connection, or null when there is none with this address. */
+/** The secrets of a connection. Null when there is none with this address, or when they were saved with another server key. */
 export async function openSecrets(supabase: SupabaseClient, webhookId: string) {
   if (!hasServerSecret()) throw new Error(SECRET_KEY_HELP);
   const { data, error } = await supabase
@@ -45,24 +49,32 @@ export async function openSecrets(supabase: SupabaseClient, webhookId: string) {
   if (!data) return null;
 
   const stored = data as { external_id: string; access_token: string; app_secret: string };
-  return {
-    numberId: stored.external_id,
-    accessToken: decrypt(stored.access_token, "token", webhookId),
-    appSecret: decrypt(stored.app_secret, "secret", webhookId)
-  };
+  try {
+    return {
+      numberId: stored.external_id,
+      accessToken: decrypt(stored.access_token, "token", webhookId),
+      appSecret: decrypt(stored.app_secret, "secret", webhookId)
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** The connection as the agent should see it. A changed server key is the first thing to know: nothing works then. */
+export async function fetchCheckedConnection(supabase: SupabaseClient) {
+  const connection = await fetchConnection(supabase);
+  if (!connection) return null;
+  const problem = !hasServerSecret()
+    ? SECRET_KEY_HELP
+    : (await openSecrets(supabase, connection.webhook_id)) ? null : KEY_CHANGED;
+  return problem ? { ...connection, problem, problem_at: null, isUnreadable: true } : { ...connection, isUnreadable: false };
 }
 
 export async function openConnection(supabase: SupabaseClient): Promise<Access | null> {
   const connection = await fetchConnection(supabase);
   if (!connection) return null;
-  const secrets = await openSecrets(supabase, connection.webhook_id).catch((error) => {
-    // Node's message about a failed decryption says nothing to an agent.
-    if (!String(error.message).includes("authenticate")) throw error;
-    return null;
-  });
-  if (!secrets) {
-    throw new Error("The saved WhatsApp access token cannot be read, because the server's secret key has changed. Connect again in Settings.");
-  }
+  const secrets = await openSecrets(supabase, connection.webhook_id);
+  if (!secrets) throw new Error(KEY_CHANGED);
   return { connection, accessToken: secrets.accessToken };
 }
 

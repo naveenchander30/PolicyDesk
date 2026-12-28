@@ -7,7 +7,7 @@ import { useWhatsAppConnection } from "./use-whatsapp-connection";
 
 export type WhatsAppSettingsProps = {
   /** Without the address part that only the webhook fields below need. */
-  connection: Omit<Connection, "webhook_id"> | null;
+  connection: (Omit<Connection, "webhook_id"> & { /** The saved token and secret have to be entered again. */ isUnreadable: boolean }) | null;
   webhook: { address: string; verifyToken: string } | null;
   /** Why this server cannot keep a connection. */
   notPossible: string | null;
@@ -17,6 +17,7 @@ export type WhatsAppSettingsProps = {
 export function WhatsAppSettings({ connection, webhook, notPossible, isDemo }: WhatsAppSettingsProps) {
   const { save, test, disconnect, busy, error, check } = useWhatsAppConnection();
   const [isAsking, setIsAsking] = useState(false);
+  const needsSecrets = !connection || connection.isUnreadable;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,7 +38,7 @@ export function WhatsAppSettings({ connection, webhook, notPossible, isDemo }: W
       {connection && webhook && (
         <>
           <h3>Address for messages</h3>
-          <p>Copy both into your app in Meta&apos;s dashboard, under WhatsApp, Configuration, Webhook. Keep them to yourself.</p>
+          <p>Copy both into your app in Meta&apos;s dashboard, under Use cases, Customize, Configuration. Keep them to yourself.</p>
           <dl className="detail-list settings-facts">
             <dt>Callback URL</dt>
             <dd><code>{webhook.address}</code></dd>
@@ -68,16 +69,25 @@ export function WhatsAppSettings({ connection, webhook, notPossible, isDemo }: W
         </label>
         <label>
           <span>Access token</span>
-          <input name="accessToken" type="password" autoComplete="off" required={!connection} disabled={!!busy} aria-describedby="secrets-hint" />
+          <input name="accessToken" type="password" autoComplete="off" required={needsSecrets} disabled={!!busy} aria-describedby="secrets-hint" />
         </label>
         <label>
           <span>App secret</span>
-          <input name="appSecret" type="password" autoComplete="off" required={!connection} disabled={!!busy} aria-describedby="secrets-hint" />
+          <input name="appSecret" type="password" autoComplete="off" required={needsSecrets} disabled={!!busy} aria-describedby="secrets-hint" />
         </label>
         <p id="secrets-hint" className="field-hint">
-          {connection
-            ? "Both are saved, encrypted, and cannot be shown again. Leave a field empty to keep what is saved."
-            : "Both are saved encrypted and never shown again."}
+          {needsSecrets
+            ? "Both are saved encrypted and never shown again."
+            : "Both are saved, encrypted, and cannot be shown again. Leave a field empty to keep what is saved."}
+        </p>
+        <label>
+          <span>PIN (only for a number that is not registered yet)</span>
+          <input name="pin" type="text" inputMode="numeric" autoComplete="off" pattern="\d{6}" maxLength={6} disabled={!!busy} aria-describedby="pin-hint" />
+        </label>
+        <p id="pin-hint" className="field-hint">
+          A new number has to be registered with WhatsApp, and PolicyDesk does that for you. Choose any 6 digits. They become the
+          number&apos;s two-step verification PIN, and PolicyDesk does not keep them, so write them down. If the number already has
+          such a PIN, enter that one.
         </p>
 
         {error && <p className="field-error" role="alert">{error}</p>}

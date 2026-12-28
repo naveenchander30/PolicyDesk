@@ -12,6 +12,7 @@ import { fetchReminderPlan } from "@/lib/reminders/send-reminders";
 import { linkClient } from "@/features/messages/message.queries";
 import { fetchConversations, fetchMessages } from "@/features/messages/message.queries.server";
 import { addDays, dayInIndia } from "@policydesk/shared/dates";
+import { fetchCheckedConnection } from "@/lib/whatsapp/connection";
 import { verifyToken } from "@/lib/whatsapp/secrets";
 import { APP, ask, connectionForm, startChatApp } from "@/test/chat-app";
 import { DEMO } from "../../../../demo/whatsapp";
@@ -107,6 +108,71 @@ describe("connecting a number", () => {
     vi.stubEnv("POLICYDESK_SECRET_KEY", "");
     expect((await (await connect(ask("POST", connectionForm))).json()).error).toMatch(/POLICYDESK_SECRET_KEY/);
     expect(app.asked).toEqual([]);
+  });
+
+  describe("a number that is not registered yet", () => {
+    const save = async (change: object) => {
+      const response = await connect(ask("POST", { ...connectionForm, ...change }));
+      return { status: response.status, body: await response.json() };
+    };
+    const registrations = () => app.asked.filter((request) => request.endsWith("/register")).length;
+    beforeEach(() => { app.standIn.number.status = "PENDING"; });
+
+    it("is registered with the PIN when it is connected, and only then", async () => {
+      expect((await save({})).body.error).toMatch(/Enter a PIN of 6 digits/);
+      expect((await save({ pin: "12a456" })).body.error).toMatch(/6 digits/);
+      expect(await app.asA("select id from channel_connections")).toEqual([]);
+
+      expect(await save({ pin: "123456" })).toMatchObject({ status: 200, body: { warnings: [] } });
+      expect(app.standIn.number).toEqual({ status: "CONNECTED", pin: "123456" });
+      expect(JSON.stringify(await app.asA("select * from channel_connections"))).not.toContain("123456");
+      // Meta allows only 10 registrations in 72 hours.
+      await save({ pin: "654321" });
+      expect(registrations()).toBe(1);
+    });
+
+    it("needs its old PIN when it has one", async () => {
+      app.standIn.number.pin = "111111";
+      expect(await save({ pin: "123456" })).toMatchObject({ status: 422, body: { error: expect.stringMatching(/not the PIN of the number/) } });
+      expect((await save({ pin: "111111" })).status).toBe(200);
+    });
+
+    it("is pointed out when it loses its registration or gets another status", async () => {
+      app.standIn.number.status = "CONNECTED";
+      await save({});
+      const problem = async () => (await app.asA("select problem from channel_connections"))[0].problem;
+      app.standIn.number.status = "DISCONNECTED";
+      expect((await (await testConnection()).json()).warnings).toEqual([expect.stringMatching(/not registered .* Enter a PIN/)]);
+      expect(await problem()).toMatch(/not registered/);
+      app.standIn.number.status = "RESTRICTED";
+      expect((await save({})).body.warnings).toEqual([expect.stringMatching(/"RESTRICTED" instead of "connected"/)]);
+      expect(await problem()).toMatch(/RESTRICTED/);
+      app.standIn.number.status = "CONNECTED";
+      await testConnection();
+      expect(await problem()).toBeNull();
+    });
+  });
+
+  describe("after the server's secret key was changed", () => {
+    beforeEach(async () => {
+      await setUp();
+      vi.stubEnv("POLICYDESK_SECRET_KEY", Buffer.alloc(32, 9).toString("base64"));
+    });
+
+    it("warns, and works again once both secrets are entered", async () => {
+      expect(await fetchCheckedConnection(app.session)).toMatchObject({ problem: expect.stringMatching(/secret key has changed/), isUnreadable: true });
+      expect((await app.standIn.writeAs({ from: ASHA, text: "Hi" }))!.status).not.toBe(200);
+      expect((await connect(ask("POST", connectionForm))).status).toBe(200);
+      expect(await fetchCheckedConnection(app.session)).toMatchObject({ problem: null, isUnreadable: false });
+      expect((await app.standIn.writeAs({ from: ASHA, text: "Hi" }))!.status).toBe(200);
+    });
+
+    it.each([["accessToken"], ["appSecret"]])("does not save when %s is left empty", async (empty) => {
+      const response = await connect(ask("POST", { ...connectionForm, [empty]: "" }));
+      expect(response.status).toBe(422);
+      expect((await response.json()).error).toMatch(/secret key has changed.*enter both again/);
+      expect(await fetchCheckedConnection(app.session)).toMatchObject({ isUnreadable: true });
+    });
   });
 
   it("keeps saved secrets and the address when only the number is saved again", async () => {

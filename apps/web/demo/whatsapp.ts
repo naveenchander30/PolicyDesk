@@ -57,12 +57,15 @@ type Options = {
   url: string;
   /** The time between "sent", "delivered" and "read". */
   delayMs?: number;
+  /** A new number has to be registered with a PIN before it works. */
+  isNew?: boolean;
   /** How webhooks are delivered. */
   send?: (request: Request) => Promise<Response>;
 };
 
-export function createStandIn({ url, delayMs = 1000, send = fetch }: Options) {
+export function createStandIn({ url, delayMs = 1000, isNew = false, send = fetch }: Options) {
   let webhook = "";
+  const number = { status: isNew ? "PENDING" : "CONNECTED", pin: null as string | null };
   const sent: Sent[] = [];
   const files = new Map<string, { type: string; bytes: Uint8Array }>();
   const lastWrote = new Map<string, number>();
@@ -201,12 +204,20 @@ export function createStandIn({ url, delayMs = 1000, send = fetch }: Options) {
 
     switch (`${request.method} ${path}`) {
       case `GET ${DEMO.accountId}/phone_numbers`:
-        return json({ data: [{ id: DEMO.numberId, verified_name: "Demo Insurance", display_phone_number: DEMO.phone, quality_rating: "GREEN" }] });
+        return json({ data: [{ id: DEMO.numberId, verified_name: "Demo Insurance", display_phone_number: DEMO.phone, quality_rating: "GREEN", status: number.status }] });
       case `POST ${DEMO.accountId}/subscribed_apps`:
         return json({ success: true });
       case `GET ${DEMO.accountId}/message_templates`:
         return json({ data: TEMPLATES });
+      case `POST ${DEMO.numberId}/register`: {
+        const { pin } = await request.json();
+        if (!/^\d{6}$/.test(pin)) return refuse(100, "The parameter pin is not valid.");
+        if (number.pin && pin !== number.pin) return refuse(133005, "Two-step verification PIN mismatch.");
+        Object.assign(number, { pin, status: "CONNECTED" });
+        return json({ success: true });
+      }
       case `POST ${DEMO.numberId}/messages`:
+        if (number.status !== "CONNECTED") return refuse(133010, "Phone number not registered.");
         return acceptMessage(await request.json());
     }
 
@@ -244,7 +255,8 @@ label{display:block;margin:8px 0}input,select{display:block;width:100%;box-sizin
 <p role="status">${escape(notice)}</p>
 <h2>1. Enter this in PolicyDesk, under Settings</h2>
 <ul><li>Phone number ID: <code>${DEMO.numberId}</code></li><li>WhatsApp Business account ID: <code>${DEMO.accountId}</code></li>
-<li>Access token: <code>${DEMO.accessToken}</code></li><li>App secret: <code>${DEMO.appSecret}</code></li></ul>
+<li>Access token: <code>${DEMO.accessToken}</code></li><li>App secret: <code>${DEMO.appSecret}</code></li>
+<li>PIN: any 6 digits. The number is new, so it has to be registered.</li></ul>
 <h2>2. Enter what PolicyDesk then shows</h2>
 <form method="post" action="/webhook">
 <label>Callback URL <input name="address" type="url" required value="${escape(webhook)}"></label>
@@ -281,7 +293,7 @@ label{display:block;margin:8px 0}input,select{display:block;width:100%;box-sizin
     while (running.size > 0) await Promise.all(running);
   }
 
-  return { handle, writeAs, deliver, setWebhook, settled, sent, address: () => webhook };
+  return { handle, writeAs, deliver, setWebhook, settled, sent, number, address: () => webhook };
 }
 
 const escape = (text: string) => text.replace(/[&<>"]/g, (mark) => `&#${mark.charCodeAt(0)};`);
@@ -310,7 +322,7 @@ export async function startStandIn(port: number, options: Omit<Options, "url"> =
 
 // Only when it was started by itself. The tests load this file too.
 if (/demo[\\/]whatsapp\.ts$/.test(process.argv[1] ?? "")) {
-  startStandIn(Number(process.env.PORT ?? 3200)).then(({ url }) => {
+  startStandIn(Number(process.env.PORT ?? 3200), { isNew: true }).then(({ url }) => {
     console.log(`The WhatsApp stand-in is at ${url}. Start PolicyDesk with WHATSAPP_DEMO_URL=${url}`);
   });
 }

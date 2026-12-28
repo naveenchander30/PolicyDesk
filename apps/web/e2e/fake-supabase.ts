@@ -102,7 +102,7 @@ export default async function startFakeSupabase() {
   const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
   let renewalsAnswered = true;
   const { db, api } = await startDatabase();
-  const whatsApp = await startStandIn(FIRST_PORT + 2, { delayMs: 200 });
+  const whatsApp = await startStandIn(FIRST_PORT + 2, { delayMs: 200, isNew: true });
   const user = { id: AGENT.id, aud: "authenticated", role: "authenticated", email: AGENT.email, created_at };
 
   const server = createServer(async (request, response) => {

@@ -51,6 +51,9 @@ test("a number is connected in Settings, and the secrets are never shown again",
 
   await page.getByLabel("Access token").fill(DEMO.accessToken);
   await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByText("This number is not registered with WhatsApp yet")).toBeVisible();
+  await page.getByLabel("PIN").fill("123456");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page.getByText("It works: Demo Insurance")).toBeVisible();
 
   await page.reload();

@@ -2,7 +2,7 @@ import { ConnectionNotice } from "@/features/messages/connection-notice";
 import { ConversationList, readFilter } from "@/features/messages/conversation-list";
 import { fetchConversations } from "@/features/messages/message.queries.server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { fetchConnection } from "@/lib/whatsapp/connection";
+import { fetchCheckedConnection } from "@/lib/whatsapp/connection";
 
 export default async function MessagesPage({
   searchParams
@@ -11,7 +11,7 @@ export default async function MessagesPage({
 }) {
   const filter = readFilter(await searchParams);
   const [connection, list] = await Promise.all([
-    fetchConnection(await createServerSupabaseClient()),
+    fetchCheckedConnection(await createServerSupabaseClient()),
     fetchConversations(filter)
   ]);
 

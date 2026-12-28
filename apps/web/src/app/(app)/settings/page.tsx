@@ -2,12 +2,12 @@ import { headers } from "next/headers";
 import { WhatsAppHelp } from "@/features/settings/whatsapp-help";
 import { WhatsAppSettings } from "@/features/settings/whatsapp-settings";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { fetchConnection } from "@/lib/whatsapp/connection";
+import { fetchCheckedConnection } from "@/lib/whatsapp/connection";
 import { demoUrl } from "@/lib/whatsapp/graph";
 import { hasServerSecret, SECRET_KEY_HELP, verifyToken } from "@/lib/whatsapp/secrets";
 
 export default async function SettingsPage() {
-  const saved = await fetchConnection(await createServerSupabaseClient());
+  const saved = await fetchCheckedConnection(await createServerSupabaseClient());
   const isPossible = hasServerSecret();
 
   return (

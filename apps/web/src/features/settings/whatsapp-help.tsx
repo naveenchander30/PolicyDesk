@@ -17,7 +17,11 @@ export function WhatsAppHelp() {
           Open <Outside href="https://developers.facebook.com/apps">Meta&apos;s app dashboard</Outside>, choose Create App, then
           &quot;Connect with customers through WhatsApp&quot;, and pick or create your business.
         </li>
-        <li>Under API Setup, add your number. Copy the phone number ID and the WhatsApp Business account ID into the form here.</li>
+        <li>
+          In the dashboard open Use cases, then Customize next to &quot;Connect with customers through WhatsApp&quot;, then API
+          Setup. Add your number and verify it with the code you receive. Copy the phone number ID and the WhatsApp Business
+          account ID into the form here.
+        </li>
         <li>
           In <Outside href="https://business.facebook.com/settings/system-users">Business settings, System users</Outside>, add a
           system user and give it full control of your app and your WhatsApp account. Generate a token for the app that does not
@@ -25,10 +29,16 @@ export function WhatsAppHelp() {
           page works for one day only.
         </li>
         <li>In the app dashboard, under App settings, Basic, show the app secret and copy it.</li>
+        <li>
+          Choose a PIN of 6 digits, enter it here and write it down. A new number works only after it is registered with this PIN.
+          Meta has no button for that, so PolicyDesk does it when you connect. If the number already has a two-step verification
+          PIN, enter that one. You can change it in WhatsApp Manager, under Account tools, Phone numbers.
+        </li>
         <li>Press Connect here. PolicyDesk checks everything with Meta before it saves.</li>
         <li>
-          Copy the callback URL and the verify token that then appear here into the dashboard, under WhatsApp, Configuration.
-          Press Verify and save, then subscribe to the field &quot;messages&quot;.
+          Copy the callback URL and the verify token that then appear here into the dashboard, under Use cases,
+          Customize, Configuration. Press Verify and save, then subscribe to the field &quot;messages&quot;. Apps from before
+          December 2025 have it under WhatsApp, Configuration.
         </li>
         <li>Publish the app, so that its mode is Live. Meta holds some deliveries back until then.</li>
         <li>

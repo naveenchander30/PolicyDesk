@@ -106,13 +106,20 @@ export function isMetaId(text: string): boolean {
   return /^\d{5,25}$/.test(text);
 }
 
-export type PhoneNumber = { id: string; verified_name?: string; display_phone_number?: string; quality_rating?: string };
+export type PhoneNumber = {
+  id: string;
+  verified_name?: string;
+  display_phone_number?: string;
+  quality_rating?: string;
+  /** "CONNECTED" when the number can send and receive. */
+  status?: string;
+};
 
-/** The number with this id in this account, with its name and quality. */
+/** The number with this id in this account, with its name, quality and status. */
 export async function readNumber(accessToken: string, accountId: string, numberId: string): Promise<Answer<PhoneNumber>> {
   const answer = await askMeta<{ data: PhoneNumber[] }>(
     accessToken,
-    `${accountId}/phone_numbers?fields=id,verified_name,display_phone_number,quality_rating&limit=100`
+    `${accountId}/phone_numbers?fields=id,verified_name,display_phone_number,quality_rating,status&limit=100`
   );
   if (!answer.ok) return answer;
   const number = answer.data.data?.find(({ id }) => id === numberId);
@@ -124,6 +131,15 @@ export async function readNumber(accessToken: string, accountId: string, numberI
 /** Asks Meta to deliver this account's messages to the app. Without it the address in Meta's dashboard stays silent. */
 export function subscribe(accessToken: string, accountId: string): Promise<Answer<{ success: boolean }>> {
   return askMeta(accessToken, `${accountId}/subscribed_apps`, {});
+}
+
+/**
+ * Makes a new number usable. Meta offers this only here, not in its own screens.
+ * The PIN becomes the number's two-step verification PIN, or has to be that PIN
+ * when there is one. Meta allows 10 tries in 72 hours.
+ */
+export function registerNumber(accessToken: string, numberId: string, pin: string): Promise<Answer<{ success: boolean }>> {
+  return askMeta(accessToken, `${numberId}/register`, { messaging_product: "whatsapp", pin });
 }
 
 export type OutgoingMessage = {

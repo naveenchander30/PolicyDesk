@@ -5,6 +5,9 @@ import { cut } from "@/lib/text";
 
 const TOKEN = "WhatsApp refused the access token. Enter a new one in Settings.";
 const TOO_MANY = "Too many messages were sent in a short time. Try again later.";
+const TOO_MANY_PINS = "A wrong PIN was entered too often. Wait a while before you try again.";
+export const NOT_REGISTERED =
+  "Your number is not registered with WhatsApp yet, so it cannot send or receive. Enter a PIN for it in Settings and save.";
 const TEMPLATE_VALUES = "The template expects other values than were sent. Check it in WhatsApp Manager.";
 
 const REASONS: Record<number, string> = {
@@ -26,8 +29,14 @@ const REASONS: Record<number, string> = {
   131030: "Meta's test number can only write to numbers on its list. Add this one under API Setup.",
   131037: "WhatsApp has not approved the display name of your number yet.",
   131042: "WhatsApp needs a payment method. Add one in Meta Business Suite, under Billing.",
-  131045: "Your number is not registered for the Cloud API yet. Finish its setup in WhatsApp Manager.",
-  133010: "Your number is not registered for the Cloud API yet. Finish its setup in WhatsApp Manager.",
+  131045: NOT_REGISTERED,
+  133010: NOT_REGISTERED,
+  133005: "This is not the PIN of the number. If you do not know it, set a new one in WhatsApp Manager, under Account tools, Phone numbers, Two-step verification.",
+  133006: "This number is not verified yet. Verify it with a text message or a call in WhatsApp Manager, under Account tools, Phone numbers.",
+  133008: TOO_MANY_PINS,
+  133009: TOO_MANY_PINS,
+  133015: "This number was deleted at Meta a moment ago. Wait 5 minutes and try again.",
+  133016: "This number was registered too often in a short time. Meta allows the next try after 72 hours.",
   131047: "More than 24 hours have passed since the client last wrote. Use a template.",
   131049: "WhatsApp held this message back, because the client has had many business messages lately.",
   131050: "The client has turned off this kind of message.",
