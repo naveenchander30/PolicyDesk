@@ -5,7 +5,8 @@ const NOUNS: Record<keyof ImportResult, [one: string, many: string]> = {
   clients: ["client", "clients"],
   policies: ["policy", "policies"],
   payments: ["payment", "payments"],
-  insurance_types: ["insurance type", "insurance types"]
+  insurance_types: ["insurance type", "insurance types"],
+  insurers: ["insurer", "insurers"]
 };
 
 export const KIND_NAMES: Record<ImportKind, string> = { clients: "Clients", policies: "Policies", payments: "Payments" };
@@ -24,7 +25,11 @@ export function addedInWords(added: ImportResult): string {
   return listInWords(kinds.filter((kind) => added[kind] > 0).map((kind) => count(added[kind], NOUNS[kind])));
 }
 
-export const resultOf = ({ adds }: Pick<ImportPreview, "adds">): ImportResult => ({ ...adds, insurance_types: adds.insurance_types.length });
+export const resultOf = ({ adds }: Pick<ImportPreview, "adds">): ImportResult => ({
+  ...adds,
+  insurance_types: adds.insurance_types.length,
+  insurers: adds.insurers.length
+});
 
 const WORK: Record<keyof WorkSince, [one: string, many: string]> = {
   changed_clients: ["client was changed", "clients were changed"],

@@ -3,6 +3,7 @@ import { insuranceLook, type LineColor } from "./insurance-look";
 import { formatRupees } from "./money";
 import { PathWriter } from "./path-writer";
 import { amountOwed, paymentState } from "./payment-status";
+import { fill, TEXTS } from "./texts";
 
 // A rosette is the drawing of one policy, like the engraved pattern on a bond. It has one band for every year that is
 // paid, and an outer ring for the current premium. Everything here returns numbers, path data and words, so that the
@@ -25,6 +26,8 @@ export type PolicyFacts = {
   ring: "paid" | "late" | "upcoming" | "none";
   /** Only above zero when the ring is late. */
   daysLate: number;
+  /** Paid once for the whole policy, so its one band does not stand for a year. */
+  isSingle?: boolean;
 };
 
 export type Stroke = {
@@ -46,12 +49,12 @@ export type Rosette = {
   gap: number;
 };
 
-const INSTALMENTS: Record<string, number> = { yearly: 1, quarterly: 4, monthly: 12 };
+const INSTALMENTS: Record<string, number> = { single: 1, yearly: 1, half_yearly: 2, quarterly: 4, monthly: 12 };
 
 // Two paid payments closer together than this belong to the same instalment, for example when one was paid in two
 // parts. Due dates move a little from year to year, so it is less than the full interval. Without a known frequency only
 // payments a whole year apart count, because anything shorter could turn months into years.
-const DAYS_APART: Record<string, number> = { yearly: 270, quarterly: 68, monthly: 22 };
+const DAYS_APART: Record<string, number> = { yearly: 270, half_yearly: 135, quarterly: 68, monthly: 22 };
 const DAYS_APART_UNKNOWN = 360;
 
 /** The number of full years that recorded payments cover. It never guesses: a payment without any date does not count. */
@@ -91,12 +94,14 @@ export function policyFacts(
   today: string = dayInIndia(),
   current: RecordedPayment | null = currentPayment(payments)
 ): PolicyFacts {
-  const years = yearsPaid(payments, frequency);
-  if (!current) return { years, ring: "none", daysLate: 0 };
+  const isSingle = frequency === "single";
+  const years = isSingle ? Math.min(1, yearsPaid(payments, frequency)) : yearsPaid(payments, frequency);
+  const facts = { years, ...(isSingle && { isSingle }) };
+  if (!current) return { ...facts, ring: "none", daysLate: 0 };
 
   const state = paymentState(current, today);
-  if (state === "overdue") return { years, ring: "late", daysLate: daysBetween(current.due_date!, today) };
-  return { years, ring: state === "paid" ? "paid" : "upcoming", daysLate: 0 };
+  if (state === "overdue") return { ...facts, ring: "late", daysLate: daysBetween(current.due_date!, today) };
+  return { ...facts, ring: state === "paid" ? "paid" : "upcoming", daysLate: 0 };
 }
 
 const RING_RADIUS = 88;
@@ -194,10 +199,11 @@ const count = (number: number, noun: string) => `${number} ${noun}${number === 1
 
 /** "6 days late", or "Due 4 Jan 2027" while it is not. */
 export function dueInWords(dueDate: string | null | undefined, today: string = dayInIndia()): string {
-  if (!dueDate) return "No due date";
+  const texts = TEXTS.rosette;
+  if (!dueDate) return texts.noDueDate;
   const days = daysBetween(dueDate, today);
-  if (days > 0) return `${count(days, "day")} late`;
-  return days === 0 ? "Due today" : `Due ${formatDate(dueDate)}`;
+  if (days > 0) return days === 1 ? texts.oneDayLate : fill(texts.daysLate, { days });
+  return days === 0 ? texts.dueToday : fill(texts.due, { day: formatDate(dueDate) });
 }
 
 /** The same as the drawing says, in words: for people who cannot see it, and as the line under a large one. */
@@ -206,12 +212,20 @@ export function rosetteInWords(
   current: RecordedPayment | null,
   today: string = dayInIndia()
 ): { years: string; ring: string } {
-  const years = facts.years === 0 ? "No full year paid yet." : `${count(facts.years, "year")} paid, one band each.`;
-  if (!current || facts.ring === "none") return { years, ring: "No payments recorded." };
+  const texts = TEXTS.rosette;
+  const years = yearsInWords(facts);
+  if (!current || facts.ring === "none") return { years, ring: texts.noPayments };
   if (facts.ring === "paid") {
-    return { years, ring: `The outer ring is closed: ${formatRupees(current.amount_paid || current.amount_due)} is paid.` };
+    return { years, ring: fill(texts.closed, { amount: formatRupees(current.amount_paid || current.amount_due) }) };
   }
   const when = dueInWords(current.due_date, today);
-  const amount = current.amount_due ? formatRupees(amountOwed(current)) : "a payment without an amount";
-  return { years, ring: `The open ring is ${amount}, ${when.charAt(0).toLowerCase()}${when.slice(1)}.` };
+  const amount = current.amount_due ? formatRupees(amountOwed(current)) : texts.noAmount;
+  return { years, ring: fill(texts.open, { amount, when: when.charAt(0).toLowerCase() + when.slice(1) }) };
+}
+
+function yearsInWords({ years, isSingle }: PolicyFacts): string {
+  const texts = TEXTS.rosette;
+  if (isSingle) return years > 0 ? texts.singlePaid : texts.single;
+  if (years === 0) return texts.noYear;
+  return years === 1 ? texts.oneYear : fill(texts.years, { years });
 }

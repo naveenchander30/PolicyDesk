@@ -40,6 +40,12 @@ describe("yearsPaid", () => {
     expect(yearsPaid([paid("2025-12-01"), paid("2026-01-15")], "yearly")).toBe(1);
   });
 
+  it("counts two half-yearly premiums as a year, and one paid in two parts only once", () => {
+    const paid = (...days: string[]) => days.map((due_date) => ({ status: "paid", due_date }));
+    expect(yearsPaid(paid("2025-01-05", "2025-07-05", "2026-01-05", "2026-07-05"), "half_yearly")).toBe(2);
+    expect(yearsPaid(paid("2025-01-05", "2025-02-05", "2025-07-05"), "half_yearly")).toBe(1);
+  });
+
   it("does not turn months into years when nobody noted the frequency", () => {
     expect(yearsPaid(every(30, 12), null)).toBe(1);
     expect(yearsPaid([paid("2024-01-01"), paid("2025-01-01"), paid("2026-01-01")], null)).toBe(3);
@@ -139,6 +145,12 @@ describe("rosette", () => {
 });
 
 describe("in words", () => {
+  it("does not speak of years when there is only one premium", () => {
+    const paid = { status: "paid", due_date: "2020-01-05", amount_due: 500000 };
+    expect(rosetteInWords(policyFacts([paid], "single"), paid).years).toBe("One premium, paid for the whole policy.");
+    expect(rosetteInWords(policyFacts([], "single"), null).years).toBe("One premium for the whole policy.");
+  });
+
   it("says when a payment is due", () => {
     expect(dueInWords("2026-12-22", TODAY)).toBe("6 days late");
     expect(dueInWords("2026-12-27", TODAY)).toBe("1 day late");

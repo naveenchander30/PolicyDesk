@@ -1,6 +1,7 @@
 import { dayInIndia, daysBetween, formatDay } from "./dates";
 import { formatRupees } from "./money";
 import { PathWriter } from "./path-writer";
+import { fill, TEXTS } from "./texts";
 
 // The ribbon is a band of fine lines that runs through the days. Where money falls due it swells, and its width is the
 // amount. Late money lies to the left of today. As with the rosette, this returns path data and words only.
@@ -146,21 +147,23 @@ function labels(visible: { day: string; amount: number; offset: number }[], { fr
 
 /** The ribbon in words. `days` are the same days that it is drawn from. */
 export function ribbonInWords(days: DayTotal[], today: string = dayInIndia()): string {
+  const texts = TEXTS.ribbon;
   const withMoney = days.filter(({ amount }) => amount > 0);
-  if (withMoney.length === 0) return "Money due by day. Nothing is due.";
+  if (withMoney.length === 0) return texts.nothing;
 
-  const describe = (part: DayTotal[], name: string) => {
-    if (part.length === 0) return `Nothing is ${name}.`;
+  const describe = (part: DayTotal[], when: string) => {
+    if (part.length === 0) return fill(texts.none, { when });
     const sum = part.reduce((total, { amount }) => total + amount, 0);
     const largest = part.reduce((most, day) => (day.amount > most.amount ? day : most));
-    const on = part.length === 1 ? `on ${formatDay(largest.day)}` : `on ${part.length} days, most of it on ${formatDay(largest.day)} (${formatRupees(largest.amount)})`;
-    return `${formatRupees(sum)} is ${name}, due ${on}.`;
+    return fill(part.length === 1 ? texts.oneDay : texts.severalDays, {
+      amount: formatRupees(sum), when, days: part.length, day: formatDay(largest.day), most: formatRupees(largest.amount)
+    });
   };
 
   return [
-    "Money due by day.",
-    describe(withMoney.filter(({ day }) => day < today), "late"),
-    describe(withMoney.filter(({ day }) => day >= today), "coming up")
+    texts.title,
+    describe(withMoney.filter(({ day }) => day < today), texts.late),
+    describe(withMoney.filter(({ day }) => day >= today), texts.ahead)
   ].join(" ");
 }
 

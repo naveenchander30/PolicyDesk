@@ -57,7 +57,10 @@ export function ImportDesk({ isNew, children }: ImportDeskProps) {
 
   const sheetsOpen = preview.sheets.filter(({ kind, missing }, i) => kind === null || missing.length > 0 || current.openFields(i).length > 0).length;
   const problems = preview.rows.filter(({ status }) => status === "problem").length;
-  const { insurance_types: newTypes } = preview.adds;
+  const names = [
+    { what: "insurance types", list: preview.adds.insurance_types },
+    { what: "insurers", list: preview.adds.insurers }
+  ].filter(({ list }) => list.length > 0);
   const adds = addedInWords(resultOf(preview));
 
   return (
@@ -83,11 +86,11 @@ export function ImportDesk({ isNew, children }: ImportDeskProps) {
       <ImportRows preview={preview} leaveOut={leaveOut} disabled={busy !== null} onLeaveOut={current.changeLeaveOut} />
 
       <div className="import-confirm">
-        {newTypes.length > 0 && (
-          <p>
-            New insurance types: <b>{listInWords(newTypes)}</b>. {newTypes.length > 1 && "If two of them mean the same, correct the file first."}
+        {names.map(({ what, list }) => (
+          <p key={what}>
+            New {what}: <b>{listInWords(list)}</b>. {list.length > 1 && "If two of them mean the same, correct the file first."}
           </p>
-        )}
+        ))}
         {error && <p className="field-error" role="alert">{error}</p>}
         <p role="status">
           {busy === "reading"

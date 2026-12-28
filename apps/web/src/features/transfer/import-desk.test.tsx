@@ -69,7 +69,7 @@ describe("ImportDesk", () => {
     // What else the page has makes room for the check.
     expect(screen.queryByText("Earlier")).not.toBeInTheDocument();
 
-    answers = [() => Response.json({ added: { insurance_types: 1, clients: 1, policies: 1, payments: 0 } })];
+    answers = [() => Response.json({ added: { insurers: 0, insurance_types: 1, clients: 1, policies: 1, payments: 0 } })];
     await press("Add 1 client, 1 policy and 1 insurance type");
     expect(await screen.findByText("Added 1 client, 1 policy and 1 insurance type from book.csv.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "See Today" })).toHaveAttribute("href", "/today");
@@ -146,7 +146,7 @@ describe("ImportDesk", () => {
     answers = [
       () => { throw new TypeError("Failed to fetch"); },
       () => Response.json({ error: "Something changed since the preview.", preview: { ...lastPreview!, fingerprint: "new" } }, { status: 409 }),
-      () => Response.json({ added: { insurance_types: 0, clients: 1, policies: 1, payments: 0 } })
+      () => Response.json({ added: { insurers: 0, insurance_types: 0, clients: 1, policies: 1, payments: 0 } })
     ];
     const lastPreview: ImportPreview = await previewImport(emptyBook, new TextEncoder().encode([HEADINGS, GOOD].join("\n")), {});
 
@@ -176,7 +176,7 @@ describe("ImportDesk", () => {
     await choose(HEADINGS, GOOD);
     const lost = { changed_clients: 0, changed_policies: 0, changed_payments: 2, added_policies: 0, added_payments: 1, reminders: 0, permissions: 0 };
     answers = [
-      () => Response.json({ added: { insurance_types: 0, clients: 1, policies: 0, payments: 0 } }),
+      () => Response.json({ added: { insurers: 0, insurance_types: 0, clients: 1, policies: 0, payments: 0 } }),
       () => Response.json({ error: "You have worked with these records since.", lost }, { status: 409 }),
       () => new Response(null, { status: 204 })
     ];
@@ -192,7 +192,7 @@ describe("ImportDesk", () => {
 
 describe("the words of an import", () => {
   it("leaves out what is zero, and counts like people do", () => {
-    expect(addedInWords({ clients: 1200, policies: 0, payments: 1, insurance_types: 0 })).toBe("1,200 clients and 1 payment");
+    expect(addedInWords({ clients: 1200, policies: 0, payments: 1, insurance_types: 0, insurers: 0 })).toBe("1,200 clients and 1 payment");
     expect(workInWords({ changed_clients: 1 } as never)).toEqual(["1 client was changed"]);
   });
 

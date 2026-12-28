@@ -14,6 +14,31 @@ export const TEXTS = {
     unknown: "Something went wrong. Please try again.",
     offline: "Could not reach the server. Check your connection and try again."
   },
+  rosette: {
+    noDueDate: "No due date",
+    oneDayLate: "1 day late",
+    daysLate: "{days} days late",
+    dueToday: "Due today",
+    due: "Due {day}",
+    noYear: "No full year paid yet.",
+    oneYear: "1 year paid, one band each.",
+    years: "{years} years paid, one band each.",
+    single: "One premium for the whole policy.",
+    singlePaid: "One premium, paid for the whole policy.",
+    noPayments: "No payments recorded.",
+    closed: "The outer ring is closed: {amount} is paid.",
+    open: "The open ring is {amount}, {when}.",
+    noAmount: "a payment without an amount"
+  },
+  ribbon: {
+    title: "Money due by day.",
+    nothing: "Money due by day. Nothing is due.",
+    late: "late",
+    ahead: "coming up",
+    none: "Nothing is {when}.",
+    oneDay: "{amount} is {when}, due on {day}.",
+    severalDays: "{amount} is {when}, due on {days} days, most of it on {day} ({most})."
+  },
   payment: {
     amountMissing: "Enter the amount that is due.",
     dueDateMissing: "Enter the day it is due.",
