@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDataApi, uuid } from "@/test/fake-data-api";
 import { getDashboardStats } from "./dashboard-queries.server";
-import { DashboardWidgets } from "./dashboard-widgets";
+import { Figures } from "./figures";
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
 
@@ -62,18 +62,18 @@ describe("dashboard", () => {
 
   it("shows the figures in order, each leading to its list", () => {
     render(
-      <DashboardWidgets
+      <Figures
         stats={{ overduePayments: 2, pendingPayments: 3, paidThisMonth: 4, clients: 5, activePolicies: 6 }}
       />
     );
 
     const cards = screen.getAllByRole("link").slice(0, 5);
     expect(cards.map((card) => [card.textContent, card.getAttribute("href")])).toEqual([
-      ["⚠️Overdue payments2", "/payments?view=overdue"],
-      ["⏳Pending payments3", "/payments"],
-      ["✅Paid this month4", "/payments?view=paid"],
-      ["👥Clients5", "/clients"],
-      ["📄Active policies6", "/policies"]
+      ["Overdue payments 2", "/payments?view=overdue"],
+      ["Pending payments 3", "/payments"],
+      ["Paid this month 4", "/payments?view=paid"],
+      ["Clients 5", "/clients"],
+      ["Active policies 6", "/policies"]
     ]);
     expect(screen.queryByText(/since last month/i)).not.toBeInTheDocument();
   });

@@ -1,21 +1,101 @@
-import { Suspense } from "react";
-import { DashboardWidgets } from "@/features/dashboard/dashboard-widgets";
+import Link from "next/link";
+import { Suspense, type CSSProperties } from "react";
+import { formatDay } from "@policydesk/shared/dates";
+import { formatRupees } from "@policydesk/shared/money";
 import { getDashboardStats } from "@/features/dashboard/dashboard-queries.server";
+import { Figures } from "@/features/dashboard/figures";
+import { RibbonChart } from "@/features/dashboard/ribbon-chart";
+import { TodayBoard } from "@/features/dashboard/today-board";
+import { getToday, type Today } from "@/features/dashboard/today-queries.server";
 import { ReminderCard } from "@/features/reminders/reminder-card";
 
-export default async function DashboardPage() {
-  const stats = await getDashboardStats();
+export default async function TodayPage() {
+  const [stats, today] = await Promise.all([getDashboardStats(), getToday()]);
+  const isNew = stats.clients === 0;
 
   return (
-    <div>
-      <div className="dashboard-header">
-        <h1>Dashboard</h1>
-        <p>Real-time agency metrics and payment actions.</p>
-      </div>
-      <DashboardWidgets stats={stats} />
-      <Suspense fallback={null}>
-        <ReminderCard />
-      </Suspense>
+    <div className="today">
+      <section className="stage today-stage">
+        {isNew ? <NewHeadline /> : <Headline today={today} />}
+        <RibbonChart {...today.ribbon} today={today.today} />
+      </section>
+
+      {isNew ? (
+        <FirstSteps />
+      ) : (
+        <>
+          <Figures stats={stats} />
+          <TodayBoard groups={today.groups} today={today.today}>
+            <Suspense fallback={null}>
+              <ReminderCard />
+            </Suspense>
+          </TodayBoard>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Headline({ today: { groups, lateClients, weekEnd } }: { today: Today }) {
+  const late = groups.find(({ key }) => key === "late");
+  const week = groups.find(({ key }) => key === "week");
+  const amount = late && formatRupees(late.owed);
+
+  return (
+    <div className="today-headline">
+      {late ? (
+        // The length lets a very large sum shrink to fit the screen.
+        <h1 style={{ "--letters": amount!.length + 5 } as CSSProperties}>
+          {amount} <em className="is-late">late</em>
+        </h1>
+      ) : (
+        <h1 style={{ "--letters": 12 } as CSSProperties}>
+          Nothing <em>late</em>
+        </h1>
+      )}
+      <p>
+        {late && <>from {lateClients === 1 ? "1 client" : `${lateClients.toLocaleString("en-IN")} clients`}.<br /></>}
+        {week ? (
+          <><b>{formatRupees(week.owed)}</b> {late ? "more " : "due "}by {formatDay(weekEnd)}.</>
+        ) : (
+          <>Nothing {late ? "more " : ""}is due by {formatDay(weekEnd)}.</>
+        )}
+      </p>
+    </div>
+  );
+}
+
+function NewHeadline() {
+  return (
+    <div className="today-headline">
+      <h1 style={{ "--letters": 14 } as CSSProperties}>
+        No clients <em>yet</em>
+      </h1>
+      <p>This line swells on the days<br />when money is due.</p>
+    </div>
+  );
+}
+
+function FirstSteps() {
+  return (
+    <div className="first-steps">
+      <h2>Three steps to begin</h2>
+      <ol>
+        <li>
+          <b>Name what you sell</b>
+          <p>Insurance types such as Motor, Health or Life. Every type gets its own pattern.</p>
+          <Link href="/insurance-types/new" className="button button-secondary">Add insurance type</Link>
+        </li>
+        <li>
+          <b>Add a client</b>
+          <p>A name and a phone number are enough.</p>
+          <Link href="/clients/new" className="button">Add client</Link>
+        </li>
+        <li>
+          <b>Add their policy and its next payment</b>
+          <p>Both are added from the client&apos;s page. The payment then appears here, on the day it is due.</p>
+        </li>
+      </ol>
     </div>
   );
 }
