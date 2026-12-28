@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { dayInIndia } from "@policydesk/shared/dates";
+import { policyFacts } from "@policydesk/shared/rosette";
 import { fetchRows } from "@/features/fetch-rows";
 import { insertOnce } from "@/features/insert-once";
 import { Payment, PaymentInput, PaymentWithPolicy } from "./payment.types";
@@ -38,21 +39,37 @@ export function createPayment(id: string, input: PaymentInput, signal: AbortSign
   return insertOnce("payments", { id, ...input }, signal);
 }
 
+type History = {
+  frequency: string | null;
+  insurance_types: { name: string };
+  payments: Pick<Payment, "id" | "status" | "due_date" | "paid_on">[];
+};
+
 /**
- * Returns the date it recorded, or null when the payment was already marked as paid, for example in the
- * web app. Nothing is changed then.
+ * Returns the date it recorded and how the policy stands now, or null when the payment was already marked as
+ * paid, for example in the web app. Nothing is changed then.
  */
-export async function markPaymentAsPaid({ id, amount_due }: Payment, signal: AbortSignal): Promise<string | null> {
+export async function markPaymentAsPaid(payment: Payment, signal: AbortSignal) {
   const paidOn = dayInIndia();
   const { data, error } = await supabase
     .from("payments")
-    .update({ status: "paid", amount_paid: amount_due, paid_on: paidOn })
-    .eq("id", id)
+    .update({ status: "paid", amount_paid: payment.amount_due, paid_on: paidOn })
+    .eq("id", payment.id)
     .eq("status", "pending")
-    .select("id")
+    .select("id, policies(frequency, insurance_types(name), payments(id, status, due_date, paid_on))")
     .abortSignal(signal);
   if (error) throw error;
-  return data.length > 0 ? paidOn : null;
+  if (data.length === 0) return null;
+
+  const { frequency, insurance_types, payments } = data[0].policies as unknown as History;
+  // The answer shows the other payments as they were before this change, and so also this one.
+  const others = payments.filter(({ id }) => id !== payment.id);
+  const paid = { ...payment, status: "paid", paid_on: paidOn };
+  return {
+    paidOn,
+    facts: policyFacts([...others, paid], frequency, paidOn, paid),
+    typeName: insurance_types.name,
+  };
 }
 
 /**

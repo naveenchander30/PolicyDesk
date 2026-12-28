@@ -1,29 +1,30 @@
-import { useState } from "react";
-import { Snackbar } from "react-native-paper";
+import { useCallback, useState } from "react";
 import { ALREADY_PAID, errorMessage } from "@policydesk/shared/errors";
 import { formatRupees } from "@policydesk/shared/money";
 import { withinLimit } from "@/lib/within-limit";
 import { markPaymentAsPaid, undoMarkAsPaid } from "./payment.queries";
+import { NoticeBar } from "./notice-bar";
+import { PaidScreen, type PaidMoment } from "./paid-screen";
 import { Payment } from "./payment.types";
 
-type Notice = { text: string; undo?: () => void };
+type Notice = { text: string; undo?: () => void; moment?: PaidMoment };
 
 /** Without an answer from the database, a change may have been saved all the same. */
 const wasRefused = (error: unknown) => Boolean((error as { code?: string }).code);
 
 /**
  * Marks payments as paid, one at a time, and offers to undo it. `reload` brings the screen up to date;
- * `snackbar` says how it went and belongs at the bottom of the screen.
+ * `notice` says how it went and belongs at the end of the screen.
  */
 export function useMarkPaid(reload: () => Promise<void>) {
   const [savingId, setSavingId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [current, setCurrent] = useState<Notice | null>(null);
 
   /** `change` saves something and returns what to say about it. */
   async function save(id: string, change: () => Promise<Notice>) {
     setSavingId(id);
-    setNotice(null);
-    setNotice(await change());
+    setCurrent(null);
+    setCurrent(await change());
     await reload();
     setSavingId(null);
   }
@@ -33,9 +34,14 @@ export function useMarkPaid(reload: () => Promise<void>) {
 
     save(payment.id, async () => {
       try {
-        const paidOn = await withinLimit((signal) => markPaymentAsPaid(payment, signal));
-        if (!paidOn) return { text: ALREADY_PAID };
-        return { text: `Marked ${what} as paid.`, undo: () => undoPaid(payment, what, paidOn) };
+        const saved = await withinLimit((signal) => markPaymentAsPaid(payment, signal));
+        if (!saved) return { text: ALREADY_PAID };
+        const { paidOn, facts, typeName } = saved;
+        return {
+          text: `Marked ${what} as paid.`,
+          undo: () => undoPaid(payment, what, paidOn),
+          moment: { what, facts, typeName },
+        };
       } catch (error) {
         const text = wasRefused(error)
           ? `Could not mark ${what} as paid. ${errorMessage(error)}`
@@ -60,16 +66,17 @@ export function useMarkPaid(reload: () => Promise<void>) {
     });
   }
 
-  const snackbar = notice ? (
-    <Snackbar
-      visible
-      duration={8000}
-      onDismiss={() => setNotice(null)}
-      action={notice.undo ? { label: "Undo", onPress: notice.undo } : undefined}
-    >
-      {notice.text}
-    </Snackbar>
+  const close = useCallback(() => setCurrent(null), []);
+  const endMoment = useCallback(() => setCurrent((notice) => notice && { ...notice, moment: undefined }), []);
+
+  const notice = current ? (
+    <>
+      <NoticeBar text={current.text} undo={current.undo} isCovered={Boolean(current.moment)} onClose={close} />
+      {current.moment && current.undo ? (
+        <PaidScreen {...current.moment} onUndo={current.undo} onDone={endMoment} />
+      ) : null}
+    </>
   ) : null;
 
-  return { savingId, markPaid, snackbar };
+  return { savingId, markPaid, notice };
 }

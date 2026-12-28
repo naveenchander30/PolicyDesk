@@ -16,6 +16,7 @@ const policy = (id: string, client: string, number: string | null) => ({
 
 async function openForm() {
   await openApp();
+  await press("Add");
   await press("Record Payment");
 }
 
@@ -32,6 +33,7 @@ describe("payment form", () => {
   useTestApp();
 
   beforeEach(() => {
+    tables.clients = [{ id: "c1", name: "Asha" }, { id: "c2", name: "Ravi" }];
     tables.policies = [policy("p1", "Asha", "POL-1"), policy("p2", "Asha", "POL-2"), policy("p3", "Ravi", null)];
   });
 
@@ -147,6 +149,7 @@ describe("payment form", () => {
   it("gives every new form its own payment", async () => {
     await openApp();
     for (let i = 0; i < 2; i++) {
+      await press("Add");
       await press("Record Payment");
       await press(/^Policy: /);
       await press("Asha - Motor POL-1");
@@ -160,6 +163,7 @@ describe("payment form", () => {
   it("says so when the policies cannot be loaded", async () => {
     await openApp();
     breakDown("GET policies");
+    await press("Add");
     await press("Record Payment");
     expect(screen.getByText("The database is being repaired.")).toBeTruthy();
     expect(screen.queryByText("There are no policies yet. Add the policy first.")).toBeNull();
