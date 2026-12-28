@@ -22,6 +22,13 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
+/** Whether a text is a real day written as "YYYY-MM-DD". "2026-02-30" is not. */
+export function isDay(text: unknown): text is string {
+  if (typeof text !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const date = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
+}
+
 /** The first day of the month that contains `day`, and of the month after it. */
 export function monthRange(day: string): { start: string; nextStart: string } {
   const start = `${day.slice(0, 7)}-01`;
