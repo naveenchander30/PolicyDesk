@@ -1,13 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { AuthScreen } from "./auth-screen";
 
-jest.mock("@/lib/supabase", () => ({
-  supabase: {
-    auth: {
-      signInWithPassword: jest.fn().mockResolvedValue({ error: null }),
-    },
-  },
-}));
+jest.mock("@/lib/supabase", () => ({ supabase: {} }));
 
 describe("AuthScreen", () => {
   it("renders login controls", () => {
@@ -15,8 +9,15 @@ describe("AuthScreen", () => {
 
     expect(screen.getByRole("header", { name: "Log in" })).toBeTruthy();
     expect(screen.getByLabelText("Email")).toBeTruthy();
-    expect(screen.getByLabelText("Password")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Log in" })).toBeTruthy();
+    expect(screen.getByText(/forgot your password\? Contact your agency admin/)).toBeTruthy();
+  });
+
+  it("lets the phone fill in a saved password", () => {
+    render(<AuthScreen />);
+
+    expect(screen.getByLabelText("Password")).toHaveProp("autoComplete", "current-password");
+    expect(screen.getByLabelText("Password")).toHaveProp("textContentType", "password");
   });
 
   it("shows validation messages when submitted empty", () => {

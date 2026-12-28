@@ -1,35 +1,41 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
-  Alert,
+  KeyboardAvoidingView,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
 import { useTheme } from "react-native-paper";
+import { errorMessage } from "@/lib/errors";
 import { supabase } from "@/lib/supabase";
 
-type ValidationErrors = {
+type FormErrors = {
   email?: string;
   password?: string;
+  submit?: string;
 };
 
 export function AuthScreen() {
   const theme = useTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState<ValidationErrors>({});
+  const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const passwordInput = useRef<TextInput>(null);
 
   async function handleSubmit() {
-    const nextErrors: ValidationErrors = {};
+    if (submitting) return;
+
+    const nextErrors: FormErrors = {};
 
     if (!email.trim()) {
       nextErrors.email = "Email is required.";
     }
 
-    if (!password.trim()) {
+    if (!password) {
       nextErrors.password = "Password is required.";
     }
 
@@ -39,70 +45,95 @@ export function AuthScreen() {
 
     setSubmitting(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
 
       if (error) {
-        Alert.alert("Error", error.message);
+        setErrors({ submit: errorMessage(error) });
       }
-    } catch (err) {
-      Alert.alert("Error", (err as Error).message);
+    } catch (error) {
+      setErrors({ submit: errorMessage(error) });
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      <View style={[styles.panel, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
-        <Text style={[styles.eyebrow, { color: theme.colors.primary }]}>PolicyDesk</Text>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.colors.onSurface }]}>
-          Log in
-        </Text>
-        <Text style={[styles.body, { color: theme.colors.onSurfaceVariant }]}>Access your client book and payment dashboard.</Text>
-
-        <Text style={[styles.label, { color: theme.colors.onSurface }]}>Email</Text>
-        <TextInput
-          accessibilityLabel="Email"
-          autoCapitalize="none"
-          inputMode="email"
-          onChangeText={setEmail}
-          style={[styles.input, { borderColor: theme.colors.outlineVariant, color: theme.colors.onSurface, backgroundColor: theme.colors.elevation.level0 }]}
-          value={email}
-          placeholderTextColor={theme.colors.outline}
-        />
-        {errors.email ? <Text style={[styles.error, { color: theme.colors.error }]}>{errors.email}</Text> : null}
-
-        <Text style={[styles.label, { color: theme.colors.onSurface }]}>Password</Text>
-        <TextInput
-          accessibilityLabel="Password"
-          onChangeText={setPassword}
-          secureTextEntry
-          style={[styles.input, { borderColor: theme.colors.outlineVariant, color: theme.colors.onSurface, backgroundColor: theme.colors.elevation.level0 }]}
-          value={password}
-          placeholderTextColor={theme.colors.outline}
-        />
-        {errors.password ? (
-          <Text style={[styles.error, { color: theme.colors.error }]}>{errors.password}</Text>
-        ) : null}
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={handleSubmit}
-          disabled={submitting}
-          style={[styles.button, { backgroundColor: theme.colors.primary }, submitting && styles.buttonDisabled]}
-        >
-          <Text style={[styles.buttonText, { color: theme.colors.onPrimary }]}>
-            {submitting ? "Please wait…" : "Log in"}
+    <KeyboardAvoidingView behavior="padding" style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={[styles.panel, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}>
+          <Text style={[styles.eyebrow, { color: theme.colors.primary }]}>PolicyDesk</Text>
+          <Text accessibilityRole="header" style={[styles.title, { color: theme.colors.onSurface }]}>
+            Log in
           </Text>
-        </Pressable>
-      </View>
-    </View>
+          <Text style={[styles.body, { color: theme.colors.onSurfaceVariant }]}>Access your client book and payment dashboard.</Text>
+
+          <Text style={[styles.label, { color: theme.colors.onSurface }]}>Email</Text>
+          <TextInput
+            accessibilityLabel="Email"
+            autoCapitalize="none"
+            autoComplete="username"
+            autoCorrect={false}
+            inputMode="email"
+            onChangeText={setEmail}
+            onSubmitEditing={() => passwordInput.current?.focus()}
+            returnKeyType="next"
+            style={[styles.input, { borderColor: theme.colors.outlineVariant, color: theme.colors.onSurface, backgroundColor: theme.colors.elevation.level0 }]}
+            submitBehavior="submit"
+            textContentType="username"
+            value={email}
+          />
+          {errors.email ? <Text style={[styles.error, { color: theme.colors.error }]}>{errors.email}</Text> : null}
+
+          <Text style={[styles.label, { color: theme.colors.onSurface }]}>Password</Text>
+          <TextInput
+            ref={passwordInput}
+            accessibilityLabel="Password"
+            autoCapitalize="none"
+            autoComplete="current-password"
+            onChangeText={setPassword}
+            onSubmitEditing={handleSubmit}
+            returnKeyType="go"
+            secureTextEntry
+            style={[styles.input, { borderColor: theme.colors.outlineVariant, color: theme.colors.onSurface, backgroundColor: theme.colors.elevation.level0 }]}
+            textContentType="password"
+            value={password}
+          />
+          {errors.password ? (
+            <Text style={[styles.error, { color: theme.colors.error }]}>{errors.password}</Text>
+          ) : null}
+
+          {errors.submit ? (
+            <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={[styles.error, { color: theme.colors.error }]}>
+              {errors.submit}
+            </Text>
+          ) : null}
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleSubmit}
+            disabled={submitting}
+            style={[styles.button, { backgroundColor: theme.colors.primary }, submitting && styles.buttonDisabled]}
+          >
+            <Text style={[styles.buttonText, { color: theme.colors.onPrimary }]}>
+              {submitting ? "Please wait…" : "Log in"}
+            </Text>
+          </Pressable>
+
+          <Text style={[styles.help, { color: theme.colors.onSurfaceVariant }]}>
+            No account, or forgot your password? Contact your agency admin.
+          </Text>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  content: {
+    flexGrow: 1,
     justifyContent: "center",
     padding: 20,
   },
@@ -152,5 +183,9 @@ const styles = StyleSheet.create({
   buttonText: {
     fontWeight: "700",
     fontSize: 15,
+  },
+  help: {
+    fontSize: 13,
+    lineHeight: 18,
   },
 });
