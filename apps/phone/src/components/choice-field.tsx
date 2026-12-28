@@ -86,7 +86,7 @@ function ChoiceList({ title, choices, onChoose, onClose }: ListProps) {
           <Text variant="heading" accessibilityRole="header" style={styles.title}>{title}</Text>
           <Button title="Close" onPress={onClose} isQuiet />
         </View>
-        <SearchField placeholder="Search" value={search} onChange={setSearch} />
+        <SearchField label="Search" placeholder="Search" value={search} onChange={setSearch} />
         <FlatList
           data={matches}
           keyExtractor={(choice) => choice.id}

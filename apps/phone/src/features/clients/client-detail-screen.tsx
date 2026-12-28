@@ -18,6 +18,7 @@ import { dueInWords } from "@policydesk/shared/rosette";
 import { COLUMN, EDGE, useColors } from "@/theme";
 import { fetchClient } from "./client.queries";
 import { ClientWithPolicies } from "./client.types";
+import { PhoneNumber } from "./phone-number";
 
 type ClientPolicy = ClientWithPolicies["policies"][number];
 
@@ -67,7 +68,7 @@ function ClientFacts({ client }: { client: ClientWithPolicies }) {
       <Text variant="title" accessibilityRole="header">{client.name}</Text>
       {late.length > 0 ? <Text variant="subheading" color="lateText">{owed(late)} late</Text> : null}
       <View style={styles.facts}>
-        <Fact label="Phone" value={client.phone} />
+        <PhoneNumber phone={client.phone} client={client.name} />
         <Text selectable color={client.email ? "text" : "dim"}>{client.email ?? "No email"}</Text>
         {client.notes ? <Fact label="Notes" value={client.notes} /> : null}
       </View>

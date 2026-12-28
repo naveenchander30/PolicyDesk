@@ -49,7 +49,7 @@ describe("moving between screens", () => {
 
     await goBack();
     expect(screen.queryByText("Phone: 98765 43210")).toBeNull();
-    expect(screen.getByPlaceholderText("Search clients")).toBeTruthy();
+    expect(screen.getByLabelText("Search clients")).toBeTruthy();
   });
 
   it("closes a form that is saved while the agent is in another tab", async () => {

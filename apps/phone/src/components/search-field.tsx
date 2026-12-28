@@ -3,9 +3,9 @@ import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { COLUMN, EDGE, FONTS, useColors } from "@/theme";
 import { Icon } from "./icon";
 
-type Props = { placeholder: string; value: string; onChange: (text: string) => void };
+type Props = { label: string; placeholder: string; value: string; onChange: (text: string) => void };
 
-export function SearchField({ placeholder, value, onChange }: Props) {
+export function SearchField({ label, placeholder, value, onChange }: Props) {
   const colors = useColors();
   const [hasFocus, setHasFocus] = useState(false);
 
@@ -13,7 +13,7 @@ export function SearchField({ placeholder, value, onChange }: Props) {
     <View style={styles.space}>
       <View style={[styles.box, { borderColor: hasFocus ? colors.text : colors.dim }, hasFocus && styles.focused]}>
         <TextInput
-          accessibilityLabel={placeholder}
+          accessibilityLabel={label}
           placeholder={placeholder}
           placeholderTextColor={colors.dim}
           selectionColor={colors.late}

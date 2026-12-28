@@ -113,6 +113,13 @@ function meets(row: Row, column: string, condition: string): boolean {
   return OPERATORS[condition.slice(0, dot)](row[column], condition.slice(dot + 1));
 }
 
+/** Applies a condition on joined records, such as "policies.payments.status", which leaves the row itself there. */
+function narrowed(row: Row, [table, ...rest]: string[], condition: string): Row {
+  const joined = (row[table] ?? []) as Row[];
+  if (rest.length === 1) return { ...row, [table]: joined.filter((record) => meets(record, rest[0], condition)) };
+  return { ...row, [table]: joined.map((record) => narrowed(record, rest, condition)) };
+}
+
 function inOrder(rows: Row[], order = ""): Row[] {
   const keys = order.split(",").filter(Boolean).map((key) => key.split("."));
   return [...rows].sort((a, b) => {
@@ -173,7 +180,9 @@ async function answerTo(input: RequestInfo | URL, init: RequestInit): Promise<Re
   }
 
   // A column can have two conditions, such as the first and the last day of a month.
-  const conditions = [...url.searchParams].filter(([name]) => !SETTINGS.test(name));
+  const all = [...url.searchParams].filter(([name]) => !SETTINGS.test(name));
+  const conditions = all.filter(([name]) => !name.includes("."));
+  const joinedConditions = all.filter(([name]) => name.includes("."));
   const found = tables[table].filter((row) => conditions.every(([column, value]) => meets(row, column, value)));
 
   // A payment always belongs to a policy, and a policy to a client, also where a test leaves them out.
@@ -181,13 +190,17 @@ async function answerTo(input: RequestInfo | URL, init: RequestInit): Promise<Re
     for (const row of found) row.policies = { client_id: "c1", clients: {}, insurance_types: { name: "Motor" }, payments: [], ...(row.policies as Row) };
   }
 
+  if (table === "clients") for (const row of found) row.policies ??= [];
+
   if (method === "PATCH") {
     found.forEach((row) => Object.assign(row, body));
     return reply(200, selected(found, select));
   }
 
   const first = Number(offset);
-  const rows = inOrder(found, order).slice(first, first + Math.min(Number(limit), 1000));
+  const rows = inOrder(found, order)
+    .slice(first, first + Math.min(Number(limit), 1000))
+    .map((row) => joinedConditions.reduce((left, [path, condition]) => narrowed(left, path.split("."), condition), row));
   return reply(200, selected(rows, select), { "content-range": `${first}-${first + rows.length}/${found.length}` });
 }
 

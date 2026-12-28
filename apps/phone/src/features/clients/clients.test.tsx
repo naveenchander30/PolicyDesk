@@ -1,5 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react-native";
-import { FlatList } from "react-native";
+import { FlatList, Linking } from "react-native";
 import {
   answer, answerAfter, breakDown, neverAnswer, openApp, openTab, pass, press, repair, sent, sentWith, tables, type, useTestApp,
 } from "../test-app";
@@ -120,6 +120,116 @@ describe("clients", () => {
     await openClients();
     const { data } = screen.UNSAFE_getByType(FlatList).props;
     expect(new Set(data.map(({ id }: { id: string }) => id)).size).toBe(2300);
+  });
+
+  const list = () => screen.UNSAFE_getAllByType(FlatList).at(-1)!;
+  const names = () => list().props.data.map(({ name }: { name: string }) => name);
+
+  const open = (due_date: string | null, amount_due: number | null = 1000) =>
+    ({ status: "pending", due_date, amount_due, amount_paid: 0 });
+  const withPayments = (name: string, ...payments: object[]) =>
+    ({ id: name, name, phone: "98765 43210", policies: [{ policy_number: null, payments }] });
+
+  it("says what each client owes and since when", async () => {
+    tables.clients = [
+      withPayments("Lata", open("2026-12-13", 700), open("2026-12-20", 300), open("2027-01-04", 5000)),
+      withPayments("Next", open("2027-01-04", 2000), open("2027-02-04", 2000)),
+      withPayments("Settled", { ...open("2026-12-01"), status: "paid", amount_paid: 1000 }),
+      withPayments("Without amount", open("2026-12-22", null)),
+      { id: "new", name: "New", phone: "98111 22334" },
+    ];
+    await openClients();
+    for (const [name, ...facts] of [
+      ["Lata", "₹1,000", "10 days late"],
+      ["Next", "₹2,000", "Due 4 Jan 2027"],
+      ["Settled", "Nothing to pay"],
+      ["Without amount", "No amount", "1 day late"],
+      ["New", "98111 22334", "No policy yet"],
+    ]) {
+      const row = screen.getByRole("button", { name: new RegExp(`^${name}`) });
+      for (const fact of facts) expect(row).toHaveTextContent(new RegExp(fact));
+    }
+  });
+
+  it("lists clients from A to Z, and the late ones with the oldest debt first", async () => {
+    tables.clients = [
+      withPayments("Chetan", open("2026-11-01")),
+      withPayments("Asha", open("2026-12-20")),
+      withPayments("Bela", open("2027-01-04")),
+    ];
+    await openClients();
+    expect(names()).toEqual(["Asha", "Bela", "Chetan"]);
+    await press("Late");
+    expect(names()).toEqual(["Chetan", "Asha"]);
+
+    type("Search clients", "Bela");
+    await pass(1);
+    expect(screen.getByText("No late clients match your search")).toBeTruthy();
+  });
+
+  it.each([
+    ["asha", ["Asha Patel"]],
+    ["9876543210", ["Asha Patel"]],
+    ["+91 98765-43210", ["Asha Patel"]],
+    ["098765", ["Asha Patel"]],
+    ["+91 987", ["Asha Patel"]],
+    ["22334", ["Bela Shah"]],
+    ["pol - 1", ["Asha Patel"]],
+    ["lic 77/b", ["Bela Shah"]],
+    ["asha@", ["Asha Patel"]],
+    ["9999", []],
+  ])("finds clients by name, number or policy: %p", async (search, found) => {
+    tables.clients = [
+      asha(),
+      { id: "c2", name: "Bela Shah", phone: "+919811122334", policies: [{ policy_number: "LIC77/B", payments: [] }] },
+    ];
+    await openClients();
+    type("Search clients", search);
+    await pass(1);
+    if (found.length > 0) expect(names()).toEqual(found);
+    else expect(screen.getByText("No clients match your search")).toBeTruthy();
+  });
+
+  it("draws the most urgent policy of the clients on the screen, and asks for no others", async () => {
+    tables.clients = ["Asha", "Bela"].map((name) => withPayments(name, open("2026-12-13")));
+    const policy = (client_id: string, name: string, due_date: string) =>
+      ({ client_id, frequency: "yearly", insurance_types: { name }, payments: [open(due_date)] });
+    tables.policies = [policy("Asha", "Motor", "2027-03-01"), policy("Asha", "Health", "2026-12-13"), policy("Bela", "Life", "2026-12-13")];
+    await openClients();
+    fireEvent(list(), "viewableItemsChanged", { viewableItems: [{ item: tables.clients[0] }] });
+    await pass(1);
+    expect(sent.at(-1)).toMatchObject({ table: "policies", params: { client_id: "in.(Asha)" } });
+    const [drawing, ...others] = screen.UNSAFE_getAllByProps({ typeName: "Health", size: 52 });
+    expect(drawing.props.facts).toEqual({ years: 0, ring: "late", daysLate: 10 });
+    expect(screen.UNSAFE_queryAllByProps({ typeName: "Life" })).toEqual([]);
+    expect(others.every(({ props }) => props.facts === drawing.props.facts)).toBe(true);
+  });
+
+  it("calls a client or opens a chat from the phone number", async () => {
+    tables.clients = [asha()];
+    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    await openClients();
+    await press(/^Asha Patel/);
+    await press("Phone: 98765 43210");
+    await press("Call");
+    expect(openURL).toHaveBeenLastCalledWith("tel:9876543210");
+
+    await press("Phone: 98765 43210");
+    await press("Open WhatsApp");
+    expect(openURL).toHaveBeenLastCalledWith("https://wa.me/919876543210");
+    expect(screen.queryByText("Open WhatsApp")).toBeNull();
+  });
+
+  it("offers WhatsApp only for one complete number, and says when an app does not open", async () => {
+    tables.clients = [{ ...asha(), phone: "98765 43210 / 98111 22334" }];
+    const openURL = jest.spyOn(Linking, "openURL").mockRejectedValue(new Error("No app"));
+    await openClients();
+    await press(/^Asha Patel/);
+    await press(/^Phone: /);
+    expect(screen.queryByText("Open WhatsApp")).toBeNull();
+    await press("Call");
+    expect(openURL).toHaveBeenLastCalledWith("tel:9876543210");
+    expect(screen.getByText("The phone app could not be opened on this device.")).toBeTruthy();
   });
 
   it("shows why it could not load instead of saying there are no clients", async () => {
