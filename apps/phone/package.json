@@ -6,6 +6,7 @@
   "scripts": {
     "start": "expo start --localhost",
     "android": "expo start --android",
+    "build": "expo export --platform web --clear",
     "lint": "eslint .",
     "test": "jest --maxWorkers=3",
     "typecheck": "tsc --noEmit"

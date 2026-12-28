@@ -1,0 +1,19 @@
+{
+  "name": "policydesk",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "supabase"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w policydesk-web",
+    "dev:phone": "npm start -w policydesk-app",
+    "test": "npm test --workspaces",
+    "test:e2e": "npm run test:e2e -w policydesk-web",
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "npm run lint --workspaces",
+    "build": "npm run build --workspaces --if-present"
+  }
+}
