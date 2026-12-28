@@ -1,0 +1,132 @@
+import { AppState, Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { createClient } from "@supabase/supabase-js";
+import { getSupabaseEnv } from "@/lib/env";
+
+const env = getSupabaseEnv();
+const isBrowser = Platform.OS === "web";
+
+const AUTH_REQUEST_LIMIT_MS = 15_000;
+const SIGN_OUT_LIMIT_MS = 5_000;
+const RENEWAL_PAUSE_MS = 3_000;
+
+const reply = (status: number, body: object) => new Response(JSON.stringify(body), { status });
+
+/**
+ * A phone waits for a reply without any limit, and the library does not try to
+ * renew a session again while its last request is still open. One lost reply would
+ * keep the agent out until the app is closed, so these requests are cut off.
+ */
+async function fetchWithLimit(limit: number, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error("Network request failed")), limit);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+let isSigningOut = false;
+let interruptRenewal = () => {};
+
+/**
+ * Keeps trying to renew the session until the time is up. The library would do so itself, but with
+ * pauses of up to 13 seconds that nothing can interrupt, and signing out has to wait for it.
+ */
+async function renewSession(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const timer = setTimeout(() => controller.abort(), AUTH_REQUEST_LIMIT_MS);
+  interruptRenewal = () => controller.abort();
+
+  try {
+    while (!isSigningOut && !signal.aborted) {
+      try {
+        const response = await fetch(input, { ...init, signal });
+        if (response.status < 500) return response;
+      } catch {
+        // No connection. The next try may have one.
+      }
+      if (!signal.aborted) {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, RENEWAL_PAUSE_MS);
+          signal.addEventListener("abort", () => resolve());
+        });
+      }
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+
+  // The library forgets the session after this answer, and keeps it after a lost connection.
+  if (isSigningOut) return reply(400, { error_code: "session_not_found", message: "Signed out" });
+  throw new Error("Network request failed");
+}
+
+/**
+ * Tells the server that this phone has signed out. The library would keep the session on the phone if
+ * this failed, but signing out has to work without a connection too.
+ */
+async function endSessionOnServer(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  await fetchWithLimit(SIGN_OUT_LIMIT_MS, input, init).catch(() => {});
+  return new Response(null, { status: 204 });
+}
+
+/**
+ * When a session cannot be renewed, the library sends data requests with only the public key. The
+ * database refuses those as if the record belonged to somebody else, so they are answered here.
+ */
+const answerWithoutSession = () => reply(401, { code: "NOT_SENT", message: "Network request failed" });
+
+async function fetchFromProject(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const url = String(input);
+  if (url.includes("/auth/v1/token?grant_type=refresh_token")) return renewSession(input, init);
+  if (url.includes("/auth/v1/logout")) return endSessionOnServer(input, init);
+  if (url.includes("/auth/v1/")) return fetchWithLimit(AUTH_REQUEST_LIMIT_MS, input, init);
+
+  const isSignedIn = new Headers(init?.headers).get("Authorization") !== `Bearer ${env.anonKey}`;
+  return isSignedIn ? fetch(input, init) : answerWithoutSession();
+}
+
+/**
+ * The one connection the whole app shares. A second one would not know that the
+ * agent has signed in.
+ */
+export const supabase = createClient(env.url, env.anonKey, {
+  auth: {
+    // A browser keeps the session in its own storage.
+    storage: isBrowser ? undefined : AsyncStorage,
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: false,
+  },
+  global: { fetch: fetchFromProject },
+});
+
+// Timers stop while a phone app is in the background, so the session has to be
+// renewed when the agent comes back to it.
+if (!isBrowser) {
+  AppState.addEventListener("change", (state) => {
+    if (state === "active") {
+      supabase.auth.startAutoRefresh();
+    } else {
+      supabase.auth.stopAutoRefresh();
+    }
+  });
+}
+
+/**
+ * Signs out on this phone only, so not in the web app. Works without a connection too, and fails while
+ * the session is still stored.
+ */
+export async function signOut(): Promise<void> {
+  isSigningOut = true;
+  interruptRenewal();
+  try {
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) throw error;
+  } finally {
+    isSigningOut = false;
+  }
+}
