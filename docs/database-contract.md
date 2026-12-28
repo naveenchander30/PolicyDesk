@@ -62,6 +62,9 @@ Stores one customer/person.
 - `created_at`
 
 Deleting a client also deletes its policies, their payments and reminder logs.
+If the client's latest answer about messages is "stop", the database keeps it for
+the phone number. `delete_client` deletes only what the agent was shown by
+`client_contents`.
 
 ## `insurance_types`
 
@@ -108,6 +111,24 @@ Stores payment tracking entries for a policy.
 - `due_date`
 - `status`: `pending` (the default) or `paid`
 - `created_at`
+
+Any correction is an ordinary update or delete. To avoid overwriting somebody
+else's work, limit it to the values that were on the screen, and treat zero
+changed rows as "changed in the meantime".
+
+## `payment_history`
+
+Added by `005_corrections.sql`. The database writes it whenever a payment is
+changed, deleted or brought back, whichever app did it. Agents can only read it.
+It goes away together with the policy.
+
+- `payment_id`, `policy_id`, `owner_id`
+- `action`: `changed`, `deleted` or `restored`
+- `before`, `after`: the whole payment
+- `happened_at`
+
+`restore_payment(p_payment_id)` brings a deleted payment back together with its
+reminders. It returns false when there is nothing to bring back.
 
 ## `reminder_logs`
 

@@ -56,11 +56,12 @@ In the Supabase dashboard, open the SQL Editor. Paste the whole content of each 
 3. `supabase/migrations/002_agent_access_rules.sql` gives every record an owner and lets agents reach only their own.
 4. `supabase/migrations/003_payment_rules.sql` refuses payments that cannot be right.
 5. `supabase/migrations/004_messages.sql` adds connections, conversations, messages and permissions, and a private folder for received files.
-6. `supabase/check-access.sql` again. Every line must now say `PROTECTED`, and `channel_secrets` must say `SEALED`.
+6. `supabase/migrations/005_corrections.sql` keeps a history of changed and deleted payments, and lets a client be deleted with everything that belongs to them.
+7. `supabase/check-access.sql` again. Every line must now say `PROTECTED`, and `channel_secrets` must say `SEALED`.
 
 Do not stop after `001`: on many projects its tables are open to anyone who has the public key.
 
-All these files can safely be run again. `002`, `003` and `004` either finish completely or change nothing.
+All these files can safely be run again. From `002` on, each one either finishes completely or changes nothing.
 
 **If agents already use the apps:** bring out the new web and phone apps together with `003`. Older phone apps cannot mark payments as paid after it. Run `004` before you bring out this version of the web app, which reads its tables on most pages. `004` changes nothing for the phone app.
 
@@ -77,6 +78,18 @@ set policydesk.owner_email = 'agent@example.com';
 Under Authentication > Users, add a user with an email and a password for each agent. The same account works in both apps. The apps have no sign-up page, but Supabase accepts sign-ups from anyone with the public key unless you turn them off: under Authentication > Sign In / Providers, switch off "Allow new users to sign up".
 
 An account that still owns records cannot be deleted.
+
+**Forgotten passwords:** PolicyDesk emails a link to choose a new one. In Supabase:
+
+1. Under Authentication > URL Configuration, set the Site URL to the address of your web app and add `https://<your address>/api/auth/callback` to the Redirect URLs. Use the full address without `*`, so that a link can never lead anywhere else.
+2. Under Authentication > Email Templates > Reset Password, use this link, so that it also works when the mail is opened on another device, and is not used up by a mail scanner:
+
+   ```html
+   <a href="{{ .SiteURL }}/api/auth/callback?token_hash={{ .TokenHash }}&type=recovery">Choose a new password</a>
+   ```
+
+   With Supabase's own template the link works only in the browser that asked for it.
+3. Supabase's built-in mail service is only for trying things out and sends very few mails. Connect your own mail server under Authentication > SMTP before agents rely on it.
 
 ### 3. Run the web app
 
