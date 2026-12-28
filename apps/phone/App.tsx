@@ -3,7 +3,11 @@ import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AuthGate } from "@/components/auth-gate";
 import { policyDeskDarkTheme } from "@/theme";
-import { StyleSheet } from "react-native";
+import { Appearance, Platform, StyleSheet } from "react-native";
+
+// The theme is always dark, so Android's own dialogs, such as the date picker, have
+// to be dark on every phone too. On iPhones app.json takes care of it.
+if (Platform.OS === "android") Appearance.setColorScheme("dark");
 
 export default function App() {
   return (
