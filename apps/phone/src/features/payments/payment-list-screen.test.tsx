@@ -53,6 +53,22 @@ describe("payment list", () => {
     expect(screen.queryByText("Mark paid")).toBeNull();
   });
 
+  it("shows what was received for a paid payment, and what is due for others", async () => {
+    tables.payments = [
+      payment("a", "2026-12-15", { amount_paid: 2000 }),
+      { ...paid("b", "2026-12-12"), amount_paid: 3000 },
+      { ...paid("c", "2026-12-11"), amount_due: 700, amount_paid: 0 },
+    ];
+    await openList();
+    expect(screen.getByText("₹12,000")).toBeTruthy();
+
+    await press("Paid");
+    expect(screen.getByText("₹3,000")).toBeTruthy();
+    expect(screen.queryByText("₹12,000")).toBeNull();
+    // A payment from before the rules, without an amount received.
+    expect(screen.getByText("₹700")).toBeTruthy();
+  });
+
   it("marks a payment as paid with status, amount and date, and puts all three back with Undo", async () => {
     tables.payments = [payment("a", "2026-12-15", { amount_paid: 2000 })];
     await openList();

@@ -29,13 +29,15 @@ type Props = {
 export function PaymentCard({ payment, client, marking, children }: Props) {
   const { colors, roundness } = useTheme();
   const badge = BADGES[paymentState(payment)];
+  // Less or more than what was due may have been received.
+  const amount = payment.status === "paid" && payment.amount_paid ? payment.amount_paid : payment.amount_due;
 
   return (
     <Card style={{ backgroundColor: colors.surface }}>
       <Card.Content style={styles.content}>
         <View style={styles.facts}>
           {children}
-          <Text variant="titleMedium" style={{ color: colors.onSurface }}>{formatRupees(payment.amount_due)}</Text>
+          <Text variant="titleMedium" style={{ color: colors.onSurface }}>{formatRupees(amount)}</Text>
           <Text variant="bodyMedium" style={{ color: colors.onSurfaceVariant }}>{dateLine(payment)}</Text>
         </View>
         <View style={styles.side}>
