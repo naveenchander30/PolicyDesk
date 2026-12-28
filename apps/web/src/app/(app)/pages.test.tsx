@@ -50,6 +50,8 @@ const book = () => ({
   payments: [] as Record<string, unknown>[],
   insurance_types: [{ id: uuid(20), name: "Motor" }],
   insurers: [] as Record<string, unknown>[],
+  families: [] as Record<string, unknown>[],
+  policy_files: [] as Record<string, unknown>[],
   client_permissions: [] as Record<string, unknown>[],
   channel_connections: [] as Record<string, unknown>[]
 });
@@ -104,9 +106,9 @@ describe("pages", () => {
     expect(screen.getByText("Total remaining: ₹12,500.50")).toBeInTheDocument();
     // Half past midnight on the 15th in India.
     expect(screen.getByText("15 Dec 2026")).toBeInTheDocument();
-    // One request for the client, one for all policies with their payments, and two about messages.
+    // One request for the client, one for all policies with their payments, one for the family, and two about messages.
     expect(api.requests.map((request) => request.table).sort()).toEqual([
-      "channel_connections", "client_permissions", "clients", "policies"
+      "channel_connections", "client_permissions", "clients", "families", "policies"
     ]);
     expect(screen.getByRole("button", { name: "Message Asha on WhatsApp" })).toBeInTheDocument();
     // Without a connected number there is no chat to open.

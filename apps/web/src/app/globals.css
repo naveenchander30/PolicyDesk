@@ -725,7 +725,7 @@ button:disabled::after,
 .due-row {
   display: grid;
   min-height: 78px;
-  grid-template-columns: 54px minmax(0, 1fr) 152px minmax(84px, auto) 116px;
+  grid-template-columns: 54px minmax(0, 1fr) 172px minmax(84px, auto) 116px;
   align-items: center;
   gap: 18px;
   border-bottom: 1px solid var(--rule);
@@ -775,6 +775,9 @@ button:disabled::after,
 /* How long it can still be paid late, below how late it is. On phones it is a line of the name. */
 .due-name .time-left {
   display: none;
+}
+
+.due-row.is-late .due-name .time-left {
   color: var(--text);
 }
 
@@ -809,6 +812,10 @@ button:disabled::after,
   max-width: 68ch;
   margin-top: 14px;
   color: var(--dim);
+}
+
+.today-list .grace-help {
+  margin-bottom: 8px;
 }
 
 .grace-note {
@@ -1391,6 +1398,7 @@ td.actions a {
   align-items: center;
   justify-content: space-between;
   gap: 0 26px;
+  margin-bottom: 8px;
 }
 
 .list-order .view-tabs {
@@ -1708,6 +1716,141 @@ form h2 {
 
 .event-list li > span {
   flex: 1 1 16rem;
+}
+
+/* A quiet line or a form below the heading of a part of a page. */
+.section-line {
+  margin-top: 16px;
+}
+
+/* One thing per line, with what can be done with it at its end. */
+.document-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 20px;
+  border-bottom: 1px solid var(--rule);
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.document-list li > * {
+  grid-column: 1;
+}
+
+.document-list li > a {
+  justify-self: start;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.document-list li > a:hover {
+  text-decoration: underline;
+}
+
+.document-list li > i,
+.document-list li > p {
+  color: var(--dim);
+}
+
+.document-list li > .quiet-button {
+  grid-area: 1 / 2 / span 2;
+}
+
+.document-list li > .confirm,
+.document-list li > form {
+  grid-column: 1 / -1;
+  padding: 14px 0 12px;
+}
+
+.one-line-form {
+  display: flex;
+  max-width: 600px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 18px;
+}
+
+.one-line-form > .field,
+.one-line-form > label {
+  flex: 1 1 170px;
+  margin: 0;
+}
+
+.one-line-form > .field label {
+  margin: 0;
+}
+
+.one-line-form .button {
+  min-height: 48px;
+}
+
+/* ── Lists of what is due ── */
+.due-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 48px;
+}
+
+.due-summary {
+  align-items: flex-end;
+}
+
+.due-summary p {
+  font-size: 1.375rem;
+}
+
+.due-summary i {
+  color: var(--dim);
+  font-size: 1.0625rem;
+}
+
+.due-summary .print-only,
+.print-only {
+  display: none;
+}
+
+.due-text {
+  margin-top: 18px;
+}
+
+.due-text .panel-actions {
+  margin-top: 12px;
+}
+
+/* ── Commission ── */
+.commission-page section {
+  margin-top: 48px;
+}
+
+.commission-page h2 + .table-wrap {
+  margin-top: 8px;
+}
+
+/* The same columns in every month. */
+.commission-page h2 + .table-wrap table {
+  table-layout: fixed;
+}
+
+.commission-page h2 + .table-wrap th:first-child,
+.commission-page h2 + .table-wrap th:last-child {
+  width: 24%;
+}
+
+.commission-gaps {
+  margin-top: 28px;
+}
+
+.commission-gaps .button {
+  margin-top: 12px;
+}
+
+.commission-page form h3 {
+  margin-bottom: 20px;
+}
+
+.section-heading select {
+  width: auto;
 }
 
 /* ── Import ── */
@@ -2127,7 +2270,7 @@ dialog::backdrop {
 /* ── Narrower screens ── */
 
 /* Without room for the panel, a name in the list leads to the client's page, which shows the same and more. */
-@media (max-width: 1160px) {
+@media screen and (max-width: 1160px) {
   .today-body.has-panel {
     display: block;
   }
@@ -2160,7 +2303,7 @@ dialog::backdrop {
 }
 
 /* Too narrow for all links in one row, but not yet a phone. */
-@media (max-width: 960px) {
+@media screen and (max-width: 960px) {
   .app-bar nav > .is-wide {
     display: none;
   }
@@ -2206,7 +2349,7 @@ dialog::backdrop {
   }
 }
 
-@media (max-width: 860px) {
+@media screen and (max-width: 860px) {
   :root {
     --gutter: 24px;
   }
@@ -2242,7 +2385,7 @@ dialog::backdrop {
 }
 
 /* A phone: the links become tabs within reach of the thumb. */
-@media (max-width: 760px) {
+@media screen and (max-width: 760px) {
   :root {
     --gutter: 20px;
     --bar: 60px;
@@ -2549,6 +2692,12 @@ dialog::backdrop {
   .rows.with-many-actions .actions > * {
     margin: 0;
   }
+
+  /* One or two fit beside the note. */
+  .rows.with-many-actions tr:not(:has(.actions > :nth-child(3))) .actions {
+    grid-area: 2 / 3;
+    padding: 0;
+  }
 }
 
 /* Fingers need more room than the words of a link have. The text itself stays where it is. */
@@ -2578,5 +2727,71 @@ dialog::backdrop {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* On paper: only the list, black on white, in the wide form of the tables. */
+@media print {
+  /* More exact than the colours of the theme, which can be the dark ones. */
+  html:root {
+    --ground: #fff;
+    --text: #000;
+    --dim: #333;
+    --late: #000;
+    --late-text: #000;
+    --rule: #999;
+  }
+
+  .app-bar,
+  .skip-link,
+  .open-questions,
+  .toast-container,
+  .view-tabs,
+  .list-actions,
+  .pagination,
+  .back-link,
+  button,
+  dialog {
+    display: none !important;
+  }
+
+  .app-main {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .due-summary .print-only {
+    display: block;
+  }
+
+  .table-wrap {
+    overflow: visible;
+  }
+
+  table {
+    font-size: 0.8125rem;
+  }
+
+  th {
+    font-size: 0.8125rem;
+  }
+
+  td {
+    height: auto;
+    padding: 5px 14px 5px 0;
+  }
+
+  .rows .row-name,
+  .rows .row-name i {
+    font-size: 0.8125rem;
+  }
+
+  .amount {
+    padding-right: 0;
+  }
+
+  /* No row is cut in two. The headings are repeated on every page by the browser itself. */
+  tr {
+    break-inside: avoid;
   }
 }

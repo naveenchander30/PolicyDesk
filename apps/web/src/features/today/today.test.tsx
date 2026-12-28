@@ -115,7 +115,7 @@ describe("Today", () => {
       "27 days late3 days left to pay late",
       "2 days late3 days left to pay late",
       "118 days late",
-      "1 day lateextra time is over",
+      "1 day lateusually no extra time",
       "575 days lateextra time is over"
     ]);
     expect(screen.getByText(/^The most urgent first\. These are the usual rules in India, and no promise of cover/)).toBeInTheDocument();

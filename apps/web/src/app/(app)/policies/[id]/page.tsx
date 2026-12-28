@@ -6,14 +6,20 @@ import { graceOf } from "@policydesk/shared/grace";
 import { formatRupees } from "@policydesk/shared/money";
 import { currentPayment, policyFacts, rosetteInWords } from "@policydesk/shared/rosette";
 import { Rosette } from "@/components/rosette";
+import { fetchRates } from "@/features/commission/commission";
+import { rateFor } from "@/features/commission/commission-words";
+import { PolicyCommission } from "@/features/commission/policy-commission";
 import { OwnMessageButton } from "@/features/messages/own-message-button";
 import { fetchPaymentsByPolicy } from "@/features/payments/payment.queries.server";
 import { PaymentHistory } from "@/features/payments/payment-history";
 import { PaymentList } from "@/features/payments/payment-list";
 import { GraceNote } from "@/features/policies/grace-note";
 import { frequencyText } from "@/features/policies/instalment-words";
+import { PolicyDocuments } from "@/features/policies/policy-documents";
+import { fetchPolicyFiles } from "@/features/policies/policy-files";
 import { fetchPolicy } from "@/features/policies/policy.queries.server";
 import { paymentsToMention } from "@/lib/messages/own-message";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Policy" };
 
@@ -26,7 +32,13 @@ export default async function PolicyDetailPage({
   const policy = await fetchPolicy(id);
   if (!policy) notFound();
 
-  const payments = await fetchPaymentsByPolicy(id);
+  const supabase = await createServerSupabaseClient();
+  const [payments, files, rates] = await Promise.all([
+    fetchPaymentsByPolicy(id),
+    fetchPolicyFiles(supabase, id),
+    // Commission is only of interest to agents who keep their insurers here.
+    policy.insurer_id ? fetchRates(supabase) : []
+  ]);
   const today = dayInIndia();
   const current = currentPayment(payments);
   const facts = policyFacts(payments, policy.frequency, today, current);
@@ -109,6 +121,8 @@ export default async function PolicyDetailPage({
         <PaymentList payments={payments} policy={policy} />
         <PaymentHistory policyId={id} payments={payments} />
       </section>
+      <PolicyDocuments policyId={id} files={files} />
+      {policy.insurers && <PolicyCommission policyId={id} insurerName={policy.insurers.name} rate={rateFor(rates, policy)} />}
     </div>
   );
 }

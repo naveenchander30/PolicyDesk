@@ -410,6 +410,11 @@
   padding: 10px 0;
 }
 
+.chat-payments .button {
+  margin: 4px 0;
+  padding-inline: 12px;
+}
+
 .chat-policies li {
   grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
@@ -596,7 +601,7 @@
 /* ── Narrower screens ── */
 
 /* What is beside the chat comes below it. */
-@media (max-width: 1200px) {
+@media screen and (max-width: 1200px) {
   .messages-layout,
   .messages-layout.has-chat {
     grid-template-columns: 300px minmax(0, 1fr);
@@ -633,7 +638,7 @@
 }
 
 /* On a phone: first the list, then the chat, then the client. */
-@media (max-width: 760px) {
+@media screen and (max-width: 760px) {
   .app-main:has(.messages-page) {
     height: auto;
     min-height: 0;

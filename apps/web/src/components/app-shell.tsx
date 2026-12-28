@@ -32,7 +32,9 @@ const navLinks = [
 // Pages that are rarely needed.
 const moreLinks = [
   { ...POLICIES, className: "is-narrow" },
+  { href: "/due", label: "Due lists" },
   { href: "/reminders", label: "Payment reminders" },
+  { href: "/commission", label: "Commission" },
   { href: "/insurance-types", label: "Insurance types" },
   { href: "/import", label: "Import and export" },
   { href: "/settings", label: "Settings" },

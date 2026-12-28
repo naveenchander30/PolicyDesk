@@ -11,7 +11,7 @@ export function ExportLinks() {
       <h2>Export</h2>
       <p>
         One Excel file with all your clients, policies and payments. PolicyDesk can read it again as it is. It does not hold messages,
-        reminders or the changes to payments.
+        reminders, documents or the changes to payments. Commission has an export of its own.
       </p>
       <div className="panel-actions">
         <a className="button button-secondary" href="/api/export" download>Export everything</a>

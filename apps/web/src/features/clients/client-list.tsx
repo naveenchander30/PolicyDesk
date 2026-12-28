@@ -32,7 +32,7 @@ export async function ClientList({ query, sort, page: requested, startsWithSearc
   return (
     <>
       <div className="list-toolbar">
-        <ListSearch label="Search name, phone, policy or vehicle number" startsWithSearch={startsWithSearch} />
+        <ListSearch label="Search name, phone, policy, vehicle" startsWithSearch={startsWithSearch} />
         <div className="list-actions">
           <Link href="/import" className="button button-secondary">Import</Link>
           <a href="/api/export?table=clients" className="button button-secondary" download>Export</a>

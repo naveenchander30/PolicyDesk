@@ -114,6 +114,7 @@ export async function fetchChatClient(id: string, conversationId: string): Promi
         paymentsToMention(policy, policy.payments).map((payment) => ({
           ...payment,
           policyId: policy.id,
+          payment: policy.payments.find(({ id }) => id === payment.id)!,
           isOverdue: paymentState({ status: "pending", due_date: payment.due_date }) === "overdue"
         }))
       )

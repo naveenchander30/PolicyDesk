@@ -35,6 +35,7 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
           Showing {first}-{first + payments.length - 1} of {total}
         </p>
         <div className="list-actions">
+          <Link href="/due" className="button button-secondary">Print or send a list</Link>
           <a href="/api/export?table=payments" className="button button-secondary" download>Export</a>
         </div>
       </div>

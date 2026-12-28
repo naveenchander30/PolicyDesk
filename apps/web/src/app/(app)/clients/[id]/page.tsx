@@ -7,6 +7,8 @@ import { amountOwed, paymentState } from "@policydesk/shared/payment-status";
 import { fetchClient } from "@/features/clients/client.queries.server";
 import { ClientPaymentSummary } from "@/features/clients/client-payment-summary";
 import { ClientPolicies } from "@/features/clients/client-policies";
+import { fetchFamilies } from "@/features/clients/families";
+import { FamilySection } from "@/features/clients/family-section";
 import { fetchPermission } from "@/features/messages/message.queries.server";
 import { OwnMessageButton } from "@/features/messages/own-message-button";
 import { PermissionStatus } from "@/features/messages/permission-form";
@@ -27,10 +29,12 @@ export default async function ClientDetailPage({
   const client = await fetchClient(id);
   if (!client) notFound();
 
-  const [policies, permission, connection] = await Promise.all([
+  const supabase = await createServerSupabaseClient();
+  const [policies, permission, connection, families] = await Promise.all([
     fetchPoliciesByClient(id),
     fetchPermission(id),
-    fetchConnection(await createServerSupabaseClient())
+    fetchConnection(supabase),
+    fetchFamilies(supabase)
   ]);
   const openPayments = policies.flatMap((policy) => paymentsToMention(policy, policy.payments)).sort(byDueDate);
   const late = policies
@@ -76,6 +80,7 @@ export default async function ClientDetailPage({
 
       <ClientPolicies policies={policies} clientId={id} />
       <ClientPaymentSummary policies={policies} />
+      <FamilySection client={client} families={families} />
 
       <section>
         <div className="section-heading">

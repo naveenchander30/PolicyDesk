@@ -13,10 +13,11 @@ const count = (number: number, one: string, many = `${one}s`) => `${number.toLoc
 
 /** Everything that goes with a client, in one line each. */
 export function contentsInWords(contents: ClientContents): string[] {
-  const { policies, payments, unpaid, owed, received, reminders } = contents;
+  const { policies, payments, unpaid, owed, received, reminders, files } = contents;
   return [
     count(policies, "policy", "policies"),
     count(payments, "payment"),
+    files > 0 && `${count(files, "document")}, which the export does not hold`,
     unpaid > 0 && `${formatRupees(owed)} still to be paid, in ${count(unpaid, "payment")}`,
     received > 0 && `The record of ${formatRupees(received)} received`,
     reminders > 0 && `The record of ${count(reminders, "reminder")}`
@@ -78,12 +79,13 @@ export function DeleteClient({ client }: { client: Client }) {
             {contentsInWords(contents).map((line) => <li key={line}>{line}</li>)}
           </ul>
           <p>
-            Conversations under Messages stay. If they asked not to be messaged, PolicyDesk remembers that for their number.
+            The commission worked out for their payments goes too, but what the insurers paid you stays. Conversations under Messages
+            stay. If they asked not to be messaged, PolicyDesk remembers that for their number.
           </p>
           <p>
             <a className="button button-secondary" href={`/api/export?client=${client.id}`} download>Export first</a>
           </p>
-          <p className="field-hint">An Excel file with the client, their policies and payments. It does not hold messages, reminders or the changes to payments.</p>
+          <p className="field-hint">An Excel file with the client, their policies and payments. It does not hold messages, reminders, documents or the changes to payments.</p>
           <Field label={`Type "${client.name}" to delete this client`} error={error}>
             {(ids) => <input {...ids} type="text" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} disabled={isBusy} />}
           </Field>

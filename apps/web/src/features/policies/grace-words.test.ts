@@ -10,6 +10,7 @@ describe("the time to pay late", () => {
     [running(1), "1 day left to pay late"],
     [running(0), "last day to pay late"],
     [{ state: "over", until: "2026-12-01", days: 30 }, "extra time is over"],
+    [{ state: "over", until: "2026-12-01", days: 0 }, "usually no extra time"],
     [{ state: "unknown" }, null],
     [{ state: "fine" }, null]
   ])("says %j in a few words", (grace, words) => {

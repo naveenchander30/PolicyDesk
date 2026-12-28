@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatDate } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
 import { Rosette } from "@/components/rosette";
+import { MarkPaidButton } from "@/features/payments/mark-paid-button";
 import { ClientChoice } from "./client-choice";
 import type { ChatClient, ClientOption, Conversation } from "./message.types";
 import { PermissionStatus } from "./permission-form";
@@ -29,13 +30,15 @@ export function ContactPanel({ talk, client, options }: ContactPanelProps) {
         <h3>Open payments</h3>
         {client.payments.length === 0 && <p className="quiet">Nothing to pay.</p>}
         <ul className="chat-payments">
-          {client.payments.map((payment) => (
-            <li key={payment.id}>
-              <Link href={`/policies/${payment.policyId}`}>{payment.label}</Link>
-              <b>{formatRupees(payment.owed)}</b>
-              <i className={payment.isOverdue ? "is-late" : undefined}>
-                {payment.isOverdue ? "overdue since" : "due"} {formatDate(payment.due_date)}
+          {client.payments.map((open) => (
+            <li key={open.id}>
+              <Link href={`/policies/${open.policyId}`} id={`open-${open.id}`}>{open.label}</Link>
+              <b>{formatRupees(open.owed)}</b>
+              <i className={open.isOverdue ? "is-late" : undefined}>
+                {open.isOverdue ? "overdue since" : "due"} {formatDate(open.due_date)}
               </i>
+              {/* Clients often write that they have paid. */}
+              <MarkPaidButton payment={open.payment} clientName={client.name} isQuiet describedBy={`open-${open.id}`} />
             </li>
           ))}
         </ul>

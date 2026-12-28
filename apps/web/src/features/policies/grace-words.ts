@@ -2,7 +2,7 @@ import type { Grace } from "@policydesk/shared/grace";
 
 /** A few words for lists, next to how late the payment is. The full sentence is on the page of the policy. */
 export function graceInShort(grace: Grace): string | null {
-  if (grace.state === "over") return "extra time is over";
+  if (grace.state === "over") return grace.days === 0 ? "usually no extra time" : "extra time is over";
   if (grace.state !== "running") return null;
   if (grace.daysLeft === 0) return "last day to pay late";
   return grace.daysLeft === 1 ? "1 day left to pay late" : `${grace.daysLeft} days left to pay late`;
