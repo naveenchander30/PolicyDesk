@@ -1,11 +1,12 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { PolicyWithDetails } from "./policy.types";
+import { fetchAllRows, fetchOne } from "@/lib/database";
+import { PolicyWithDetails, PolicyWithPayments } from "./policy.types";
 
-export async function fetchPoliciesByClient(clientId: string): Promise<PolicyWithDetails[]> {
+export async function fetchPoliciesByClient(clientId: string): Promise<PolicyWithPayments[]> {
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("policies")
-    .select("*, insurance_types(name)")
+    .select("*, insurance_types(name), clients(id, name), payments(status, amount_due, amount_paid)")
     .eq("client_id", clientId)
     .order("created_at", { ascending: false });
 
@@ -15,23 +16,19 @@ export async function fetchPoliciesByClient(clientId: string): Promise<PolicyWit
 
 export async function fetchAllPolicies(): Promise<PolicyWithDetails[]> {
   const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("policies")
-    .select("*, insurance_types(name), clients(name)")
-    .order("created_at", { ascending: false });
-
-  if (error) throw error;
-  return data || [];
+  return fetchAllRows((from, to) =>
+    supabase
+      .from("policies")
+      .select("*, insurance_types(name), clients(id, name)", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to)
+  );
 }
 
-export async function fetchPolicy(id: string): Promise<PolicyWithDetails> {
+export async function fetchPolicy(id: string): Promise<PolicyWithDetails | null> {
   const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("policies")
-    .select("*, insurance_types(name), clients(name)")
-    .eq("id", id)
-    .single();
-
-  if (error) throw error;
-  return data;
+  return fetchOne(
+    supabase.from("policies").select("*, insurance_types(name), clients(id, name)").eq("id", id).maybeSingle()
+  );
 }

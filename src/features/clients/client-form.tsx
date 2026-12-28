@@ -2,61 +2,63 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { Client, ClientInput } from "./client.types";
+import { errorMessage } from "@/lib/errors";
+import { createClientFromBrowser, updateClientFromBrowser } from "./client.queries";
+import { Client } from "./client.types";
 
 export interface ClientFormProps {
+  /** The client to edit. Left out when adding one. */
   client?: Client;
-  onSubmit: (input: ClientInput) => Promise<void>;
-  title: string;
 }
 
-export function ClientForm({ client, onSubmit, title }: ClientFormProps) {
+export function ClientForm({ client }: ClientFormProps) {
   const router = useRouter();
   const [name, setName] = useState(client?.name || "");
   const [phone, setPhone] = useState(client?.phone || "");
   const [email, setEmail] = useState(client?.email || "");
   const [notes, setNotes] = useState(client?.notes || "");
-  const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const backTo = client ? `/clients/${client.id}` : "/clients";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setIsLoading(true);
     setError(null);
 
     if (!name.trim()) {
       setError("Name is required.");
-      setIsLoading(false);
       return;
     }
 
     if (!phone.trim()) {
       setError("Phone number is required.");
-      setIsLoading(false);
       return;
     }
 
+    const input = {
+      name: name.trim(),
+      phone: phone.trim(),
+      email: email.trim() || null,
+      notes: notes.trim() || null
+    };
+
+    setIsSaving(true);
     try {
-      await onSubmit({
-        name: name.trim(),
-        phone: phone.trim(),
-        email: email.trim() || null,
-        notes: notes.trim() || null
-      });
-      router.push("/clients");
+      await (client ? updateClientFromBrowser(client.id, input) : createClientFromBrowser(input));
+      router.push(backTo);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred.");
-    } finally {
-      setIsLoading(false);
+      setError(errorMessage(err));
+      setIsSaving(false);
     }
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate>
-      <h1>{title}</h1>
+      <h1>{client ? `Edit ${client.name}` : "Add Client"}</h1>
 
-      {error && <p className="field-error">{error}</p>}
+      {error && <p className="field-error" role="alert">{error}</p>}
 
       <label>
         <span>Name</span>
@@ -65,7 +67,7 @@ export function ClientForm({ client, onSubmit, title }: ClientFormProps) {
           onChange={(e) => setName(e.target.value)}
           type="text"
           value={name}
-          disabled={isLoading}
+          disabled={isSaving}
           required
         />
       </label>
@@ -77,7 +79,7 @@ export function ClientForm({ client, onSubmit, title }: ClientFormProps) {
           onChange={(e) => setPhone(e.target.value)}
           type="tel"
           value={phone}
-          disabled={isLoading}
+          disabled={isSaving}
           required
         />
       </label>
@@ -89,7 +91,7 @@ export function ClientForm({ client, onSubmit, title }: ClientFormProps) {
           onChange={(e) => setEmail(e.target.value)}
           type="email"
           value={email}
-          disabled={isLoading}
+          disabled={isSaving}
         />
       </label>
 
@@ -99,16 +101,16 @@ export function ClientForm({ client, onSubmit, title }: ClientFormProps) {
           name="notes"
           onChange={(e) => setNotes(e.target.value)}
           value={notes}
-          disabled={isLoading}
+          disabled={isSaving}
           rows={3}
         />
       </label>
 
       <div className="form-actions">
-        <button type="submit" disabled={isLoading}>
-          {isLoading ? "Saving..." : "Save"}
+        <button type="submit" disabled={isSaving}>
+          {isSaving ? "Saving..." : client ? "Save Changes" : "Create Client"}
         </button>
-        <button type="button" onClick={() => router.push("/clients")}>
+        <button type="button" onClick={() => router.push(backTo)}>
           Cancel
         </button>
       </div>
