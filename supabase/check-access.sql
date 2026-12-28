@@ -89,7 +89,19 @@ expected_functions (migration, name, anon_expected, users_expected) as (
     ('006', 'insert_imported', false, true),
     ('006', 'run_import', false, true),
     ('006', 'work_since_import', false, true),
-    ('006', 'undo_import', false, true)
+    ('006', 'undo_import', false, true),
+    ('007', 'india_today', false, true),
+    ('007', 'months_between_instalments', false, true),
+    ('007', 'instalment_day', false, true),
+    ('007', 'instalments_until', false, true),
+    ('007', 'has_payment_near', false, true),
+    ('007', 'create_instalments', false, true),
+    ('007', 'ensure_instalments', false, true),
+    ('007', 'follow_policy', false, false),
+    ('007', 'preview_instalments', false, true),
+    ('007', 'open_renewals', false, true),
+    ('008', 'category_of', false, true),
+    ('008', 'fill_in_category', false, false)
 ),
 functions as (
   select
