@@ -6,11 +6,15 @@ Built with **Expo 56**, **React Native Paper** (Material Design 3), and **Supaba
 
 ## Features
 
-- **Auth** — Supabase email/password login
-- **Dashboard** — Stats overview (clients, policies, pending/paid payments)
-- **Clients** — CRUD with search, detail view, linked policies, payment summary
-- **Policies** — CRUD with client + insurance-type dropdowns, status filter chips
-- **Payments** — CRUD with pending/paid filter chips, mark-as-paid action
+- **Auth** — Supabase email/password login. The app stays signed in after it is closed, and each agent sees only their own records
+- **Dashboard** — Overdue payments, pending payments, paid this month, clients and active policies, each linked to its list
+- **Clients** — Add, edit, search by name or email, and see a client's policies and what they owe
+- **Policies** — Add and edit, linked to a client and an insurance type, with a status filter
+- **Payments** — Unpaid, overdue and paid lists. "Mark paid" records the full amount and today's date, and can be undone for a few seconds
+
+Amounts are in rupees, and every date is a day in India.
+
+Some things are not in the phone app: insurance types and WhatsApp reminders are in the web app, records cannot be deleted, and there is no sign-up or password reset page. The app cannot show or save records without a connection.
 
 ## Tech Stack
 
@@ -23,46 +27,71 @@ Built with **Expo 56**, **React Native Paper** (Material Design 3), and **Supaba
 | Navigation | React Navigation (bottom tabs + native stacks) |
 | Testing | Jest + React Native Testing Library |
 
-## Theme
-
-Custom dark theme (`src/theme.ts`) extending `MD3DarkTheme` with Stitch tokens: background `#0b1326`, surface `#171f33`, primary `#adc6ff`, tertiary `#ffb786`. All screens dynamically consume theme via `useTheme()`.
-
 ## Getting Started
 
+You need Node.js 22.13 or newer (with Node.js 24, at least 24.3).
+
+### 1. Set up the database
+
+The phone app and the web app share one Supabase project. The database files and the steps for running them are in the web repo, PolicyDesk-web: see "Set up the database" and "Create the accounts" in its README. Do that first: without the access rules, anyone with the public key can reach every record, and that key is part of the app.
+
+An agent signs in with the same email and password as in the web app. The web app is also where you add insurance types, and a policy needs one.
+
+### 2. Run the app
+
 ```bash
-# Install
-npm install
+# Install the exact versions from package-lock.json
+npm ci
 
 # Environment
 cp .env.example .env.local
 # Fill in: EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY
 
-# Start Expo dev server
+# Start the Expo dev server
 npm start
+```
 
-# Test / typecheck / lint
+Then press `w` for a browser or `a` for an Android emulator. `npm start` can only be reached from this computer. For a phone in the same network, run `npx expo start --lan` instead and open it in Expo Go, in a version that supports SDK 56.
+
+The two Supabase settings become part of the app, so restart or build again after changing them.
+
+### 3. Build it for the browser
+
+```bash
+npx expo export --platform web
+```
+
+This writes a website to `dist/`.
+
+## Tests
+
+```bash
 npm test
 npm run typecheck
 npm run lint
 ```
 
+`npm test` runs every test twice, once as the Android app and once as the iOS app. It needs no phone and no Supabase project.
+
 ## Project Structure
 
 ```
 src/
-  screens/           — Auth screen
-  features/          — Feature modules
-    dashboard/       — Dashboard with stat cards + reminders
-    clients/         — List, detail, form screens + queries + types
-    policies/        — List, detail, form screens + queries + types
-    payments/        — List, form screens + queries + types
-  components/        — Shared components (auth-gate)
-  navigation/        — Bottom tab navigator + stack navigators
-  lib/               — Supabase client
-  theme.ts           — Stitch dark theme tokens
+  screens/           — Login screen
+  features/          — Feature modules with their database queries
+    dashboard/       — The five figures
+    clients/         — List, detail and form screens
+    policies/        — List, detail and form screens
+    payments/        — List and form screens, "Mark paid" and undo
+    insurance-types/ — Query for the types a policy can have
+  components/        — Shared components (auth gate, form fields)
+  navigation/        — Bottom tabs, each with its own stack
+  lib/               — Supabase client, rules for money and dates, error messages
+  theme.ts           — Dark theme colours
+docs/database-contract.md — Tables and rules shared with the web app
+docs/superpowers/    — Design specs and implementation plans
 ```
 
-## Notes
+## Theme
 
-- The mobile app and web app share the same Supabase project
-- WhatsApp reminders are available on the web dashboard only
+Custom dark theme (`src/theme.ts`) extending `MD3DarkTheme` with Stitch tokens: background `#0b1326`, surface `#171f33`, primary `#adc6ff`, tertiary `#ffb786`.
