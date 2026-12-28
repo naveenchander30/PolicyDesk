@@ -24,11 +24,10 @@ export function InsuranceTypeList({ types }: InsuranceTypeListProps) {
   }
 
   return (
-    <div>
-      <div className="list-header">
-        <Link href="/insurance-types/new" className="button">
-          Add insurance type
-        </Link>
+    <>
+      <div className="page-header with-action">
+        <p>Each type has its own pattern. Every policy of that type is drawn with it.</p>
+        <Link href="/insurance-types/new" className="button">Add insurance type</Link>
       </div>
       <div className="table-wrap">
         <table>
@@ -55,6 +54,6 @@ export function InsuranceTypeList({ types }: InsuranceTypeListProps) {
           </tbody>
         </table>
       </div>
-    </div>
+    </>
   );
 }

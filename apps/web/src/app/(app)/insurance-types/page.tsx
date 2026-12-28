@@ -9,10 +9,7 @@ export default async function InsuranceTypesPage() {
 
   return (
     <div>
-      <div className="page-header">
-        <h1>Insurance types</h1>
-        <p>Each type has its own pattern. Every policy of that type is drawn with it.</p>
-      </div>
+      <h1>Insurance types</h1>
       <InsuranceTypeList types={types} />
     </div>
   );

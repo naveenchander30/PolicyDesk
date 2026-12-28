@@ -121,6 +121,19 @@ describe("pages", () => {
     expect(screen.queryByText("Expires")).not.toBeInTheDocument();
   });
 
+  it("draws a policy on its page, with the latest payment first", async () => {
+    const paid = (year: number) => ({
+      id: uuid(year), policy_id: motor.id, due_date: `${year}-03-04`, paid_on: `${year}-03-01`, amount_due: 100, amount_paid: 100, status: "paid"
+    });
+    const open = { ...paid(2027), paid_on: null, amount_paid: 0, status: "pending" };
+    fakeDataApi({ ...book(), payments: [paid(2025), open, paid(2026)] });
+    show(await PolicyPage(of(motor.id)));
+
+    expect(screen.getByText(/2 years paid/)).toBeInTheDocument();
+    const dates = screen.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[0].textContent);
+    expect(dates).toEqual(["4 Mar 2027", "4 Mar 2026", "4 Mar 2025"]);
+  });
+
   it("reads every client and policy when there are more than 1,000", async () => {
     const many = Array.from({ length: 2345 }, (_, i) => ({ id: uuid(i), created_at: "2026-01-01T00:00:00Z" }));
     fakeDataApi({ clients: many, policies: many });

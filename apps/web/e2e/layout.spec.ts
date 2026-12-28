@@ -13,6 +13,7 @@ const OTHER_PAGES = [
   `/policies/${POLICY.id}/payments/new`,
   "/insurance-types/new",
   `/insurance-types/${INSURANCE_TYPE.id}/edit`,
+  "/reminders",
   "/settings"
 ];
 
@@ -86,7 +87,7 @@ for (const width of [360, 390, 820]) {
       const bar = (await page.getByRole("banner").boundingBox())!;
       const links = (await page.getByRole("navigation", { name: "Main navigation" }).boundingBox())!;
 
-      expect.soft(bar.height + (width < 700 ? links.height : 0), `${path}: height of the menu`).toBeLessThanOrEqual(125);
+      expect.soft(bar.height + (width < 760 ? links.height : 0), `${path}: height of the menu`).toBeLessThanOrEqual(125);
       expect.soft(left, `${path}: left edge`).toBeLessThanOrEqual(GAP);
       expect.soft(scrollsSidewaysBy, `${path}: scrolls sideways`).toBe(0);
       if (MAIN_PAGES.includes(path)) {
@@ -111,6 +112,22 @@ test("on a phone the menu is at the bottom, and the end of a page can be scrolle
   });
   expect(end).toBeLessThanOrEqual(box.y);
 });
+
+for (const width of [360, 390, 820]) {
+  test(`at ${width} px all five figures are on the screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page, "/today");
+
+    const figures = page.getByRole("navigation", { name: "Figures" }).getByRole("link");
+    await expect(figures).toHaveCount(5);
+    for (const figure of await figures.all()) {
+      const box = (await figure.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+  });
+}
 
 test("no page asks another server for its fonts", async ({ page }) => {
   const elsewhere: string[] = [];

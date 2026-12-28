@@ -30,6 +30,13 @@ test("signing in shows the agent's records", async ({ page }) => {
   await expect(page.getByRole("main")).toContainText(CLIENT.name);
 });
 
+test("a bookmark of the earlier dashboard opens Today", async ({ page }) => {
+  await page.goto("/dashboard");
+  await signIn(page);
+  await expect(page).toHaveURL("/today");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/late|due/);
+});
+
 test("a wrong password shows the reason", async ({ page }) => {
   await page.goto("/login");
   await signIn(page, "wrong-password");
@@ -50,6 +57,7 @@ test("a signed-out visitor returns to the page they asked for", async ({ page })
 test("nothing works without signing in", async ({ page }) => {
   for (const path of [
     "/today",
+    "/reminders",
     "/clients",
     `/clients/${CLIENT.id}`,
     "/policies",

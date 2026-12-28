@@ -19,7 +19,7 @@ It is one product with two apps that share one Supabase database:
 | **Insurance types** | Add and rename the categories you sell, such as Motor or Health | Only in the web app |
 | **Message on WhatsApp** | On clients, policies, payments and reminders. Opens your own WhatsApp with a ready text, then asks whether you sent it. Needs no setup | Only in the web app |
 | **Messages** | Chat with clients over a connected WhatsApp Business number: text, pictures and documents, with the client's open payments beside the chat | Only in the web app |
-| **Reminders** | Today shows who would be messaged and what they would be told, then sends on your click over the connected number | Only in the web app |
+| **Reminders** | Today says how many clients can be reminded. The list behind it shows who would be messaged and what they would be told, 50 at a time, then sends to the ones shown on your click over the connected number | Only in the web app |
 | **Settings** | Connect, test and disconnect the WhatsApp Business number, with help for each step at Meta | Only in the web app |
 
 Amounts are in rupees, and every date is a day in India. Apart from conversations, records cannot be deleted in the apps, and there is no sign-up or password reset page: accounts are managed in Supabase.
@@ -168,9 +168,13 @@ There is one `package-lock.json`, but each part has its own `node_modules`: the 
 
 ## Design
 
+The web app is flat and printed: square corners, thin rules, two typefaces and no cards. Only what carries data is drawn. Everything else is a plain list, table or form.
+
 The web app follows the light or dark setting of the device. Its colours are in `packages/shared/src/tokens.ts`, and `apps/web/src/lib/theme.ts` turns them into CSS custom properties. The fonts are part of the app, in `apps/web/src/app/fonts/` with their licences, so no page asks another company's server for them.
 
-The drawings are worked out in `packages/shared/src/rosette.ts` (one policy) and `ribbon.ts` (money by day). They return SVG paths and a description in words for screen readers, and need no browser, so the phone app can use them too.
+The drawings are worked out in `packages/shared/src/rosette.ts` (one policy) and `ribbon.ts` (money by day). They return SVG paths and a description in words for screen readers, and need no browser, so the phone app can use them too. An insurance type always gets the same pattern from its name.
+
+The icon and the picture that other apps show for a link are `icon.svg`, `apple-icon.png` and `opengraph-image.png` in `apps/web/src/app/`. Set `SITE_URL` when you build the app, so that the picture has a full address.
 
 The phone app still has its earlier dark colours, in `apps/phone/src/theme.ts`, which extends `MD3DarkTheme`.
 

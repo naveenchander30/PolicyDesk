@@ -20,7 +20,8 @@ export async function fetchPaymentsByPolicy(policyId: string): Promise<Payment[]
     .from("payments")
     .select("*")
     .eq("policy_id", policyId)
-    .order("due_date", { ascending: true });
+    // The latest first, so that an open payment is not below many years of paid ones.
+    .order("due_date", { ascending: false });
 
   if (error) throw error;
   return data || [];

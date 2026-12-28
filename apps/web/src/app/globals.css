@@ -712,6 +712,10 @@ button:disabled::after,
   padding-bottom: 10px;
 }
 
+.group-heading h2 {
+  white-space: nowrap;
+}
+
 .group-heading i {
   color: var(--dim);
   font-size: 1.125rem;
@@ -877,8 +881,7 @@ button:disabled::after,
 }
 
 .reminder-card .group-heading {
-  min-height: 56px;
-  margin-top: 40px;
+  margin-top: 44px;
 }
 
 .page-header + .group-heading {
@@ -1009,6 +1012,10 @@ button:disabled::after,
   padding-bottom: 12px;
 }
 
+.section-heading + .permission-status {
+  margin-top: 16px;
+}
+
 .client-policy {
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr) minmax(0, 1.25fr);
@@ -1085,6 +1092,14 @@ button:disabled::after,
   margin-bottom: 30px;
 }
 
+.page-header.with-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+
 .page-header p {
   margin-top: 8px;
   color: var(--dim);
@@ -1133,7 +1148,6 @@ td {
   white-space: nowrap;
 }
 
-/* Names and numbers that people type can be any length. They wrap, so one long name does not stretch the table. */
 /* Sums are easier to compare with their ends in one line. */
 .amount {
   padding-right: 44px;
@@ -1152,6 +1166,7 @@ td.amount {
   font-weight: 700;
 }
 
+/* Names and numbers that people type can be any length. They wrap, so one long name does not stretch the table. */
 td.long-text {
   min-width: 7.5rem;
   white-space: normal;
@@ -1170,6 +1185,10 @@ td a:hover {
 /* The rings around a button need room inside a table that can scroll. */
 td.actions {
   padding: 9px 12px 9px 10px;
+}
+
+table:has(td.actions) th:last-child {
+  padding-left: 10px;
 }
 
 td.actions > * + * {
@@ -1227,12 +1246,6 @@ th[aria-sort="descending"] button {
 .view-tabs a[aria-current] {
   box-shadow: 0 2px 0 var(--text);
   color: var(--text);
-}
-
-.list-header {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 16px;
 }
 
 .empty-state {
@@ -1910,7 +1923,13 @@ dialog::backdrop {
 
   .figures {
     grid-template-columns: repeat(3, auto);
+    gap: 0 14px;
     padding-block: 6px;
+  }
+
+  .figures a {
+    font-size: 0.875rem;
+    white-space: normal;
   }
 
   .reminder-line {
@@ -2054,13 +2073,35 @@ dialog::backdrop {
     text-align: left;
   }
 
-  /* A name with a drawing needs no label. */
-  td:has(.type-name) {
+  /* A row that starts with a name has it as its title, without a label. */
+  td.long-text:first-child {
     padding-left: 0;
+    font-size: 1.125rem;
+    font-weight: 700;
   }
 
-  td:has(.type-name)::before {
+  td.long-text:first-child::before {
     content: none;
+  }
+
+  /* Two short links fit beside the title. */
+  tr:has(td.long-text:first-child):not(:has(td.actions button)) {
+    position: relative;
+  }
+
+  tr:not(:has(td.actions button)) > td.long-text:first-child {
+    padding-right: 7rem;
+  }
+
+  tr:not(:has(td.actions button)) > td.long-text:first-child ~ td.actions {
+    position: absolute;
+    top: 8px;
+    right: 0;
+    padding: 0;
+  }
+
+  tr:has(.type-name) > td.long-text:first-child ~ td.actions:last-child {
+    top: 23px;
   }
 
   /* A payment that is already paid has no action. */

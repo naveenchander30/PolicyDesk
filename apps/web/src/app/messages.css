@@ -297,6 +297,22 @@
   gap: 10px;
 }
 
+.send-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.send-row .field-hint {
+  margin: 0;
+}
+
+.send-row button {
+  flex: none;
+}
+
 .time-ring {
   width: 20px;
   flex: none;

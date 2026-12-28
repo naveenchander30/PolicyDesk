@@ -166,8 +166,10 @@ test("without a message from the client only a template can be sent, after permi
   await expectNothingOverflows();
 });
 
-test("a reminder goes out from the dashboard once the permission is recorded", async () => {
+test("a reminder goes out from the page that Today links to, once the permission is recorded", async () => {
   await page.goto("/today");
+  await page.getByRole("link", { name: "Review reminders" }).click();
+  await expect(page).toHaveURL("/reminders");
   const card = page.getByRole("region", { name: "Payment reminders" });
   await expect(card.getByRole("button", { name: /^Send/ })).toHaveCount(0);
   await card.getByText("All of them have agreed").click();

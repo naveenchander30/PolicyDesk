@@ -15,7 +15,7 @@ export function ClientPaymentSummary({ policies }: Props) {
   }
 
   return (
-    <div>
+    <section>
       <h2>Payment summary</h2>
       <div className="table-wrap">
         <table>
@@ -48,6 +48,6 @@ export function ClientPaymentSummary({ policies }: Props) {
           Total remaining: {formatRupees(sum(policies.flatMap((policy) => policy.payments.map(amountOwed))))}
         </strong>
       </p>
-    </div>
+    </section>
   );
 }

@@ -27,7 +27,7 @@ Open http://localhost:3200. The page shows what to enter under Settings, and the
 
 - **Within 24 hours** of a client's last message, any text can be sent. This is WhatsApp's rule, and the server checks it too.
 - **After that** only templates that Meta has approved. PolicyDesk offers those in the category "Utility" with gaps in the main text only.
-- **Templates and reminders need a recorded permission**, because Meta requires that clients agreed first. Record how a client agreed on their page, or for several clients at once on the reminder card.
+- **Templates and reminders need a recorded permission**, because Meta requires that clients agreed first. Record how a client agreed on their page, or for several clients at once under **More > Payment reminders**.
 - **A client who writes "STOP"**, or for whom you switch messages off, gets no templates, no reminders and no "Message on WhatsApp". You can still answer what they write within 24 hours. "START" allows messages again. It counts for every client who has that number at that moment, and stays when their number is changed or the conversation is deleted.
 - **Other words for "stop"** are understood too, such as "don't message me" or "message mat bhejo". When a short message only might mean it, PolicyDesk asks you at the top of the page.
 - **Two clients with one number:** PolicyDesk asks which one it is and never guesses.
