@@ -34,7 +34,10 @@ The database enforces this, so the apps do not filter by owner.
   "NaN".
 
 The database refuses a new or changed row that breaks one of these rules. Rows
-from before the rules may still break the ones about amounts and dates.
+from before the rules may still break the ones about amounts and dates. When such a
+payment was deleted or corrected, `restore_payment` and `undo_payment_change` bring it
+back as it was, and the database marks it with `is_from_before`. Apps cannot set this
+mark, and any other change has to follow the rules.
 
 Amounts are in rupees, with at most eight digits before the decimal point and two
 after it. Dates are days in India.
@@ -64,7 +67,9 @@ Stores one customer/person.
 
 Deleting a client also deletes its policies, their payments and reminder logs.
 If the client's latest answer about messages is "stop", the database keeps it for
-the phone number. `delete_client` deletes only what the agent was shown by
+every phone number the client has or had (`former_phones`, kept by the database), also
+when WhatsApp could not use it as it was typed. A former number that another client
+has by now is left out. `delete_client` deletes only what the agent was shown by
 `client_contents`.
 
 ## `families`
@@ -88,7 +93,8 @@ Stores agent-defined policy categories.
 - `name`: required
 - `category`: `life`, `health`, `motor`, `other` or empty. It decides which usual
   grace period applies. The database fills it in for new types with a name that
-  leaves no doubt, such as "Term life". Otherwise the agent chooses
+  leaves no doubt, such as "Term life", and again when such a type gets another name.
+  Otherwise the agent chooses, and that choice stays
 - `created_at`
 
 Examples: vehicle, life, health, travel, business. A type that a policy still
@@ -119,7 +125,8 @@ Stores one insurance policy of one client.
 - `grace_days`: days a premium can be paid late. Empty means the usual rule
 - `renews_policy_id`: the policy that this one follows. Each is followed once
 - `renewal_closed_for`: the `expires_on` for which the client does not renew
-- `due_day`, `instalments_from`: kept by the database. Apps never send them
+- `due_day`, `instalments_from`, `missed_from`: kept by the database. Apps never send
+  them
 - `created_at`
 
 Policy number, signing date, and expiry date belong here because one client can
@@ -138,13 +145,19 @@ whichever app saves the policy:
 - the day of the month stays, and shorter months use their last day: 31 January,
   28 February, 31 March.
 - none on or after `expires_on`, and none after `last_premium_on`.
-- none where the agent already has a payment due within ten days of it.
+- none where the agent already has a payment with the same amount due within ten days
+  of it. A payment with another amount does not count, and the preview mentions it.
 - none again for one that was deleted.
 
 A changed premium, frequency, first day, end or status affects only instalments
 after today that are not paid, not even in part. A new frequency begins with the
 next premium of the old one, and `due_date` moves there. So read a policy again
 after saving it.
+
+A policy that was inactive, or had `auto_instalments` off for a while, goes on from
+the day it is resumed. `add_missed_instalments(p_policy_id)` adds those of the pause,
+only when the agent chooses it. Whatever app changes the status, the rule is the same.
+Switched on for the first time, the instalments begin with `due_date`.
 
 `preview_instalments(p_policy)` says what saving a policy would do, and saves
 nothing.
@@ -175,9 +188,13 @@ insurer that a policy or a commission still uses cannot be deleted.
   are entered, on which no commission is paid. It is 0 unless the agent says so.
 - `commission_expected`: one row per paid payment, written by the database when a
   payment is marked as paid and removed when that is taken back. Apps only read it.
-  It keeps the rate of that day. The first year counts from `starts_on`, or else
-  `signed_on`, by the due date of the premium. A policy that renews another one is
-  in its renewal years from the start.
+  It keeps both rates of that day (`first_year_rate`, `renewal_rate`), and `rate` is
+  the one that counts. A payment that comes back or is marked as paid again gets the
+  rates that were noted for it before. The first year counts from `starts_on`, or else
+  `signed_on`, by the due date of the premium. A premium due up to 7 days before the
+  year is over belongs to the renewal year, except the last monthly premium of the
+  first year. A policy that renews another one is in its renewal years from the start.
+  When one of these dates or links is corrected, the database works out the year again.
 - `commission_received`: entered by the agent. `for_month` is the first day of the
   month that was paid for, `amount` is before `tds`, and negative when an insurer
   takes commission back.
@@ -185,6 +202,8 @@ insurer that a policy or a commission still uses cannot be deleted.
 `commission_summary(p_from, p_until)` compares both per insurer and month.
 `commission_gaps(p_from, p_until)` lists paid premiums whose commission is not
 known, and why. Always show the two together.
+`preview_commission(p_policy)` says what a change of a policy would do to commission
+that is noted, and saves nothing.
 `apply_commission_rates(p_since, p_replace)` notes what is missing after a rate was
 entered. With `p_replace` it also puts today's rate on what was noted before.
 
@@ -217,10 +236,15 @@ It goes away together with the policy.
 - `payment_id`, `policy_id`, `owner_id`
 - `action`: `changed`, `deleted` or `restored`
 - `before`, `after`: the whole payment
+- `commission`: what was noted in `commission_expected` before
+- `is_automatic`: the database did it, because the policy was changed
 - `happened_at`
 
 `restore_payment(p_payment_id)` brings a deleted payment back together with its
 reminders. It returns false when there is nothing to bring back.
+`undo_payment_change(p_payment_id, p_seen)` takes the last change back. `p_seen` holds
+`amount_due`, `due_date`, `status`, `amount_paid` and `paid_on` as they are now. It
+returns false when the payment is not like that any more.
 
 ## `policy_files`
 
@@ -232,7 +256,7 @@ shown.
 When a row goes away, also together with its policy or client, the database writes the
 id to `removed_files`. The web app deletes the file and then that row. An app that
 deletes policies or clients itself needs to do nothing: the next deletion in the web
-app takes care of it.
+app takes care of it. That deletion also finds files in the folder that have no row.
 
 ## `imports`
 
@@ -246,7 +270,8 @@ changes them, and it is empty until then. Apps never send `import_id` or
 `changed_at`.
 
 Only `run_import` and `undo_import` add and take back imports. Both do all or
-nothing.
+nothing. `run_import` answers with null when something changed since the preview, or
+when the import with this id was undone.
 
 ## `reminder_logs`
 

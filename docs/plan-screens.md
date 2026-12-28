@@ -19,6 +19,7 @@ Three places. The proxy already lets `/forgot-password` and `/reset-password` th
 **`/reset-password`:** a new password (`autocomplete="new-password"`, a button to show it) and "Save password". Hint: "Use at least 8 characters."
 - `POST /api/auth/password` with `{ password }`.
 - 200: "The password for asha@example.com is changed." with the `email` from the answer, so that the agent sees whose it was, and a link to the dashboard. When `othersSignedOut` is false, add "Other devices may still be signed in."
+- the answer also has `signedIn`. It is nearly always true, and the agent goes on to the dashboard. When it is false, link to the sign-in page instead: "Sign in with your new password." A link changes the password once. Another try needs a new link (410).
 - 400: show `error` at the field. The agent can try again without a new link.
 - 410: show `error` with a link to `/forgot-password`.
 - 503: show `error` and keep the form.
@@ -28,10 +29,10 @@ Three places. The proxy already lets `/forgot-password` and `/reset-password` th
 On each payment of a policy: "Edit" and "Delete". Also for payments that are marked as paid.
 
 - **Edit form:** amount due, due date, paid or unpaid, and when paid the amount received and the day. Check with `checkPayment()` from `@policydesk/shared/payment-correction`, which returns one text per field. Changing to unpaid takes back what was received, so say "₹12,000 received on 5 Dec 2026 will be removed." first.
-- Save with `correctPayment(supabase, seen, input)`. `seen` is the payment as it was loaded. Then a toast "Payment corrected." with "Undo", which calls `undoCorrection` with the same values.
+- Save with `correctPayment(supabase, seen, input)`. `seen` is the payment as it was loaded. Then a toast "Payment corrected." with "Undo", which calls `undoCorrection(supabase, now)`. `now` is one payment, `{ ...seen, ...input }`, as it is after the correction.
 - **Delete:** no question first, because it can be undone. `deletePayment(supabase, seen)`, then "Deleted ₹12,000 due 1 Dec 2026." with "Undo", which calls `restorePayment(supabase, id)`.
 - Both return "changed-meanwhile" when the payment is no longer as shown: "This payment was changed in the meantime. Nothing was saved." and load again.
-- **History:** `fetchPaymentHistory(supabase, policyId)` on the policy page, closed at first. One line each, such as "28 Dec 2026: amount due ₹12,000 → ₹12,500" or "Deleted: ₹12,000 due 1 Dec 2026", with "Bring back" on a deleted payment that is not there again. Nothing yet: "No payment was changed or deleted."
+- **History:** `fetchPaymentHistory(supabase, policyId)` on the policy page, closed at first. One line each, such as "28 Dec 2026: amount due ₹12,000 → ₹12,500" or "Deleted: ₹12,000 due 1 Dec 2026", with "Bring back" on a deleted payment that is not there again. Nothing yet: "No payment was changed or deleted." lines with `is_automatic` were not made by the agent. Write "by PolicyDesk" on them, because the policy was changed. `commission` is what was noted for the payment before.
 
 All functions are in `features/payments/payment-corrections.ts`.
 
@@ -52,7 +53,10 @@ On the client's edit page, below everything else.
 - Frequency has two more values. Take the names from `TEXTS.frequency` in `@policydesk/shared/texts`: Monthly, Quarterly, Half-yearly, Yearly, Single premium. The list and the policy page now print the stored word, which would be "half_yearly".
 - New fields: "Start date" (`starts_on`), "Last premium on" (optional, "Only when premiums end before the policy does"), "Days to pay late" (`grace_days`, see "Grace period").
 - **"Create the payments for me"** (`auto_instalments`), off by default. When on, "Due date" is called "First instalment due". Check with `checkPolicy()` from `@policydesk/shared/policy-check`, which returns one text per field.
-- While it is on, call `previewInstalments(supabase, policy)` when one of the fields changes, and show the answer above "Save": "Adds 2 payments: ₹1,000 due 5 Jan 2027 and 5 Feb 2027. The next one is due 5 Mar 2027." Also `removed`, `changed`, and `counted`: "Your payment due 8 Jan 2027 counts as one of them."
+- While it is on, call `previewInstalments(supabase, policy)` when one of the fields changes, and show the answer above "Save": "Adds 2 payments: ₹1,000 due 5 Jan 2027 and 5 Feb 2027. The next one is due 5 Mar 2027." Also `removed`, `changed`, and `counted`: "Your payment due 8 Jan 2027 counts as one of them." only a payment with the same amount counts.
+- `near` lists the agent's payments close to one that is added, with another amount. "You also have a payment of ₹950 due 8 Jan 2027. If it is this premium, delete one of the two."
+- a policy that was paused goes on from the day it is resumed. `missed` lists what was not asked for: "5 payments from the pause are not added: ₹1,000 due 5 Jan 2027 and 4 more." with a box "Add them as well", off by default. When it is ticked, call `addMissedInstalments(supabase, policyId)` after saving. The preview of a saved policy still has them in `missed` later, so the policy page can offer "Add the missed ones" too.
+- when start date, signing date, insurer, type or the earlier policy of a saved policy changes, call `previewCommission(supabase, { id, ...changes })` from `features/commission/commission.ts`. When it is not empty, show above "Save": "Changes the commission of 3 paid premiums: ₹150 → ₹75 (renewal year) for ₹1,000 paid on 5 Dec 2026." `before` or `after` is null when none is noted: "not known".
 - When some of `added` are in the past, warn: "3 of them are already overdue. If they were paid, choose a later first day." Up to 120 can be added at once. The database says so when it is more.
 - Switching it off or setting the policy to inactive removes unpaid payments that are due after today. The preview shows them.
 - Every app calls `ensureInstalments(supabase)` once when it is opened, before it loads payments. A failure must not stop the page: show "New instalments could not be created. Payments may be missing here." with "Try again".
@@ -87,7 +91,10 @@ A page of its own, "Import", linked from Clients, Policies and Payments. CSV and
 
 **2. Check.** Show everything the preview says:
 - Per sheet: what it is (clients, policies, payments, or "Leave out"), the row with the headings, and one line per field with the column it comes from. `unsure` fields fit several columns, `missing` ones have none: both must be settled. `ignored` headings are listed as "Not imported". With "month first" as a choice for dates.
-- Every change goes back as `options.sheets` (one entry per sheet, in order: `kind`, `headingRow`, `columns`, `monthFirst`) and gives a new preview. Leave `columns` out until the agent changes one.
+- Excel can have read some dates with day and month swapped while others in the same column stayed text. The rows then have a problem that says so. Offer the choice for the sheet: "Excel's dates are right" (`excelDates: "right"`) or "Day and month are swapped" (`"swapped"`). It is null until the agent chose.
+- a heading "Premium Due" is no longer taken for a date, so it can be among `unsure` or `ignored`. `notes` now also say when a plain number was read as a date, and in what an existing payment differs from the file. A formula without a saved result is a problem of its row.
+- a cell over 32,767 characters, or a file that takes too long to read, gives 422 with the reason in `error`.
+- Every change goes back as `options.sheets` (one entry per sheet, in order: `kind`, `headingRow`, `columns`, `monthFirst`, `excelDates`) and gives a new preview. Leave `columns` out until the agent changes one.
 - Rows, problems first, with the row number of the file. Each has a `status`: "new", "exists", "problem" or "left-out". A problem row shows its `problems` at the field, and "Leave out", which adds "sheet:row" to `options.leaveOut`. `notes` are worth reading, but stop nothing.
 - "Import" is on only when `isReady`. Its label says what comes: "Add 120 clients, 140 policies and 2 insurance types". List the new insurance types and insurers by name, since a spelling mistake makes a new one.
 - Nothing to add: "Everything in this file is already in PolicyDesk."
@@ -96,10 +103,11 @@ A page of its own, "Import", linked from Clients, Policies and Payments. CSV and
 - 200: `added` with the numbers. "Added 120 clients, 140 policies." with "Undo this import".
 - 409: something changed since. Show `error` and the new `preview`.
 - 502 or no answer: show `error`. Trying again with the same `id` cannot import twice.
+- 409 also when the import with this `id` was undone in the meantime. The new `preview` needs a new `id`, as always.
 
 **Earlier imports**, below: `GET /api/import` gives the last 50 with file name, time and numbers. "Undo" calls `DELETE /api/import/<id>` with `{ accept: null }`.
 - 204: "Everything from book.xlsx was removed."
-- 409: `lost` counts the work done since with these records. List what is not zero ("3 clients were changed, 2 payments were added, 1 reminder was sent"), then "Remove it all anyway", which sends `{ accept: lost }`.
+- 409: `lost` counts the work done since with these records. List what is not zero ("3 clients were changed, 2 payments were added, 1 reminder was sent"), then "Remove it all anyway", which sends `{ accept: lost }`. `commission_rates`, "2 commission rates were entered". Payments that PolicyDesk created or changed by itself are not counted any more.
 
 ## Export
 
@@ -126,7 +134,7 @@ All functions are in `features/commission/commission.ts`, the checks and texts i
 
 **Rates** (in Settings or on the commission page): per insurer, with exceptions per insurance type, and per policy on the policy page. Fields "First year %", "Renewal %", and "GST in your premiums %" with the hint "0 when you enter premiums without GST, or when there is none on them. No commission is paid on GST." Check with `checkCommissionRate()`, save with `saveRate()`. After saving:
 - Ask "Use it for premiums that were paid already?" with "Only where the commission is missing" (`applyRates(supabase, since)`) and "Also replace what was noted since [day]" (with `true`).
-- Without that, a new rate counts for premiums paid from now on. Say so.
+- Without that, a new rate counts for premiums paid from now on. Say so. a payment that comes back, or is marked as paid again, keeps the rate that was noted for it before.
 
 **Commission page:** two months to choose from and until. `fetchCommission()` gives `months` and `gaps`.
 - A table per month: insurer, premiums, expected, received, TDS, and `differenceText(difference)`. Insurers pay late, so the current and the last month are not alarming. Do not colour them red.
@@ -155,7 +163,7 @@ On a client: "Family", with the name, the other members, and who is the contact.
 ## Policy documents
 
 On a policy: "Documents", from `fetchPolicyFiles(supabase, policyId)` in `features/policies/policy-files.ts`.
-- "Add a PDF": `uploadPolicyFile(supabase, agentId, id, policyId, file)` with an `id` made by the form, then `POST /api/policies/files/<id>`. Only its 200 means saved: "Saved policy.pdf." 422: show `error`. While it runs: "Uploading...", with the form locked. When either step fails, "Try again" with the same `id`.
+- "Add a PDF": `uploadPolicyFile(supabase, agentId, id, policyId, file)` with an `id` made by the form, then `POST /api/policies/files/<id>`. Only its 200 means saved: "Saved policy.pdf." 422: show `error`. While it runs: "Uploading...", with the form locked. When either step fails, "Try again" with the same `id`. when the policy or client was deleted during the upload, the first step fails with `TEXTS.file.policyGone`, and the file is gone. Trying again cannot help then, so go back to the client list. 404 in the second step means the same.
 - The name is a link to `/api/policies/files/<id>`, which downloads the file. The address behind it works for one minute.
 - "Delete": `DELETE /api/policies/files/<id>`. It cannot be undone, so ask first: "Delete policy.pdf? This cannot be undone."
 - None yet: "No documents. Add the PDF of the policy to have it at hand."

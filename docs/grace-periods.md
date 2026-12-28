@@ -21,7 +21,9 @@ including 16 December.
 - **Life:** the policyholder site of the regulator IRDAI,
   <https://www.policyholder.gov.in/web/guest/life3>: 15 days for monthly and 30
   days for yearly, half-yearly and quarterly payment, from the first unpaid
-  premium. Read directly.
+  premium. Read directly. The policies of LIC say "one month but not less than 30
+  days" for the longer frequencies, so a premium can have a day more there.
+  PolicyDesk shows 30 days, the shorter of the two.
 - **Health:** IRDAI, Master Circular on Health Insurance Business of 29 May 2024:
   15 days for monthly and 30 days for quarterly, half-yearly and annual
   instalments. Cover goes on in that time when the premium is paid in

@@ -53,9 +53,9 @@ npm ci
 
 Do this first: without the access rules, anyone with the public key can reach every record, and that key is part of both apps.
 
-In the Supabase dashboard, open the SQL Editor. Paste the whole content of each file into a new query and run it, in this order:
+Run the files at a quiet time, when nobody uses the apps: each one holds the tables for a moment, and a request that comes in then can fail. In the Supabase dashboard, open the SQL Editor. Paste the whole content of each file into a new query and run it, in this order:
 
-1. `supabase/check-access.sql` only reads. It shows for each table who can reach it. A new project has no tables yet, so it returns no rows.
+1. `supabase/check-access.sql` only reads. It shows for every table, view and file folder who can reach it, and which functions skip the access rules. A new project has no tables yet, so it returns hardly any rows.
 2. `supabase/migrations/001_initial_schema.sql` creates the tables.
 3. `supabase/migrations/002_agent_access_rules.sql` gives every record an owner and lets agents reach only their own.
 4. `supabase/migrations/003_payment_rules.sql` refuses payments that cannot be right.
@@ -68,11 +68,11 @@ In the Supabase dashboard, open the SQL Editor. Paste the whole content of each 
 11. `supabase/migrations/010_commission.sql` adds insurers, commission rates, and the commission to expect and received.
 12. `supabase/migrations/011_families.sql` puts clients together as families, and lists what is due.
 13. `supabase/migrations/012_policy_files.sql` keeps PDF files with a policy, in a second private folder.
-14. `supabase/check-access.sql` again. Every line must now say `PROTECTED`, and `channel_secrets` must say `SEALED`.
+14. `supabase/check-access.sql` again. Every line must now say `PROTECTED`, and `channel_secrets` must say `SEALED`. A `CHECK` can also be about something that did not come from these files, such as a function that Supabase or an extension added. Read what it does before you leave it.
 
 Do not stop after `001`: on many projects its tables are open to anyone who has the public key.
 
-All these files can safely be run again. From `002` on, each one either finishes completely or changes nothing.
+All these files can safely be run again, also one of them alone. From `002` on, each one either finishes completely or changes nothing.
 
 **If agents already use the apps:** bring out the new web and phone apps together with `003`. Older phone apps cannot mark payments as paid after it. Run `004` before you bring out this version of the web app, which reads its tables on most pages. `004` changes nothing for the phone app.
 
