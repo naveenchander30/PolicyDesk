@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { getAuthErrors, safeRedirectPath } from "@/lib/auth/auth";
+import { FORGOT_PAGE } from "@/lib/auth/recovery";
 import { errorMessage } from "@policydesk/shared/errors";
 
 type ValidationErrors = {
@@ -123,9 +125,10 @@ export function AuthForm() {
         {isLoading ? "Logging in..." : isSuccess ? "Logged in" : "Log in"}
       </button>
 
-      <p className="auth-switch">
-        No account, or forgot your password? Contact your agency admin.
-      </p>
+      <div className="auth-switch">
+        <p><Link href={FORGOT_PAGE}>Forgot your password?</Link></p>
+        <p>No account yet? Whoever set up PolicyDesk for you can add one.</p>
+      </div>
     </form>
   );
 }

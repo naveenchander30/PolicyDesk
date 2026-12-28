@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { PasswordSettings } from "@/features/settings/password-settings";
 import { WhatsAppHelp } from "@/features/settings/whatsapp-help";
 import { WhatsAppSettings } from "@/features/settings/whatsapp-settings";
 import { publicHost } from "@/lib/origin";
@@ -11,7 +12,8 @@ import { hasServerSecret, SECRET_KEY_HELP, verifyToken } from "@/lib/whatsapp/se
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const saved = await fetchCheckedConnection(await createServerSupabaseClient());
+  const supabase = await createServerSupabaseClient();
+  const [saved, { data }] = await Promise.all([fetchCheckedConnection(supabase), supabase.auth.getClaims()]);
   const isPossible = hasServerSecret();
 
   return (
@@ -35,6 +37,9 @@ export default async function SettingsPage() {
         isDemo={demoUrl() !== null}
       />
       <WhatsAppHelp />
+      <h2>Password</h2>
+      <p>You are signed in as {data?.claims.email}. Changing the password signs out your other devices.</p>
+      <PasswordSettings email={data?.claims.email ?? ""} />
     </div>
   );
 }

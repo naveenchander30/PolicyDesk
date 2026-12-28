@@ -1437,6 +1437,31 @@ form label textarea {
   font-weight: 600;
 }
 
+.field {
+  margin-bottom: 20px;
+}
+
+.field label {
+  margin-bottom: 6px;
+}
+
+.field .field-error,
+.field .field-hint {
+  min-height: 0;
+  margin: 0 0 4px;
+}
+
+/* The button lies in the line of the label, so that it never covers what is typed. */
+.password-field {
+  position: relative;
+}
+
+.password-field .quiet-button {
+  position: absolute;
+  top: -12px;
+  right: 0;
+}
+
 .form-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1562,6 +1587,13 @@ dialog::backdrop {
 
 .auth-switch {
   margin-top: 28px;
+}
+
+.auth-switch a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--text);
 }
 
 /* ── Loading ── */
