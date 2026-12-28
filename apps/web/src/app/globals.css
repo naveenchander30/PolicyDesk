@@ -706,8 +706,9 @@ button:disabled::after,
 
 .group-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
+  gap: 8px 12px;
   border-bottom: 1.5px solid var(--text);
   padding-bottom: 10px;
 }

@@ -270,7 +270,7 @@
 }
 
 .composer textarea {
-  min-height: 72px;
+  min-height: 48px;
 }
 
 .composer .field-hint {
@@ -389,6 +389,14 @@
 .chat-side > .quiet-button,
 .chat-side > .confirm {
   margin-top: 20px;
+}
+
+.chat-side > .quiet-button {
+  display: block;
+}
+
+.chat-side > .quiet-button + .quiet-button {
+  margin-top: 0;
 }
 
 .chat-payments li,
@@ -665,7 +673,12 @@
   }
 
   .chat-head h2 {
+    display: -webkit-box;
+    overflow: hidden;
     font-size: 1.25rem;
+    line-height: 1.15;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   .chat-back {

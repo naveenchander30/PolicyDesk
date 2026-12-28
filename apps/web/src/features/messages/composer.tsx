@@ -44,7 +44,7 @@ export function Composer({ conversationId, freeUntil, now, noTemplateReason, pro
               <TimeRing left={(new Date(freeUntil).getTime() - time.getTime()) / DAY_MS} />
               <span>You can write freely for another {timeLeft(new Date(freeUntil), time)}. A new message from the client starts 24 hours again.</span>
             </p>
-            <button type="submit" disabled={isSending || !text.trim()}>{isSending ? "Sending..." : "Send"}</button>
+            <button type="submit" className="button" disabled={isSending || !text.trim()}>{isSending ? "Sending..." : "Send"}</button>
           </div>
         </form>
       ) : (
