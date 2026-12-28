@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateEmail, validatePassword, getAuthErrors } from './auth';
+import { validateEmail, getAuthErrors, safeRedirectPath } from './auth';
 
 describe('validateEmail', () => {
   it('returns true for valid email', () => {
@@ -12,20 +12,6 @@ describe('validateEmail', () => {
 
   it('returns false for empty string', () => {
     expect(validateEmail('')).toBe(false);
-  });
-});
-
-describe('validatePassword', () => {
-  it('returns true for password 8+ characters', () => {
-    expect(validatePassword('longenough123')).toBe(true);
-  });
-
-  it('returns false for password under 8 characters', () => {
-    expect(validatePassword('short')).toBe(false);
-  });
-
-  it('returns false for empty string', () => {
-    expect(validatePassword('')).toBe(false);
   });
 });
 
@@ -49,14 +35,38 @@ describe('getAuthErrors', () => {
     expect(errors.password).toBe('Password is required.');
   });
 
-  it('returns password too short', () => {
-    const errors = getAuthErrors('user@example.com', 'short');
-    expect(errors.password).toBe('Password must be at least 8 characters.');
+  it('accepts a short password, because the server decides if it is right', () => {
+    expect(getAuthErrors('user@example.com', 'short')).toEqual({});
   });
 
   it('returns multiple errors', () => {
     const errors = getAuthErrors('', '');
     expect(errors.email).toBe('Email is required.');
     expect(errors.password).toBe('Password is required.');
+  });
+});
+
+describe('safeRedirectPath', () => {
+  it('keeps pages of this app', () => {
+    expect(safeRedirectPath('/clients')).toBe('/clients');
+    expect(safeRedirectPath('/payments?view=overdue&page=2')).toBe('/payments?view=overdue&page=2');
+  });
+
+  it('falls back to the dashboard when nothing was asked for', () => {
+    expect(safeRedirectPath(null)).toBe('/dashboard');
+    expect(safeRedirectPath('')).toBe('/dashboard');
+  });
+
+  it.each([
+    'https://evil.example',
+    '//evil.example',
+    '/\\evil.example',
+    '/\t/evil.example',
+    '/.//evil.example',
+    '/x/..//evil.example',
+    'javascript:alert(1)',
+    'evil.example'
+  ])('does not leave the app for %j', (target) => {
+    expect(safeRedirectPath(target)).toBe('/dashboard');
   });
 });

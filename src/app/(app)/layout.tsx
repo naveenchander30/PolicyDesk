@@ -8,9 +8,9 @@ export default async function ProtectedLayout({
   children: React.ReactNode;
 }) {
   const supabase = await createServerSupabaseClient();
-  const { data: { session } } = await supabase.auth.getSession();
+  const { data } = await supabase.auth.getClaims();
 
-  if (!session) {
+  if (!data?.claims) {
     redirect("/login");
   }
 

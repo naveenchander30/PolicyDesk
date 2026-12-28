@@ -5,8 +5,8 @@ import { sendReminders } from "@/lib/reminders/send-reminders";
 export async function POST() {
   try {
     const supabase = await createServerSupabaseClient();
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
+    const { data } = await supabase.auth.getClaims();
+    if (!data?.claims) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
