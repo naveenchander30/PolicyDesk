@@ -59,8 +59,10 @@ export function readCsv(bytes: Uint8Array): Table {
     if (letter === "\n") line++;
     if (isQuoted) {
       if (letter !== '"') cell += letter;
-      else if (text[i + 1] === '"') (cell += '"'), i++;
-      else isQuoted = false;
+      else if (text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else isQuoted = false;
     } else if (letter === '"' && isBlank) {
       isQuoted = true;
       quoteStart = line;
@@ -69,7 +71,10 @@ export function readCsv(bytes: Uint8Array): Table {
     } else if (letter === separator) {
       endCell();
     } else if (letter === "\n" || letter === "\r") {
-      if (letter === "\r" && text[i + 1] === "\n") (i++, line++);
+      if (letter === "\r" && text[i + 1] === "\n") {
+        i++;
+        line++;
+      }
       endRow();
       if (letter === "\r" && text[i] !== "\n") line++;
       rowLine = line;

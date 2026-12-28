@@ -191,7 +191,9 @@ export function createDataApi({ db }: Project) {
     const query = `public.${name(fn)}(${values.join(", ")})`;
     return as(caller, async (run) => {
       if (facts.proretset) return answerRows(request, (await run(`select to_jsonb(r) as row from ${query} r`)).map((item) => item.row));
-      return answer(200, (await run(`select ${query} as row`))[0].row || null);
+      // A function without a result gives an empty text here, and nothing over the real data API.
+      const { row } = (await run(`select ${query} as row`))[0];
+      return answer(200, row === "" ? null : row);
     });
   }
 

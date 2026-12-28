@@ -66,7 +66,7 @@ describe("run_import", () => {
 
   it("cannot add to another agent's records, or in their name", async () => {
     const batch = records();
-    batch.policies[0].client_id = asha;
+    Object.assign(batch.policies[0], { client_id: asha });
     await expect(importInto(asB, batch)).rejects.toThrow("foreign key");
     const mine = records();
     Object.assign(mine.clients[0], { owner_id: "00000000-0000-4000-8000-000000000000", import_id: randomUUID() });
