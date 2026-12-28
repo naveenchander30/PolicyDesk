@@ -8,6 +8,7 @@ import { Form } from "@/components/form";
 import { Loaded, useLoad } from "@/components/load";
 import { dayInIndia } from "@/lib/dates";
 import { AMOUNT_HELP, parseRupees } from "@/lib/money";
+import { newId } from "@/lib/new-id";
 import { fetchPolicies } from "@/features/policies/policy.queries";
 import { policyDetail, policyLabel } from "@/features/policies/policy-label";
 import { PolicyWithDetails } from "@/features/policies/policy.types";
@@ -23,6 +24,7 @@ export default function PaymentFormScreen() {
 }
 
 function PaymentForm({ policies, forPolicyId = "" }: { policies: PolicyWithDetails[]; forPolicyId?: string }) {
+  const [newPaymentId] = useState(newId);
   const [policyId, setPolicyId] = useState(forPolicyId);
   const [amount, setAmount] = useState("");
   const [dueDate, setDueDate] = useState("");
@@ -43,7 +45,7 @@ function PaymentForm({ policies, forPolicyId = "" }: { policies: PolicyWithDetai
       due_date: dueDate,
       ...(alreadyPaid ? { status: "paid", amount_paid: amountDue, paid_on: paidOn } : { status: "pending" }),
     };
-    await createPayment(input, signal);
+    await createPayment(newPaymentId, input, signal);
   }
 
   return (

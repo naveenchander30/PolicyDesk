@@ -5,6 +5,7 @@ import { DateField, isDay } from "@/components/date-field";
 import { Form } from "@/components/form";
 import { Loaded, useLoad } from "@/components/load";
 import { AMOUNT_HELP, parseRupees } from "@/lib/money";
+import { newId } from "@/lib/new-id";
 import { fetchClients } from "@/features/clients/client.queries";
 import { Client } from "@/features/clients/client.types";
 import { fetchInsuranceTypes } from "@/features/insurance-types/insurance-type.queries";
@@ -39,6 +40,7 @@ type Props = {
 };
 
 function PolicyForm({ clients, types, policy, forClientId }: Props) {
+  const [newPolicyId] = useState(newId);
   const [clientId, setClientId] = useState(policy?.client_id ?? forClientId ?? "");
   const [typeId, setTypeId] = useState(policy?.insurance_type_id ?? "");
   const [premium, setPremium] = useState(policy?.premium_amount?.toString() ?? "");
@@ -61,7 +63,7 @@ function PolicyForm({ clients, types, policy, forClientId }: Props) {
       expires_on: expiresOn || null,
       status: policy?.status ?? "active",
     };
-    await (policy ? updatePolicy(policy.id, input, signal) : createPolicy(input, signal));
+    await (policy ? updatePolicy(policy.id, input, signal) : createPolicy(newPolicyId, input, signal));
   }
 
   return (

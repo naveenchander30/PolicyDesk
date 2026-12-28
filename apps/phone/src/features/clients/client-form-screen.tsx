@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { TextInput } from "react-native-paper";
 import { Form } from "@/components/form";
 import { Loaded, useLoad } from "@/components/load";
+import { newId } from "@/lib/new-id";
 import { useAppRoute } from "@/navigation/routes";
 import { createClient, fetchClient, updateClient } from "./client.queries";
 import { Client } from "./client.types";
@@ -14,6 +15,7 @@ export default function ClientFormScreen() {
 }
 
 function ClientForm({ client }: { client: Client | null }) {
+  const [newClientId] = useState(newId);
   const [name, setName] = useState(client?.name ?? "");
   const [email, setEmail] = useState(client?.email ?? "");
   const [phone, setPhone] = useState(client?.phone ?? "");
@@ -29,7 +31,7 @@ function ClientForm({ client }: { client: Client | null }) {
       email: email.trim() || null,
       notes: notes.trim() || null,
     };
-    await (client ? updateClient(client.id, input, signal) : createClient(input, signal));
+    await (client ? updateClient(client.id, input, signal) : createClient(newClientId, input, signal));
   }
 
   return (

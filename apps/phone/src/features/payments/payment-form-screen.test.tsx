@@ -1,5 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react-native";
-import { breakDown, openApp, pass, pickDay, press, repair, sentWith, tables, type, useTestApp } from "../test-app";
+import {
+  breakDown, loseAnswers, openApp, pass, pickDay, press, repair, sentWith, tables, type, useTestApp,
+} from "../test-app";
 import { AMOUNT_HELP } from "@/lib/money";
 
 const policy = (id: string, client: string, number: string | null) => ({
@@ -18,6 +20,8 @@ async function openForm() {
 }
 
 const save = () => press("Create Payment");
+
+const ID = expect.stringMatching(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
 
 async function turnOnAlreadyPaid() {
   fireEvent(screen.getByLabelText("Already paid"), "valueChange", true);
@@ -59,7 +63,7 @@ describe("payment form", () => {
     expect(sentWith("POST")).toEqual([
       expect.objectContaining({
         table: "payments",
-        body: { policy_id: "p2", amount_due: 15000, due_date: "2027-01-15", status: "pending" },
+        body: { id: ID, policy_id: "p2", amount_due: 15000, due_date: "2027-01-15", status: "pending" },
       }),
     ]);
     expect(screen.queryByText("Create Payment")).toBeNull();
@@ -90,6 +94,7 @@ describe("payment form", () => {
     await save();
 
     expect(sentWith("POST")[0].body).toEqual({
+      id: ID,
       policy_id: "p3",
       amount_due: 150000.5,
       due_date: "2026-12-15",
@@ -109,6 +114,47 @@ describe("payment form", () => {
     await save();
     expect(screen.getByText("The database is being repaired.")).toBeTruthy();
     expect(screen.getByLabelText("Amount due (₹)").props.value).toBe("500");
+  });
+
+  describe("when the answer to a saved payment is lost", () => {
+    beforeEach(async () => {
+      await openForm();
+      await press(/^Policy: /);
+      await press("Asha - Motor POL-1");
+      type("Amount due (₹)", "500");
+      await pickDay("Due date", "2027-01-15");
+      loseAnswers("POST payments");
+      await save();
+      expect(screen.getByText("Could not reach the server. Check your connection and try again.")).toBeTruthy();
+      repair();
+    });
+
+    it("saves it once when the button is pressed again", async () => {
+      await save();
+      expect(sentWith("POST")).toHaveLength(2);
+      expect(tables.payments).toHaveLength(1);
+      expect(screen.queryByText("Create Payment")).toBeNull();
+    });
+
+    it("does not claim that later changes in the form were saved", async () => {
+      type("Amount due (₹)", "5000");
+      await save();
+      expect(screen.getByText(/^This was already saved when you pressed the button before, with other details\./)).toBeTruthy();
+      expect(tables.payments).toMatchObject([{ amount_due: 500 }]);
+    });
+  });
+
+  it("gives every new form its own payment", async () => {
+    await openApp();
+    for (let i = 0; i < 2; i++) {
+      await press("Record Payment");
+      await press(/^Policy: /);
+      await press("Asha - Motor POL-1");
+      type("Amount due (₹)", "500");
+      await pickDay("Due date", "2027-01-15");
+      await save();
+    }
+    expect(tables.payments).toHaveLength(2);
   });
 
   it("says so when the policies cannot be loaded", async () => {

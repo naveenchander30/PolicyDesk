@@ -151,9 +151,11 @@ async function answerTo(input: RequestInfo | URL, init: RequestInit): Promise<Re
   if (failure) return reply(failure.status, failure.body);
 
   if (method === "POST") {
+    if (tables[table].some((row) => row.id === body.id)) {
+      return reply(409, { code: "23505", message: `duplicate key value violates unique constraint "${table}_pkey"` });
+    }
     const joined = (name: string, id: unknown) => tables[name].find((row) => row.id === id);
     tables[table].push({
-      id: `new-${tables[table].length}`,
       ...body,
       clients: joined("clients", body.client_id),
       insurance_types: joined("insurance_types", body.insurance_type_id),

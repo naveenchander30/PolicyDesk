@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { dayInIndia } from "@/lib/dates";
 import { fetchRows } from "@/features/fetch-rows";
+import { insertOnce } from "@/features/insert-once";
 import { Payment, PaymentInput, PaymentWithPolicy } from "./payment.types";
 
 export type PaymentView = "unpaid" | "overdue" | "paid";
@@ -32,9 +33,9 @@ export function fetchPayments(
   return fetchRows(query, signal, limit);
 }
 
-export async function createPayment(input: PaymentInput, signal: AbortSignal): Promise<void> {
-  const { error } = await supabase.from("payments").insert(input).abortSignal(signal);
-  if (error) throw error;
+/** `id` belongs to the form, so that saving it twice adds one payment. */
+export function createPayment(id: string, input: PaymentInput, signal: AbortSignal): Promise<void> {
+  return insertOnce("payments", { id, ...input }, signal);
 }
 
 /**

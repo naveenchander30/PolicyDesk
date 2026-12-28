@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { fetchRows } from "@/features/fetch-rows";
+import { insertOnce } from "@/features/insert-once";
 import { PolicyInput, PolicyWithDetails, PolicyWithPayments } from "./policy.types";
 
 const MISSING = "This policy no longer exists.";
@@ -31,9 +32,9 @@ export async function fetchPolicy(id: string, signal: AbortSignal): Promise<Poli
   return data;
 }
 
-export async function createPolicy(input: PolicyInput, signal: AbortSignal): Promise<void> {
-  const { error } = await supabase.from("policies").insert(input).abortSignal(signal);
-  if (error) throw error;
+/** `id` belongs to the form, so that saving it twice adds one policy. */
+export function createPolicy(id: string, input: PolicyInput, signal: AbortSignal): Promise<void> {
+  return insertOnce("policies", { id, ...input }, signal);
 }
 
 export async function updatePolicy(id: string, input: PolicyInput, signal: AbortSignal): Promise<void> {
