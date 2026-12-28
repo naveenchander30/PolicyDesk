@@ -16,6 +16,30 @@ export const TEXTS = {
     yearly: "Yearly",
     single: "Single premium"
   },
+  policy: {
+    premiumMissing: "Enter the premium, so that the instalments have an amount.",
+    frequencyMissing: "Choose how often the premium is paid.",
+    firstDayMissing: "Enter the day the first instalment is due.",
+    endBeforeStart: "The policy ends before it starts.",
+    firstDayAfterEnd: "The first instalment is due after the policy ends.",
+    lastDayBeforeFirst: "The last premium is due before the first one."
+  },
+  renewal: {
+    message: "Hello {name}, your {policy} ends on {day}. Shall we renew it? Please reply, so that your cover continues without a gap.",
+    messageEnded: "Hello {name}, your {policy} ended on {day}. If it was not renewed, please contact me soon.",
+    policy: "{type} policy",
+    policyWithNumber: "{type} policy {number}"
+  },
+  grace: {
+    daysLeft: "Usually {days} days left to pay, until {day}.",
+    oneDayLeft: "Usually 1 day left to pay, until {day}.",
+    lastDay: "Today is usually the last day to pay.",
+    over: "The usual extra time to pay ended on {day}. The policy may have lapsed. Ask the insurer.",
+    none: "There is usually no extra time to pay. The policy may have lapsed on {day}. Ask the insurer.",
+    unknown: "PolicyDesk does not know the extra time to pay for this policy. Look in the policy document.",
+    help: "These are the usual rules in India, and no promise of cover. The policy document and the insurer decide."
+  },
+  category: { life: "Life", health: "Health", motor: "Motor", other: "Other" },
   policyStatus: { active: "Active", inactive: "Inactive" },
   paymentStatus: { paid: "Paid", pending: "Unpaid" },
   importFields: {
