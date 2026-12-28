@@ -2,12 +2,15 @@
 --
 -- Paste this into Supabase > SQL Editor and run it. It only reads; it changes
 -- nothing. Run it before the migrations to see whether a live project is exposed,
--- and again afterwards: every row should then say PROTECTED.
+-- and again afterwards: every row should then say PROTECTED, except
+-- channel_secrets, which should say SEALED.
 
 with tables as (
   select
     c.oid,
     c.relname as table_name,
+    c.relkind = 'v' as is_view,
+    'security_invoker=true' = any (c.reloptions) as follows_rules,
     c.relrowsecurity as rules_on,
     has_table_privilege('anon', c.oid, 'select, insert, update, delete') as anon_allowed,
     has_table_privilege('authenticated', c.oid, 'select') as users_allowed,
@@ -34,12 +37,26 @@ with tables as (
     ) as rule_for_all_users
   from pg_class c
   where c.relnamespace = 'public'::regnamespace
-    and c.relkind = 'r'
-    and c.relname in ('clients', 'insurance_types', 'policies', 'payments', 'reminder_logs')
+    and c.relkind in ('r', 'v')
+    and c.relname in (
+      'clients', 'insurance_types', 'policies', 'payments', 'reminder_logs',
+      'channel_connections', 'channel_secrets', 'conversations', 'messages', 'message_permissions',
+      'conversation_overview', 'client_permissions'
+    )
 )
 select
   table_name,
   case
+    when is_view and anon_allowed
+      then 'OPEN: anyone with the public key can use this view'
+    when is_view and follows_rules is not true
+      then 'SHARED: this view ignores the access rules'
+    when is_view and users_allowed
+      then 'PROTECTED: shows only what the tables behind it allow'
+    when table_name = 'channel_secrets' and rules_on and rules = 0 and not anon_allowed and not users_allowed
+      then 'SEALED: only the web server reaches it, through its own functions'
+    when table_name = 'channel_secrets'
+      then 'OPEN: nobody should have access to this table, run migration 004 again'
     when anon_allowed and (not rules_on or rule_for_everyone)
       then 'OPEN: anyone with the public key can reach every row'
     when users_allowed and (not rules_on or rule_for_all_users)

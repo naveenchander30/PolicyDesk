@@ -5,105 +5,23 @@
 // the first one.
 
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { PGlite } from "@electric-sql/pglite";
-import { uuid_ossp } from "@electric-sql/pglite/contrib/uuid_ossp";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { MIGRATIONS, readFile, type Row, type Run, startPostgres } from "./project";
 
 // Children first, so that deleting in this order never meets a link.
 const TABLES = ["reminder_logs", "payments", "policies", "clients", "insurance_types"] as const;
 
 type Table = (typeof TABLES)[number];
-type Row = Record<string, unknown>;
-type Run = (sql: string, params?: unknown[]) => Promise<Row[]>;
 
-const readFile = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const INITIAL_SCHEMA = readFile("migrations/001_initial_schema.sql");
-const ACCESS_RULES = readFile("migrations/002_agent_access_rules.sql");
-const PAYMENT_RULES = readFile("migrations/003_payment_rules.sql");
+const [, ACCESS_RULES, PAYMENT_RULES] = MIGRATIONS;
 const CHECK_ACCESS = readFile("check-access.sql");
 
-let db: PGlite;
-
-beforeAll(async () => {
-  db = await PGlite.create({ extensions: { uuid_ossp } });
-  // project_admin stands for the role behind Supabase's SQL Editor, which is
-  // not a superuser.
-  await db.exec(`
-    create role anon;
-    create role authenticated;
-    create role project_admin bypassrls;
-    create schema extensions;
-    create extension "uuid-ossp" with schema extensions;
-    grant usage on schema extensions to public;
-  `);
-}, 60_000);
+const { db, createProject, runInSqlEditor, requestsAs, createAccount } = await startPostgres();
 
 afterAll(() => db.close());
 
-/** A Supabase project with the first migration, as it was before the access rules. */
-async function createProject({ open }: { open: boolean }) {
-  await db.exec(`
-    reset all;
-    set search_path = public, extensions;
-    drop schema if exists public, auth cascade;
-    create schema public authorization project_admin;
-    create schema auth;
-    create table auth.users (id uuid primary key default gen_random_uuid(), email text);
-    create function auth.uid() returns uuid language sql stable as
-      $$ select (current_setting('request.jwt.claims', true)::jsonb ->> 'sub')::uuid $$;
-    grant usage on schema public, auth to anon, authenticated, project_admin;
-    grant select, references on auth.users to project_admin;
-  `);
-
-  if (open) {
-    await db.exec(`
-      alter default privileges for role project_admin in schema public
-        grant all on tables to anon, authenticated;
-    `);
-  }
-
-  await runInSqlEditor(INITIAL_SCHEMA);
-
-  if (open) {
-    for (const table of TABLES) {
-      await runInSqlEditor(`create policy "Allow everyone" on ${table} using (true) with check (true)`);
-    }
-  }
-}
-
-/** The SQL Editor sends a whole file at once. */
-async function runInSqlEditor(sql: string) {
-  await db.exec("set role project_admin");
-  try {
-    return await db.exec(sql);
-  } catch (error) {
-    await db.exec("rollback");
-    throw error;
-  } finally {
-    await db.exec("reset role");
-  }
-}
-
-/** The data API runs each request in its own transaction, with the role and account of the token it came with. */
-function requestsAs(role: string, account?: string): Run {
-  return (sql, params) =>
-    db.transaction(async (tx) => {
-      await tx.query("select set_config('role', $1, true), set_config('request.jwt.claims', $2, true)", [
-        role,
-        JSON.stringify({ role, sub: account })
-      ]);
-      return (await tx.query<Row>(sql, params)).rows;
-    });
-}
-
 const publicKey = requestsAs("anon");
 const admin = requestsAs("project_admin");
-
-async function createAccount(email: string) {
-  const { rows } = await db.query<{ id: string }>("insert into auth.users (email) values ($1) returning id", [email]);
-  return rows[0].id;
-}
 
 /** Adds one linked record to every table, with the same columns the apps send. None of them is the owner. */
 async function addRecords(run: Run): Promise<Record<Table, string>> {

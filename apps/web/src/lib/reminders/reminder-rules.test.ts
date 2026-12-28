@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { planReminders, whatsAppNumber, type ReminderPayment } from "./reminder-rules";
+import { whatsAppNumber } from "@/lib/phone";
+import { planReminders, type ReminderPayment } from "./reminder-rules";
 
 // 11:30 am on 22 December 2026 in India.
 const NOW = new Date("2026-12-22T06:00:00Z");
