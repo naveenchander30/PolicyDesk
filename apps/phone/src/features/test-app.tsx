@@ -88,15 +88,25 @@ const OPERATORS: Record<string, (value: unknown, wanted: string) => boolean> = {
   eq: (value, wanted) => String(value) === wanted,
   neq: (value, wanted) => String(value) !== wanted,
   lt: (value, wanted) => value != null && String(value) < wanted,
+  gt: (value, wanted) => value != null && String(value) > wanted,
   gte: (value, wanted) => value != null && String(value) >= wanted,
   is: (value) => value == null,
+  in: (value, wanted) => wanted.slice(1, -1).split(",").includes(String(value)),
+};
+
+/** "(a.eq.1,and(b.eq.2,c.eq.3))" as "a.eq.1" and "and(b.eq.2,c.eq.3)". */
+const partsOf = (list: string) => list.slice(1, -1).match(/\w+\([^)]*\)|[^,]+/g) ?? [];
+
+const meetsPart = (row: Row, part: string) => {
+  const dot = part.indexOf(".");
+  return meets(row, part.slice(0, dot), part.slice(dot + 1));
 };
 
 function meets(row: Row, column: string, condition: string): boolean {
   if (column === "or") {
-    return condition.slice(1, -1).split(",").some((part) => {
-      const dot = part.indexOf(".");
-      return meets(row, part.slice(0, dot), part.slice(dot + 1));
+    return partsOf(condition).some((part) => {
+      if (part.startsWith("and(")) return partsOf(part.slice(3)).every((each) => meetsPart(row, each));
+      return meetsPart(row, part);
     });
   }
   const dot = condition.indexOf(".");

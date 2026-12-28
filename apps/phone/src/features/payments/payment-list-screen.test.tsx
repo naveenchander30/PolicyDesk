@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen } from "@testing-library/react-native";
 import { FlatList } from "react-native";
 import {
   breakDown, loseAnswers, openApp, openTab, pass, press, repair, sentWith, tables, useTestApp,
@@ -159,18 +159,87 @@ describe("payment list", () => {
     expect(screen.queryByText("Mark paid")).toBeNull();
   });
 
+  const list = () => screen.UNSAFE_getAllByType(FlatList).at(-1)!;
+  const ids = () => list().props.data.map(({ id }: { id: string }) => id);
+  const number = (i: number) => String(i).padStart(3, "0");
+
+  async function scrollToEnd() {
+    fireEvent(list(), "endReached");
+    await pass(1);
+  }
+
   it("loads more at the end of the list", async () => {
-    tables.payments = Array.from({ length: 130 }, (_, i) => payment(String(i).padStart(3, "0"), "2026-12-15"));
+    tables.payments = Array.from({ length: 130 }, (_, i) => payment(number(i), "2026-12-15"));
     await openList();
-    const list = () => screen.UNSAFE_getAllByType(FlatList).at(-1)!;
-    const seen = [list().props.data.length];
+    const seen = [ids().length];
 
     for (let i = 0; i < 3; i++) {
-      fireEvent(list(), "endReached");
-      await pass(1);
-      seen.push(list().props.data.length);
+      await scrollToEnd();
+      seen.push(ids().length);
     }
     expect(seen).toEqual([50, 100, 130, 130]);
+    expect(new Set(ids()).size).toBe(130);
+  });
+
+  it("asks only for the rows that are missing, and leaves the others as they are", async () => {
+    tables.payments = Array.from({ length: 130 }, (_, i) => payment(number(i), "2026-12-15"));
+    await openList();
+    const before = list().props.data;
+    const requests = sentWith("GET").length;
+    // Paid in the web app in the meantime. The rows after it move up, and none of them may be skipped.
+    Object.assign(tables.payments[3], { status: "paid", paid_on: "2026-12-20" });
+    await scrollToEnd();
+
+    expect(sentWith("GET")).toHaveLength(requests + 1);
+    expect(ids()).toEqual(Array.from({ length: 100 }, (_, i) => number(i)));
+    expect(list().props.data.slice(0, 50).every((row: unknown, i: number) => row === before[i])).toBe(true);
+  });
+
+  it("goes on after payments of different days, and ends with those without a date", async () => {
+    tables.payments = Array.from({ length: 120 }, (_, i) =>
+      payment(number(i), i < 70 ? `2027-01-${String(1 + Math.floor(i / 7)).padStart(2, "0")}` : null),
+    );
+    await openList();
+    await scrollToEnd();
+    await scrollToEnd();
+    expect(ids()).toEqual(Array.from({ length: 120 }, (_, i) => number(i)));
+
+    tables.payments = Array.from({ length: 70 }, (_, i) =>
+      ({ ...paid(number(i), `2026-12-${i < 60 ? 20 : 10}`), ...(i > 65 && { paid_on: null }) }),
+    );
+    await press("Paid");
+    await scrollToEnd();
+    expect(ids()).toEqual(Array.from({ length: 70 }, (_, i) => number(i)));
+  });
+
+  it("keeps the rows when loading more fails, says why and tries again", async () => {
+    tables.payments = Array.from({ length: 60 }, (_, i) => payment(number(i), "2026-12-15"));
+    await openList();
+    breakDown("GET payments");
+    await scrollToEnd();
+    expect(ids()).toHaveLength(50);
+    // The end of a long list is not drawn in a test, so this looks at what the list was given.
+    act(() => list().props.ListFooterComponent.props.children.props.onRetry());
+    repair();
+    await pass(1);
+    expect(ids()).toHaveLength(60);
+  });
+
+  it("still has all rows after one of them is marked as paid", async () => {
+    tables.payments = Array.from({ length: 130 }, (_, i) => payment(number(i), "2026-12-15"));
+    await openList();
+    await scrollToEnd();
+    fireEvent.press(screen.getAllByText("Mark paid")[0]);
+    await pass(1);
+    expect(ids()).toEqual(Array.from({ length: 100 }, (_, i) => number(i + 1)));
+  });
+
+  it("opens the policy of a payment", async () => {
+    tables.payments = [payment("a", "2026-12-15")];
+    tables.policies = [{ id: "p1", ...policies, payments: [] }];
+    await openList();
+    await press(/^Asha/);
+    expect(screen.getByText("Policy POL-1")).toBeTruthy();
   });
 
   it("shows why it could not load instead of an empty list", async () => {

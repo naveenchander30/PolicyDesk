@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Button } from "@/components/button";
 import { Text } from "@/components/text";
 import { dayInIndia, formatDate } from "@policydesk/shared/dates";
@@ -23,9 +23,11 @@ type Props = {
   marking: Marking;
   /** Whose payment it is and for what, where the screen does not say so already. */
   children?: ReactNode;
+  /** Opens the policy, where the screen is not already about it. */
+  onOpen?: () => void;
 };
 
-export function PaymentRow({ payment, client, marking, children }: Props) {
+export function PaymentRow({ payment, client, marking, children, onOpen }: Props) {
   const colors = useColors();
   const today = dayInIndia();
   const isLate = paymentState(payment, today) === "overdue";
@@ -34,13 +36,19 @@ export function PaymentRow({ payment, client, marking, children }: Props) {
 
   return (
     <View style={[styles.row, { borderBottomColor: colors.rule }]}>
-      <View style={styles.facts}>
+      <Pressable
+        accessibilityRole={onOpen && "button"}
+        accessibilityHint={onOpen && "Opens the policy"}
+        disabled={!onOpen}
+        onPress={onOpen}
+        style={({ pressed }) => [styles.facts, pressed && styles.pressed]}
+      >
         {children}
         <View style={styles.dates}>
           <Text variant="quiet" color="dim">{dateLine(payment)}</Text>
           {isLate ? <Text variant="quiet" color="lateText">{dueInWords(payment.due_date, today)}</Text> : null}
         </View>
-      </View>
+      </Pressable>
       <View style={styles.side}>
         <Text variant="amount">{formatRupees(amount)}</Text>
         <MarkPaidButton payment={payment} client={client} marking={marking} isQuiet={!isLate} />
@@ -69,6 +77,7 @@ export function MarkPaidButton({ payment, client, marking, isQuiet }: ButtonProp
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 13, borderBottomWidth: 1 },
   facts: { flex: 1, gap: 1 },
+  pressed: { opacity: 0.6 },
   dates: { flexDirection: "row", flexWrap: "wrap", columnGap: 10 },
   side: { alignItems: "flex-end", gap: 6 },
 });

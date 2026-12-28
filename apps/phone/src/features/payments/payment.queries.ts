@@ -7,28 +7,37 @@ import { Payment, PaymentInput, PaymentWithPolicy } from "./payment.types";
 
 export type PaymentView = "unpaid" | "overdue" | "paid";
 
-/** The first `limit` payments of a view: the oldest debts, or the latest that were paid. */
+/**
+ * The first `limit` payments of a view: the oldest debts, or the latest that were paid. With `last`, the ones that
+ * come after it. A place in the list would not do for that, because payments move up when an earlier one is paid.
+ */
 export function fetchPayments(
   view: PaymentView,
   limit: number,
   signal: AbortSignal,
+  last?: Payment,
 ): Promise<PaymentWithPolicy[]> {
   const today = dayInIndia();
+  const isPaid = view === "paid";
+  const day = isPaid ? "paid_on" : "due_date";
 
   const query = (from: number, to: number) => {
     let payments = supabase
       .from("payments")
       .select("*, policies(policy_number, insurance_types(name), clients(name))")
+      .order(day, { ascending: !isPaid, nullsFirst: false })
+      .order("id")
       .range(from, to);
 
-    if (view === "paid") {
-      payments = payments.eq("status", "paid").order("paid_on", { ascending: false, nullsFirst: false });
-    } else {
-      payments = payments.neq("status", "paid").order("due_date", { nullsFirst: false });
-      if (view === "overdue") payments = payments.lt("due_date", today);
+    payments = isPaid ? payments.eq("status", "paid") : payments.neq("status", "paid");
+    if (view === "overdue") payments = payments.lt("due_date", today);
+    // Payments without a date come last, so only those can follow another one of them.
+    if (last && !last[day]) payments = payments.is(day, null).gt("id", last.id);
+    if (last?.[day]) {
+      const later = `${day}.${isPaid ? "lt" : "gt"}.${last[day]}`;
+      payments = payments.or(`${later},and(${day}.eq.${last[day]},id.gt.${last.id}),${day}.is.null`);
     }
-
-    return payments.order("id");
+    return payments;
   };
 
   return fetchRows(query, signal, limit);
