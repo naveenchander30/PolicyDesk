@@ -1,5 +1,6 @@
-import { screen } from "@testing-library/react-native";
-import { answerAfter, breakDown, openApp, openTab, pass, press, repair, tables, useTestApp } from "../test-app";
+import { AppState } from "react-native";
+import { act, screen } from "@testing-library/react-native";
+import { answerAfter, breakDown, openApp, openTab, pass, press, repair, sentWith, tables, useTestApp } from "../test-app";
 import { supabase } from "@/lib/supabase";
 
 const FIGURES = ["Overdue payments", "Pending payments", "Paid this month", "Clients", "Active policies"];
@@ -60,6 +61,31 @@ describe("dashboard", () => {
     expect(shownFigures()).toContain("Clients: 2");
     await pass(5);
     expect(shownFigures()).toContain("Clients: 3");
+  });
+
+  it("is up to date when the app is opened again the next day, without going blank", async () => {
+    const listeners = jest.spyOn(AppState, "addEventListener");
+    await openApp();
+    await openTab("Clients");
+    await openTab("Dashboard");
+    const requests = sentWith("GET").length;
+    const switchTo = (state: "active" | "background") =>
+      act(() => {
+        listeners.mock.calls.forEach(([, listener], i) => {
+          const { remove } = listeners.mock.results[i].value;
+          if (remove.mock.calls.length === 0) listener(state);
+        });
+      });
+
+    switchTo("background");
+    jest.setSystemTime(new Date("2026-12-23T20:00:00Z"));
+    answerAfter(5);
+    switchTo("active");
+    expect(shownFigures()).toContain("Overdue payments: 1");
+    await pass(5);
+    expect(shownFigures()).toContain("Overdue payments: 2");
+    // Only the open screen reads again.
+    expect(sentWith("GET")).toHaveLength(requests + 5);
   });
 
   it("opens the matching list from a figure", async () => {

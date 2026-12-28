@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { AppState, StyleSheet, View } from "react-native";
 import { ActivityIndicator, ProgressBar } from "react-native-paper";
 import { useFocusEffect } from "@react-navigation/native";
 import { errorMessage } from "@/lib/errors";
@@ -10,7 +10,7 @@ type State<T> = { data?: T; error?: unknown; loading: boolean };
 type Load<T> = State<T> & { reload: () => Promise<void> };
 
 /**
- * Runs `load` when the screen opens, when the agent comes back to it, and when `load` itself changes.
+ * Runs `load` when the screen opens, when the agent comes back to it or to the app, and when `load` itself changes.
  * The previous result stays available until a newer one has arrived.
  */
 export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>): Load<T> {
@@ -41,6 +41,12 @@ export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>): Load<T> {
     useCallback(() => {
       currentLoad.current = load;
       reload();
+
+      // The app may have been in the background for days: other payments are overdue by then.
+      const appState = AppState.addEventListener("change", (state) => {
+        if (state === "active") reload();
+      });
+      return () => appState.remove();
     }, [load, reload]),
   );
 
