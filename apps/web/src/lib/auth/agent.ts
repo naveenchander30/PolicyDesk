@@ -1,0 +1,31 @@
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
+import { errorMessage } from "@policydesk/shared/errors";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+export type Agent = { supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>; id: string };
+
+export function refuse(status: number, error: string) {
+  return NextResponse.json({ error }, { status });
+}
+
+/**
+ * Runs an API route for the signed-in agent, and answers with the reason when
+ * nobody is signed in or something fails. proxy.ts does not cover API routes.
+ */
+export async function asAgent(work: (agent: Agent) => Promise<Response>): Promise<Response> {
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.auth.getClaims();
+  if (isAuthRetryableFetchError(error)) return refuse(503, errorMessage(error));
+  if (!data?.claims) return refuse(401, "Your session has ended. Sign in again.");
+
+  try {
+    return await work({ supabase, id: data.claims.sub });
+  } catch (error) {
+    return refuse(502, errorMessage(error));
+  }
+}
+
+export function isUuid(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+}

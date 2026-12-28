@@ -1,0 +1,51 @@
+// Meta's error codes in words an agent can act on. Its own list:
+// developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes
+
+const TOKEN = "WhatsApp refused the access token. Enter a new one in Settings.";
+const TOO_MANY = "Too many messages were sent in a short time. Try again later.";
+const TEMPLATE_VALUES = "The template expects other values than were sent. Check it in WhatsApp Manager.";
+
+const REASONS: Record<number, string> = {
+  0: TOKEN,
+  3: TOKEN,
+  10: TOKEN,
+  190: TOKEN,
+  4: TOO_MANY,
+  80007: TOO_MANY,
+  130429: TOO_MANY,
+  131056: "Too many messages went to this client in a short time. Wait a few minutes.",
+  368: "Meta has restricted this WhatsApp account. Look in WhatsApp Manager for the reason.",
+  131031: "Meta has restricted this WhatsApp account. Look in WhatsApp Manager for the reason.",
+  131048: "WhatsApp is limiting this number, because clients blocked or reported earlier messages.",
+  130403: "You have blocked this person on WhatsApp.",
+  131005: TOKEN,
+  131021: "This is your own WhatsApp Business number.",
+  131026: "This number cannot receive the message. It may not be on WhatsApp, or its app is too old.",
+  131030: "Meta's test number can only write to numbers on its list. Add this one under API Setup.",
+  131037: "WhatsApp has not approved the display name of your number yet.",
+  131042: "WhatsApp needs a payment method. Add one in Meta Business Suite, under Billing.",
+  131045: "Your number is not registered for the Cloud API yet. Finish its setup in WhatsApp Manager.",
+  133010: "Your number is not registered for the Cloud API yet. Finish its setup in WhatsApp Manager.",
+  131047: "More than 24 hours have passed since the client last wrote. Use a template.",
+  131049: "WhatsApp held this message back, because the client has had many business messages lately.",
+  131050: "The client has turned off this kind of message.",
+  131052: "WhatsApp could not pass on the file that the client sent.",
+  132000: TEMPLATE_VALUES,
+  132012: TEMPLATE_VALUES,
+  132018: TEMPLATE_VALUES,
+  132001: "This template does not exist in your WhatsApp account in this language, or is not approved yet.",
+  132005: "The text is too long for this template.",
+  132007: "The text breaks a WhatsApp rule for templates.",
+  132015: "WhatsApp has paused this template, because clients reported it.",
+  132016: "WhatsApp has switched this template off for good, because clients reported it."
+};
+
+export function isTokenProblem(code: number | undefined): boolean {
+  return code !== undefined && (REASONS[code] === TOKEN || (code >= 200 && code < 300));
+}
+
+export function plainReason(code: number | undefined, details?: string): string {
+  if (code !== undefined && REASONS[code]) return REASONS[code];
+  if (isTokenProblem(code)) return TOKEN;
+  return `WhatsApp did not accept this: ${(details || `error ${code ?? "without a number"}`).slice(0, 300)}`;
+}
