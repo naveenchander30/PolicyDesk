@@ -48,8 +48,9 @@ describe("the commission to expect", () => {
 
   it("uses the renewal rate after a year, and for a policy that follows another", async () => {
     const old = await policy({ starts_on: "2025-12-02" });
-    await paid(old, { paid_on: "2026-12-01" });
-    await paid(old, { due_date: "2026-12-02", paid_on: "2026-12-02" });
+    await paid(old, { due_date: "2026-11-24", paid_on: "2026-12-01" });
+    // A renewal premium can be due up to a week before the year is over.
+    await paid(old, { due_date: "2026-11-25", paid_on: "2026-12-02" });
     await paid(await policy({ starts_on: "2026-12-01", renews_policy_id: old }), { paid_on: "2026-12-03" });
     expect((await expected()).map(({ rate }) => rate)).toEqual([15, 7.5, 7.5]);
   });
@@ -90,6 +91,79 @@ describe("the commission to expect", () => {
     await asA("update policies set insurer_id = null where id = $1", [id]);
     expect(await expected()).toEqual([]);
     expect(await gaps()).toEqual(["insurer"]);
+  });
+
+  it.each([
+    // Eleven more after the first, which was due on the first day.
+    ["2025-12-05", "2025-12-05", "2026-11-05", true],
+    // Paid from three days before the start. The twelfth is a month before the thirteenth.
+    ["2025-12-05", "2025-12-02", "2026-11-02", true],
+    ["2025-12-05", "2025-12-02", "2026-12-02", false],
+    // The first one came three weeks later, so the twelfth is due just before the year is over.
+    ["2025-12-05", "2025-12-30", "2026-11-30", true],
+    ["2025-12-05", "2025-12-30", "2026-12-30", false]
+  ])("knows the last monthly premium of a year: started %s, first due %s, due %s", async (starts_on, first, due_date, isFirst) => {
+    const id = await policy({ starts_on, frequency: "monthly", premium_amount: 1000 });
+    await add("payments", { policy_id: id, amount_due: 1000, due_date: first });
+    await paid(id, { due_date });
+    expect(await expected()).toMatchObject([{ first: isFirst }]);
+  });
+
+  it("keeps the rate of that day when a payment comes back or is marked as paid again", async () => {
+    const id = await paid(await policy());
+    const noted = await expected();
+    await asA("update commission_rates set first_year_rate = 30, renewal_rate = 30, gst_percent = 18");
+    await asA("update payments set status = 'pending', amount_paid = 0, paid_on = null");
+    expect(await expected()).toEqual([]);
+    await asA("update payments set status = 'paid', amount_paid = 1000, paid_on = '2026-12-05'");
+    expect(await expected()).toEqual(noted);
+    await asA("delete from payments");
+    await asA("delete from commission_rates");
+    await asA("select restore_payment($1)", [id]);
+    expect(await expected()).toEqual(noted);
+    expect((await asA("select (commission->>'rate')::float as rate from payment_history where action = 'deleted'"))[0].rate).toBe(15);
+  });
+
+  it("does not take the rates of another insurer for a payment that comes back", async () => {
+    const other = (await add("insurers", { name: "Bharat" })).id;
+    await add("commission_rates", { insurer_id: other, first_year_rate: 5, renewal_rate: 5 });
+    const id = await paid(await policy());
+    await asA("delete from payments");
+    await asA("update policies set insurer_id = $1", [other]);
+    await asA("select restore_payment($1)", [id]);
+    expect(await expected()).toMatchObject([{ amount: 50 }]);
+  });
+
+  it("follows a corrected start date and an earlier policy, with the rates of that day", async () => {
+    const before = await policy({ starts_on: "2024-01-01" });
+    const id = await policy();
+    const payment = await paid(id);
+    await asA("update commission_rates set first_year_rate = 30, renewal_rate = 20");
+    const preview = async (change: Row, run = asA) => (await one(run, "select preview_commission($1) as p", [{ id, ...change }])).p;
+    const first = { rate: 15, is_first_year: true, amount: 150 };
+    const renewal = { rate: 7.5, is_first_year: false, amount: 75 };
+    const changed = [{ payment_id: payment, due_date: "2026-12-01", paid_on: "2026-12-05", amount_paid: 1000, before: first, after: renewal }];
+
+    expect(await preview({ starts_on: "2025-01-01" })).toEqual(changed);
+    expect(await preview({ renews_policy_id: before })).toEqual(changed);
+    expect(await preview({ starts_on: "2026-02-01" })).toEqual([]);
+    expect(await preview({ starts_on: "2025-01-01" }, asB)).toEqual([]);
+    await expect(publicKey("select preview_commission('{}')")).rejects.toThrow("permission denied");
+    expect(await expected()).toMatchObject([{ rate: 15 }]);
+
+    await asA("update policies set starts_on = '2025-01-01' where id = $1", [id]);
+    expect(await expected()).toMatchObject([{ rate: 7.5, amount: 75, first: false }]);
+    await asA("update policies set starts_on = '2026-01-01' where id = $1", [id]);
+    expect(await expected()).toMatchObject([{ rate: 15, amount: 150, first: true }]);
+    await asA("update policies set renews_policy_id = $2 where id = $1", [id, before]);
+    expect(await expected()).toMatchObject([{ rate: 7.5 }]);
+    await asA("update policies set renews_policy_id = null where id = $1", [id]);
+    expect(await expected()).toMatchObject([{ rate: 15 }]);
+
+    // A renewal stays one when the earlier policy is deleted.
+    await asA("update policies set renews_policy_id = $2 where id = $1", [id, before]);
+    await asA("delete from policies where id = $1", [before]);
+    expect(await expected()).toMatchObject([{ rate: 7.5 }]);
   });
 
   it("goes with the payment, and comes back with it", async () => {
