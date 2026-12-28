@@ -72,6 +72,8 @@ export default function AppNavigator() {
           tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.outlineVariant },
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.outline,
+          // In a browser the usual 28 leaves too little height for the label, which is then cut off.
+          tabBarIconStyle: { height: 24 },
         })}
       >
         <Tab.Screen name="Dashboard" component={DashboardTab} />
