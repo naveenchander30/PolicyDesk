@@ -1,146 +1,132 @@
-"use client";
-
 import Link from "next/link";
-import { useState, useMemo, useCallback, useRef, useEffect } from "react";
-import { formatDate } from "@policydesk/shared/dates";
-import { SearchField } from "@/components/search-field";
-import { Client } from "./client.types";
+import { dayInIndia } from "@policydesk/shared/dates";
+import { ListSearch } from "@/components/list-search";
+import { Pager } from "@/components/pager";
+import { Rosette } from "@/components/rosette";
+import { SearchProblem } from "@/components/search-problem";
+import { DueCells } from "@/features/payments/due-cells";
+import { addressOf } from "@/lib/list-page";
+import { type ClientSort, fetchClientPage, type ListedClient } from "./client-page.server";
 
-type SortKey = "name" | "created_at";
-type SortDir = "asc" | "desc";
+const SORTS: { sort: ClientSort; label: string }[] = [
+  { sort: "due", label: "What is due" },
+  { sort: "name", label: "Name" },
+  { sort: "newest", label: "Newest" }
+];
+const MOST_MARKS = 4;
 
-interface ClientListProps {
-  clients: Client[];
-  /** Puts the cursor into the search box, for agents who came here to find someone. */
-  startsWithSearch?: boolean;
-}
+type ClientListProps = { query: string; sort: ClientSort; page: number; startsWithSearch?: boolean };
 
-const PAGE_SIZE = 10;
+/** All clients with their policies as small drawings and what each has to pay next. */
+export async function ClientList({ query, sort, page: requested, startsWithSearch }: ClientListProps) {
+  const found = await fetchClientPage({ query, sort, page: requested }).catch((error) => {
+    // Without a search there is nothing else to show, and the page says why.
+    if (!query) throw error;
+    console.error("The search for clients failed:", error);
+    return null;
+  });
+  const today = dayInIndia();
 
-const digitsOf = (text: string) => text.replace(/\D/g, "");
-
-function matches(client: Client, search: string): boolean {
-  const query = search.trim().toLowerCase();
-  if (client.name.toLowerCase().includes(query) || client.email?.toLowerCase().includes(query)) return true;
-
-  // One number can be written as "98765 43210", "+91 9876543210" or "098765-43210", so only digits are compared, and
-  // only the last ten of them: a country code or a leading 0 may be missing on either side.
-  const digits = /[^\d\s()+.-]/.test(query) ? "" : digitsOf(query).slice(-10);
-  return digits !== "" && digitsOf(client.phone).includes(digits);
-}
-
-export function ClientList({ clients, startsWithSearch }: ClientListProps) {
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [sortKey, setSortKey] = useState<SortKey>("name");
-  const [sortDir, setSortDir] = useState<SortDir>("asc");
-  const [page, setPage] = useState(0);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  useEffect(() => {
-    clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => setDebouncedSearch(search), 300);
-    return () => clearTimeout(debounceRef.current);
-  }, [search]);
-
-  useEffect(() => {
-    if (startsWithSearch) searchRef.current?.focus();
-  }, [startsWithSearch]);
-
-  const toggleSort = useCallback((key: SortKey) => {
-    if (sortKey === key) {
-      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    } else {
-      setSortKey(key);
-      setSortDir("asc");
-    }
-    setPage(0);
-  }, [sortKey]);
-
-  const filtered = useMemo(() => {
-    const result = clients.filter((c) => matches(c, debouncedSearch));
-    // With a fixed language the server and the browser sort alike.
-    result.sort((a, b) => (a[sortKey] || "").localeCompare(b[sortKey] || "", "en-IN"));
-    return sortDir === "asc" ? result : result.reverse();
-  }, [clients, debouncedSearch, sortKey, sortDir]);
-
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-  const paged = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
-
-  function handleSearch(text: string) {
-    setSearch(text);
-    setPage(0);
-  }
-
-  function sortableHeader(key: SortKey, label: string) {
-    const isSorted = sortKey === key;
-    return (
-      <th aria-sort={isSorted ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
-        <button onClick={() => toggleSort(key)}>
-          {label}
-          <span aria-hidden="true">{isSorted ? (sortDir === "asc" ? " ▲" : " ▼") : ""}</span>
-        </button>
-      </th>
-    );
-  }
+  if (found?.total === 0 && !query) return <NoClients />;
 
   return (
-    <div>
+    <>
       <div className="list-toolbar">
-        <SearchField ref={searchRef} label="Search clients" value={search} onChange={handleSearch} />
-        <span className="result-count">
-          Showing {filtered.length} of {clients.length} clients
-        </span>
-        <Link href="/clients/new" className="button">Add client</Link>
+        <ListSearch label="Search name, phone, policy or vehicle number" startsWithSearch={startsWithSearch} />
+        <div className="list-actions">
+          <Link href="/import" className="button button-secondary">Import</Link>
+          <a href="/api/export?table=clients" className="button button-secondary" download>Export</a>
+          <Link href="/clients/new" className="button">Add client</Link>
+        </div>
       </div>
 
-      {paged.length === 0 ? (
-        <div className="empty-state">
-          <p>{debouncedSearch ? "No clients match your search" : "No clients yet"}</p>
-        </div>
-      ) : (
+      {!found && <SearchProblem />}
+      {found?.total === 0 && <div className="empty-state"><p>No client, policy or vehicle fits &quot;{query}&quot;.</p></div>}
+      {found && found.total > 0 && (
         <>
+          <div className="list-order">
+            {!query && (
+              <nav className="view-tabs" aria-label="Order of the list">
+                {SORTS.map(({ sort: other, label }) => (
+                  <Link key={other} href={addressOf("/clients", { sort: other === "due" ? undefined : other })} aria-current={other === sort ? "true" : undefined}>
+                    {label}
+                  </Link>
+                ))}
+              </nav>
+            )}
+            <p className="result-count" role="status">
+              Showing {found.first}-{found.first + found.clients.length - 1} of {found.total.toLocaleString("en-IN")} clients.
+              {found.total > found.lastPage * 25 && " Type more to narrow it down."}
+            </p>
+          </div>
+
           <div className="table-wrap">
-            <table>
+            <table className="rows">
               <thead>
                 <tr>
-                  {sortableHeader("name", "Name")}
-                  <th>Contact</th>
-                  {sortableHeader("created_at", "Created")}
-                  <th>Actions</th>
+                  <th><span className="visually-hidden">Drawings of the policies</span></th>
+                  <th>Client</th>
+                  <th>Policies</th>
+                  <th>Next payment</th>
+                  <th className="amount">To pay</th>
                 </tr>
               </thead>
               <tbody>
-                {paged.map((client) => (
-                  <tr key={client.id}>
-                    <td className="long-text" data-label="Name">
-                      <Link href={`/clients/${client.id}`}>{client.name}</Link>
-                    </td>
-                    <td className="long-text" data-label="Contact">
-                      <div>{client.phone}</div>
-                      {client.email && <div>{client.email}</div>}
-                    </td>
-                    <td data-label="Created">{formatDate(client.created_at)}</td>
-                    <td className="actions">
-                      <Link href={`/clients/${client.id}`}>View</Link>
-                      <Link href={`/clients/${client.id}/edit`}>Edit</Link>
-                    </td>
-                  </tr>
-                ))}
+                {found.clients.map((client) => <ClientRow key={client.id} client={client} today={today} />)}
               </tbody>
             </table>
           </div>
-
-          {totalPages > 1 && (
-            <div className="pagination">
-              <button disabled={page === 0} onClick={() => setPage(page - 1)}>‹ Prev</button>
-              <span>Page {page + 1} of {totalPages}</span>
-              <button disabled={page >= totalPages - 1} onClick={() => setPage(page + 1)}>Next ›</button>
-            </div>
-          )}
+          <Pager page={found.page} lastPage={found.lastPage} hrefOf={(page) => addressOf("/clients", { q: query, sort: sort === "due" ? undefined : sort, page })} />
         </>
       )}
+    </>
+  );
+}
+
+function ClientRow({ client, today }: { client: ListedClient; today: string }) {
+  const { id, name, phone, policies, found, due } = client;
+  return (
+    <tr>
+      <td className="row-mark">
+        <span>
+          {policies.slice(0, MOST_MARKS).map((policy, i) => (
+            <span key={policy.id} className={i > 0 ? "is-wide" : undefined}>
+              <Rosette facts={policy.facts} typeName={policy.typeName} size={44} />
+            </span>
+          ))}
+        </span>
+      </td>
+      <td className="row-name long-text">
+        <Link href={`/clients/${id}`}>{name}</Link>
+        <i className="is-wide">{phone}</i>
+        {found.map((policy) => (
+          <Link key={policy.id} className="found-policy" href={`/policies/${policy.id}`}>
+            {[`${policy.insurance_type} policy ${policy.policy_number ?? ""}`.trim(), policy.vehicle_number].filter(Boolean).join(", ")}
+          </Link>
+        ))}
+      </td>
+      <td className="is-wide long-text">{typesInWords(policies)}</td>
+      <DueCells due={due} today={today} what={policies.length > 0 ? typesInWords(policies) : undefined} />
+    </tr>
+  );
+}
+
+/** "Motor, 2 Health" */
+function typesInWords(policies: ListedClient["policies"]): string {
+  const counts = new Map<string, number>();
+  policies.forEach(({ typeName }) => counts.set(typeName, (counts.get(typeName) ?? 0) + 1));
+  return [...counts].map(([type, count]) => (count > 1 ? `${count} ${type}` : type)).join(", ") || "None yet";
+}
+
+function NoClients() {
+  return (
+    <div className="empty-state">
+      <h2>No clients yet</h2>
+      <p>If your clients are in an Excel file, bring them all at once. You see everything before it is saved.</p>
+      <div className="panel-actions">
+        <Link href="/import" className="button">Import your Excel file</Link>
+        <Link href="/clients/new" className="button button-secondary">Add client</Link>
+      </div>
     </div>
   );
 }

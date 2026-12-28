@@ -8,6 +8,7 @@ import { MarkPaidButton } from "./mark-paid-button";
 import { paymentState } from "@policydesk/shared/payment-status";
 import { fetchPaymentPage } from "./payment.queries.server";
 import { PaymentView } from "./payment.types";
+import { paymentInWords } from "./payment-words";
 
 const EMPTY_TEXT: Record<PaymentView, string> = {
   unpaid: "No payments are waiting to be paid.",
@@ -29,12 +30,17 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
 
   return (
     <>
-      <p className="result-count">
-        Showing {first}-{first + payments.length - 1} of {total}
-      </p>
+      <div className="list-toolbar">
+        <p className="result-count">
+          Showing {first}-{first + payments.length - 1} of {total}
+        </p>
+        <div className="list-actions">
+          <a href="/api/export?table=payments" className="button button-secondary" download>Export</a>
+        </div>
+      </div>
 
       <div className="table-wrap">
-        <table>
+        <table className="rows">
           <thead>
             <tr>
               <th>Client</th>
@@ -42,7 +48,8 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
               <th>Due date</th>
               <th className="amount">Amount</th>
               <th>Status</th>
-              <th>{view === "paid" ? "Paid on" : "Actions"}</th>
+              {view === "paid" && <th>Paid on</th>}
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -51,27 +58,40 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
               const state = paymentState(payment);
               return (
                 <tr key={payment.id}>
-                  <td className="long-text" data-label="Client">
+                  <td className="row-name long-text">
                     <Link href={`/clients/${client.id}`}>{client.name}</Link>
                   </td>
-                  <td className="long-text" data-label="Policy">
+                  <td className="is-wide long-text">
                     <Link href={`/policies/${policy.id}`}>
                       {policy.insurance_types.name} {policy.policy_number}
                     </Link>
                   </td>
-                  <td data-label="Due date">{formatDate(payment.due_date)}</td>
-                  <td className="amount" data-label="Amount">{formatRupees(payment.amount_due)}</td>
-                  <td data-label="Status">
+                  <td className="row-note">
+                    <span className="is-narrow">{policy.insurance_types.name}, {view === "paid" ? "paid " : ""}</span>
+                    <span className={state === "overdue" ? "is-late" : undefined}>
+                      <span className={view === "paid" ? "is-wide" : undefined}>{formatDate(payment.due_date)}</span>
+                      {view === "paid" && <span className="is-narrow">{formatDate(payment.paid_on)}</span>}
+                    </span>
+                  </td>
+                  <td className="row-amount amount">{formatRupees(payment.amount_due)}</td>
+                  <td className="is-wide">
                     <span className={`payment-status status-${state}`}>{state}</span>
                   </td>
-                  {view === "paid" ? (
-                    <td data-label="Paid on">{formatDate(payment.paid_on)}</td>
-                  ) : (
-                    <td className="actions">
-                      <MarkPaidButton payment={payment} clientName={client.name} isQuiet={state !== "overdue"} />
-                      <OwnMessageButton client={client} payments={paymentsToMention(policy, [payment])} isShort />
-                    </td>
-                  )}
+                  {view === "paid" && <td className="is-wide">{formatDate(payment.paid_on)}</td>}
+                  <td className="actions">
+                    {view === "paid" ? (
+                      <Link href={`/policies/${policy.id}/payments/${payment.id}/edit`} aria-label={`Edit ${client.name}, ${paymentInWords(payment)}`}>
+                        Edit
+                      </Link>
+                    ) : (
+                      <>
+                        <MarkPaidButton payment={payment} clientName={client.name} isQuiet={state !== "overdue"} />
+                        <span className="is-wide">
+                          <OwnMessageButton client={client} payments={paymentsToMention(policy, [payment])} isShort />
+                        </span>
+                      </>
+                    )}
+                  </td>
                 </tr>
               );
             })}

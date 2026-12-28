@@ -1,90 +1,129 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeDataApi, uuid } from "@/test/fake-data-api";
 import { ClientList } from "./client-list";
 
-const mockClients = [
-  { id: "1", name: "Alice", email: "alice@test.com", phone: "555-0101", notes: null, created_at: "2024-01-01" },
-  { id: "2", name: "Bob", email: "bob@test.com", phone: "555-0102", notes: null, created_at: "2024-02-01" },
-  { id: "3", name: "Charlie", email: null, phone: "555-0103", notes: null, created_at: "2024-03-01" },
-];
+vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/clients",
+  useSearchParams: () => new URLSearchParams()
+}));
+
+const client = (n: number, name: string, created_at = "2026-01-01") => ({ id: uuid(n), name, phone: `98765 4321${n % 10}`, created_at });
+const payment = (n: number, clientNumber: number, due_date: string | null, facts: object = {}) => ({
+  id: uuid(n), policy_id: uuid(500 + n), status: "pending", due_date, paid_on: null, amount_due: 1000, amount_paid: 0,
+  policies: { client_id: uuid(clientNumber) }, ...facts
+});
+const policy = (payments: ReturnType<typeof payment>[], type = "Motor") => ({
+  id: payments[0].policy_id, client_id: payments[0].policies.client_id, status: "active", frequency: "yearly", insurance_types: { name: type }, payments
+});
+
+let api: ReturnType<typeof fakeDataApi>;
+const show = async (props: Partial<Parameters<typeof ClientList>[0]> = {}) =>
+  render(await ClientList({ query: "", sort: "due", page: 1, ...props }));
+const rows = () => screen.getAllByRole("row").slice(1);
+const names = () => rows().map((row) => row.querySelector(".row-name > a")!.textContent);
 
 describe("ClientList", () => {
-  it("renders all clients", () => {
-    render(<ClientList clients={mockClients} />);
-    expect(screen.getByText("Alice")).toBeInTheDocument();
-    expect(screen.getByText("Bob")).toBeInTheDocument();
-    expect(screen.getByText("Charlie")).toBeInTheDocument();
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date("2026-12-28T06:00:00Z"), toFake: ["Date"] });
+    const payments = [payment(11, 1, "2027-01-20"), payment(12, 2, "2026-12-20"), payment(13, 2, "2026-12-25"), payment(14, 3, "2026-11-01")];
+    api = fakeDataApi({
+      clients: [client(1, "Asha", "2026-03-01"), client(2, "Bilal", "2026-05-01"), client(3, "Chitra", "2026-04-01"), client(4, "Aarav", "2026-02-01")],
+      payments,
+      policies: [policy([payments[0]]), policy([payments[1]]), policy([payments[2]], "Health"), policy([payments[3]])]
+    });
   });
 
-  it("filters by search query", async () => {
-    render(<ClientList clients={mockClients} />);
-    const search = screen.getByPlaceholderText("Search clients...");
-    fireEvent.change(search, { target: { value: "alice" } });
-    await waitFor(() => {
-      expect(screen.queryByText("Bob")).not.toBeInTheDocument();
-    }, { timeout: 2000 });
-    expect(screen.getByText("Alice")).toBeInTheDocument();
-  }, 10000);
-
-  it("shows result count", () => {
-    render(<ClientList clients={mockClients} />);
-    expect(screen.getByText("Showing 3 of 3 clients")).toBeInTheDocument();
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
-  it("sorts by name on header click", () => {
-    render(<ClientList clients={mockClients} />);
-    const nameHeader = screen.getByText("Name");
-    fireEvent.click(nameHeader);
-    fireEvent.click(nameHeader);
-    const rows = screen.getAllByRole("row");
-    expect(rows[1].textContent).toContain("Alice");
+  it("starts with who is late the longest, then who has to pay next", async () => {
+    await show();
+    expect(names()).toEqual(["Chitra", "Bilal", "Asha", "Aarav"]);
+    expect(rows()[1]).toHaveTextContent("Motor, Health");
+    // Both late payments together, and how long the older one is late.
+    expect(rows()[1]).toHaveTextContent("Motor, Health, 8 days late₹2,000");
+    expect(rows()[2]).toHaveTextContent("due 20 Jan 2027₹1,000");
+    expect(rows()[3]).toHaveTextContent("None yetnothing to pay—");
   });
 
-  it.each(["98765 43210", "+91 98765-43210", "09876543210", "543210"])(
-    "finds a phone number searched as %j, however it is stored",
-    async (search) => {
-      const phones = ["+91 9876543210", "98765 43210", "098765-43210", "90000 11111"];
-      render(<ClientList clients={phones.map((phone, i) => ({ ...mockClients[0], id: phone, name: `Client ${i}`, phone }))} />);
-      fireEvent.change(screen.getByRole("searchbox", { name: "Search clients" }), { target: { value: search } });
-
-      expect(await screen.findByText("Showing 3 of 4 clients")).toBeInTheDocument();
-      expect(screen.queryByText("90000 11111")).not.toBeInTheDocument();
+  it.each([["name", ["Aarav", "Asha", "Bilal", "Chitra"]], ["newest", ["Bilal", "Chitra", "Asha", "Aarav"]]] as const)(
+    "can be sorted by %s", async (sort, expected) => {
+      await show({ sort });
+      expect(names()).toEqual(expected);
+      const order = within(screen.getByRole("navigation", { name: "Order of the list" }));
+      expect(order.getAllByRole("link").filter((link) => link.hasAttribute("aria-current"))).toHaveLength(1);
     }
   );
 
-  it("can be sorted from the keyboard", async () => {
-    render(<ClientList clients={mockClients} />);
-    const created = screen.getByRole("button", { name: "Created" });
-    created.focus();
-    await userEvent.keyboard("{Enter}{Enter}");
-
-    expect(screen.getByRole("columnheader", { name: "Created" })).toHaveAttribute("aria-sort", "descending");
-    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Charlie");
-  });
-
-  it("pages with Prev and Next instead of one button per page", async () => {
-    const many = Array.from({ length: 25 }, (_, i) => ({ ...mockClients[0], id: `${i}`, name: `Client ${10 + i}` }));
-    render(<ClientList clients={many} />);
-
-    expect(screen.getByRole("button", { name: "‹ Prev" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Next ›" }));
-    await userEvent.click(screen.getByRole("button", { name: "Next ›" }));
-
-    expect(screen.getByText("Page 3 of 3")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Next ›" })).toBeDisabled();
-    expect(screen.getAllByRole("row")).toHaveLength(6);
-  });
-
-  it.each([["some clients", mockClients], ["no clients", []]])("offers Add client with %s", (_name, clients) => {
-    render(<ClientList clients={clients} />);
+  it("links each client, and offers to add, import and export", async () => {
+    await show();
+    expect(screen.getByRole("link", { name: "Asha" })).toHaveAttribute("href", `/clients/${uuid(1)}`);
     expect(screen.getByRole("link", { name: "Add client" })).toHaveAttribute("href", "/clients/new");
+    expect(screen.getByRole("link", { name: "Import" })).toHaveAttribute("href", "/import");
+    expect(screen.getByRole("link", { name: "Export" })).toHaveAttribute("href", "/api/export?table=clients");
   });
 
-  it("links each client's name, View and Edit", () => {
-    render(<ClientList clients={[mockClients[0]]} />);
-    expect(screen.getByRole("link", { name: "Alice" })).toHaveAttribute("href", "/clients/1");
-    expect(screen.getByRole("link", { name: "View" })).toHaveAttribute("href", "/clients/1");
-    expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/clients/1/edit");
+  it("draws the policies, the most urgent first and not more than four", async () => {
+    api.tables.policies = Array.from({ length: 6 }, (_, i) => policy([payment(30 + i, 1, `2026-12-0${6 - i}`)], `Type ${i}`));
+    api.tables.payments = [];
+    await show({ sort: "name" });
+    expect(rows()[1].querySelectorAll(".rosette")).toHaveLength(4);
+    expect(rows()[1]).toHaveTextContent("Type 5, Type 4, Type 3, Type 2, Type 1, Type 0");
+  });
+
+  it("shows 25 on a page, and the last page when asked for one past the end", async () => {
+    api.tables.clients = Array.from({ length: 60 }, (_, i) => client(i + 1, `Client ${100 + i}`));
+    await show({ sort: "name", page: 9 });
+    expect(rows()).toHaveLength(10);
+    expect(screen.getByRole("status")).toHaveTextContent("Showing 51-60 of 60 clients.");
+    expect(screen.getByRole("link", { name: "‹ Prev" })).toHaveAttribute("href", "/clients?sort=name&page=2");
+  });
+
+  it("reads all clients when there are more than 1,000", async () => {
+    api.tables.clients = Array.from({ length: 2345 }, (_, i) => client(i + 1, `Client ${i}`));
+    await show();
+    expect(screen.getByRole("status")).toHaveTextContent("Showing 1-25 of 2,345 clients.");
+  });
+
+  it("lets the database search, keeps its order and names the policy that fits", async () => {
+    const found = { id: uuid(701), policy_number: "POL-7", vehicle_number: "TN 09 AB 1234", insurance_type: "Motor" };
+    api.functions.search_clients = () => [
+      { ...client(1, "Asha"), email: null, policies: [found], total: 2 },
+      { ...client(3, "Chitra"), email: null, policies: [], total: 2 }
+    ];
+    await show({ query: "tn09ab" });
+
+    expect(api.requests).toContainEqual({ method: "POST", table: "search_clients", body: { p_query: "tn09ab", p_limit: 100 } });
+    expect(names()).toEqual(["Asha", "Chitra"]);
+    expect(screen.getByRole("link", { name: "Motor policy POL-7, TN 09 AB 1234" })).toHaveAttribute("href", `/policies/${uuid(701)}`);
+    expect(screen.queryByRole("navigation", { name: "Order of the list" })).not.toBeInTheDocument();
+  });
+
+  it("says when a search finds nothing", async () => {
+    api.functions.search_clients = () => [];
+    await show({ query: "zzz" });
+    expect(screen.getByText('No client, policy or vehicle fits "zzz".')).toBeInTheDocument();
+    expect(screen.getByRole("searchbox")).toBeInTheDocument();
+  });
+
+  it("does not let a search that failed look like one that found nothing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    api.failure = { status: 500, body: '{"code":"XX000","message":"out of memory"}' };
+    await show({ query: "asha" });
+    expect(screen.getByRole("alert")).toHaveTextContent("The search did not work.");
+    expect(screen.queryByText(/No client/)).not.toBeInTheDocument();
+    await expect(show()).rejects.toMatchObject({ message: "out of memory" });
+  });
+
+  it("leads a new agent to the import", async () => {
+    api.tables.clients = [];
+    await show();
+    expect(screen.getByRole("link", { name: "Import your Excel file" })).toHaveAttribute("href", "/import");
+    expect(screen.getByRole("link", { name: "Add client" })).toHaveAttribute("href", "/clients/new");
   });
 });

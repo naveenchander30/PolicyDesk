@@ -49,6 +49,7 @@ const book = () => ({
   policies: [motor],
   payments: [] as Record<string, unknown>[],
   insurance_types: [{ id: uuid(20), name: "Motor" }],
+  insurers: [] as Record<string, unknown>[],
   client_permissions: [] as Record<string, unknown>[],
   channel_connections: [] as Record<string, unknown>[]
 });
@@ -97,8 +98,8 @@ describe("pages", () => {
       "Policy #", "Type", "Premium", "Total due", "Paid", "Remaining"
     ]);
     expect(within(summary).getAllByRole("row").slice(1).map((row) => row.textContent)).toEqual([
-      "POL-1Motor₹1,50,000₹32,500.50₹5,000₹12,500.50",
-      "—Home—₹0₹0₹0"
+      "POL-1MotorPOL-1, ₹5,000 paid₹1,50,000₹32,500.50₹5,000₹12,500.50",
+      "—Home₹0 paid—₹0₹0₹0"
     ]);
     expect(screen.getByText("Total remaining: ₹12,500.50")).toBeInTheDocument();
     // Half past midnight on the 15th in India.

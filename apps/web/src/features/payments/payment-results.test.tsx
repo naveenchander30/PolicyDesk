@@ -71,11 +71,14 @@ describe("PaymentResults", () => {
     expect(clients()).toEqual(["Very late", "Late"]);
   });
 
-  it("lists what is paid, latest first, without a button", async () => {
+  it("lists what is paid, latest first, with a way to correct it", async () => {
     fakeDataApi({ payments: book });
     await show("paid");
     expect(clients()).toEqual(["Paid lately", "Paid long ago", "Paid, no date"]);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Edit Paid lately, ₹15,000 due 1 Jan 2026" })).toHaveAttribute(
+      "href", `/policies/${uuid(107)}/payments/${uuid(7)}/edit`
+    );
   });
 
   it("links each row to its client and policy, and shows rupees and dates in words", async () => {

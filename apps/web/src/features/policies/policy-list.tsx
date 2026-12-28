@@ -1,105 +1,87 @@
-"use client";
-
 import Link from "next/link";
-import { useDeferredValue, useMemo, useState } from "react";
-import { formatDate } from "@policydesk/shared/dates";
-import { formatRupees } from "@policydesk/shared/money";
-import { SearchField } from "@/components/search-field";
-import { PolicyWithDetails } from "./policy.types";
+import { dayInIndia } from "@policydesk/shared/dates";
+import { ListSearch } from "@/components/list-search";
+import { Pager } from "@/components/pager";
+import { Rosette } from "@/components/rosette";
+import { SearchProblem } from "@/components/search-problem";
+import { DueCells } from "@/features/payments/due-cells";
+import { addressOf } from "@/lib/list-page";
+import { frequencyText } from "./instalment-words";
+import { fetchPolicyPage, type ListedPolicy } from "./policy-page.server";
 
-export interface PolicyListProps {
-  policies: PolicyWithDetails[];
-}
+/** All policies with their drawings, whatever is late first. */
+export async function PolicyList({ query, page: requested }: { query: string; page: number }) {
+  const found = await fetchPolicyPage({ query, page: requested }).catch((error) => {
+    if (!query) throw error;
+    console.error("The search for policies failed:", error);
+    return null;
+  });
+  const today = dayInIndia();
 
-const PAGE_SIZE = 25;
-
-/** The search text next to every policy, so that typing does not build it again for thousands of them. */
-const searchable = (policy: PolicyWithDetails) =>
-  [policy.clients.name, policy.policy_number, policy.insurance_types.name].join(" ").toLowerCase();
-
-export function PolicyList({ policies }: PolicyListProps) {
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
-  const query = useDeferredValue(search.trim().toLowerCase());
-
-  const rows = useMemo(() => policies.map((policy) => ({ policy, text: searchable(policy) })), [policies]);
-  const found = useMemo(() => rows.filter(({ text }) => text.includes(query)), [rows, query]);
-  const lastPage = Math.max(0, Math.ceil(found.length / PAGE_SIZE) - 1);
-  // A refresh can bring fewer policies than before.
-  const current = Math.min(page, lastPage);
-
-  if (policies.length === 0) {
+  if (found?.total === 0 && !query) {
     return (
       <div className="empty-state">
-        <p>No policies yet. Policies are added from a client&apos;s page.</p>
-        <Link href="/clients" className="button">View clients</Link>
+        <p>No policies yet. Bring them from Excel, or add them from a client&apos;s page.</p>
+        <div className="panel-actions">
+          <Link href="/import" className="button">Import your Excel file</Link>
+          <Link href="/clients" className="button button-secondary">View clients</Link>
+        </div>
       </div>
     );
   }
 
-  function handleSearch(text: string) {
-    setSearch(text);
-    setPage(0);
-  }
-
   return (
-    <div>
+    <>
       <div className="list-toolbar">
-        <SearchField label="Search policies" value={search} onChange={handleSearch} />
-        <span className="result-count">
-          Showing {found.length} of {policies.length} policies
-        </span>
+        <ListSearch label="Search client, number, vehicle or type" />
+        <div className="list-actions">
+          <Link href="/import" className="button button-secondary">Import</Link>
+          <a href="/api/export?table=policies" className="button button-secondary" download>Export</a>
+        </div>
       </div>
 
-      {found.length === 0 ? (
-        <div className="empty-state">
-          <p>No policies match your search</p>
-        </div>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Client</th>
-                <th>Policy #</th>
-                <th>Type</th>
-                <th className="amount">Premium</th>
-                <th>Due date</th>
-                <th>Frequency</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {found.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE).map(({ policy }) => (
-                <tr key={policy.id}>
-                  <td className="long-text" data-label="Client">
-                    <Link href={`/clients/${policy.clients.id}`}>{policy.clients.name}</Link>
-                  </td>
-                  <td className="long-text" data-label="Policy #">{policy.policy_number || "—"}</td>
-                  <td className="long-text" data-label="Type">{policy.insurance_types.name}</td>
-                  <td className="amount" data-label="Premium">{formatRupees(policy.premium_amount)}</td>
-                  <td data-label="Due date">{formatDate(policy.due_date)}</td>
-                  <td data-label="Frequency">{policy.frequency || "—"}</td>
-                  <td data-label="Status">{policy.status}</td>
-                  <td className="actions">
-                    <Link href={`/policies/${policy.id}`}>View</Link>
-                    <Link href={`/policies/${policy.id}/edit`}>Edit</Link>
-                  </td>
+      {!found && <SearchProblem />}
+      {found?.total === 0 && <div className="empty-state"><p>No policy fits &quot;{query}&quot;.</p></div>}
+      {found && found.total > 0 && (
+        <>
+          <p className="result-count" role="status">
+            Showing {found.first}-{found.first + found.policies.length - 1} of {found.total.toLocaleString("en-IN")} policies.
+            {found.hasMore && " Type more to narrow it down."}
+          </p>
+          <div className="table-wrap">
+            <table className="rows">
+              <thead>
+                <tr>
+                  <th><span className="visually-hidden">Drawing</span></th>
+                  <th>Policy</th>
+                  <th>Paid</th>
+                  <th>Next payment</th>
+                  <th className="amount">Premium</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {found.policies.map((policy) => <PolicyRow key={policy.id} policy={policy} today={today} />)}
+              </tbody>
+            </table>
+          </div>
+          <Pager page={found.page} lastPage={found.lastPage} hrefOf={(page) => addressOf("/policies", { q: query, page })} />
+        </>
       )}
+    </>
+  );
+}
 
-      {lastPage > 0 && (
-        <div className="pagination">
-          <button disabled={current === 0} onClick={() => setPage(current - 1)}>‹ Prev</button>
-          <span>Page {current + 1} of {lastPage + 1}</span>
-          <button disabled={current === lastPage} onClick={() => setPage(current + 1)}>Next ›</button>
-        </div>
-      )}
-    </div>
+function PolicyRow({ policy, today }: { policy: ListedPolicy; today: string }) {
+  const { id, clients, insurance_types, policy_number, vehicle_number, facts, frequency, premium_amount, due, status } = policy;
+  return (
+    <tr>
+      <td className="row-mark"><span><Rosette facts={facts} typeName={insurance_types.name} size={44} /></span></td>
+      <td className="row-name long-text">
+        <Link href={`/policies/${id}`}>{clients.name}</Link>
+        <i>{[insurance_types.name, policy_number, vehicle_number, status === "inactive" && "inactive"].filter(Boolean).join(", ")}</i>
+      </td>
+      <td className="is-wide">{frequencyText(frequency) ?? "—"}</td>
+      <DueCells due={due} today={today} amount={premium_amount ?? null} />
+    </tr>
   );
 }

@@ -37,8 +37,8 @@ describe("ClientPaymentSummary", () => {
     );
 
     expect(rows()).toEqual([
-      ["POL-001", "Motor", "₹15,000", "₹15,000", "₹5,000", "₹10,000"],
-      ["POL-042", "Health", "₹15,000", "₹30,000", "₹15,000", "₹15,000"]
+      ["POL-001", "Motor", "POL-001, ₹5,000 paid", "₹15,000", "₹15,000", "₹5,000", "₹10,000"],
+      ["POL-042", "Health", "POL-042, ₹15,000 paid", "₹15,000", "₹30,000", "₹15,000", "₹15,000"]
     ]);
     expect(screen.getByText("Total remaining: ₹25,000")).toBeInTheDocument();
   });

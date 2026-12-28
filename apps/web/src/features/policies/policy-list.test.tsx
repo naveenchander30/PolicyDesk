@@ -1,60 +1,102 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeDataApi, uuid } from "@/test/fake-data-api";
 import { PolicyList } from "./policy-list";
-import type { PolicyWithDetails } from "./policy.types";
 
-const policy = (number: number, client = `Client ${number}`, type = "Motor"): PolicyWithDetails => ({
-  id: String(number),
-  client_id: `c${number}`,
-  insurance_type_id: type,
-  policy_number: `POL-${number}`,
-  premium_amount: 12400,
-  due_date: "2027-03-04",
-  frequency: "yearly",
-  status: "active",
-  created_at: "2026-03-05T06:00:00Z",
-  clients: { id: `c${number}`, name: client },
-  insurance_types: { name: type }
-});
+vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/policies",
+  useSearchParams: () => new URLSearchParams()
+}));
 
+function policy(n: number, client: string, type: string, due_date: string | null) {
+  const payment = {
+    id: uuid(300 + n), policy_id: uuid(n), status: "pending", due_date, paid_on: null, amount_due: 900, amount_paid: 0, policies: { client_id: uuid(100 + n) }
+  };
+  return {
+    id: uuid(n), client_id: uuid(100 + n), policy_number: `POL-${n}`, premium_amount: 12400, frequency: "half_yearly", status: "active",
+    clients: { id: uuid(100 + n), name: client }, insurance_types: { name: type }, payments: due_date ? [payment] : []
+  };
+}
+
+const found = (n: number, name: string, policies: object[] = []) => ({ id: uuid(100 + n), name, phone: "1", email: null, policies, total: 1 });
+
+let api: ReturnType<typeof fakeDataApi>;
+const fill = (policies: ReturnType<typeof policy>[]) => {
+  api.tables = { policies, payments: policies.flatMap(({ payments }) => payments) };
+};
+const show = async (query = "", page = 1) => render(await PolicyList({ query, page }));
 const rows = () => screen.getAllByRole("row").slice(1);
-const search = (value: string) => fireEvent.change(screen.getByRole("searchbox", { name: "Search policies" }), { target: { value } });
+const names = () => rows().map((row) => row.querySelector(".row-name > a")!.textContent);
 
 describe("PolicyList", () => {
-  it.each([
-    ["a client", "asha", "Asha Rao"],
-    ["a number", "pol-2", "Imran Khan"],
-    ["a type", "health", "Imran Khan"]
-  ])("finds policies by %s", async (_what, words, client) => {
-    render(<PolicyList policies={[policy(1, "Asha Rao"), policy(2, "Imran Khan", "Health")]} />);
-    search(words);
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date("2026-12-28T06:00:00Z"), toFake: ["Date"] });
+    api = fakeDataApi({});
+    fill([
+      policy(1, "Asha Rao", "Motor", null),
+      policy(2, "Imran Khan", "Health", "2027-01-10"),
+      policy(3, "Meera Shah", "Life", "2026-12-20")
+    ]);
+  });
 
-    expect(await screen.findByText("Showing 1 of 2 policies")).toBeInTheDocument();
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows what is late first, and each policy in one row that opens it", async () => {
+    await show();
+    expect(names()).toEqual(["Meera Shah", "Imran Khan", "Asha Rao"]);
+    expect(rows()[0]).toHaveTextContent("Life, POL-3Half-yearly8 days late₹12,400");
+    expect(screen.getByRole("link", { name: "Meera Shah" })).toHaveAttribute("href", `/policies/${uuid(3)}`);
+  });
+
+  it("finds all policies of a client, but only the ones that fit when it was searched for a number", async () => {
+    api.functions.search_clients = () => [found(1, "Asha Rao")];
+    const { unmount } = await show("asha");
+    expect(names()).toEqual(["Asha Rao"]);
+    unmount();
+
+    api.tables.policies.push({ ...policy(4, "Imran Khan", "Motor", null), client_id: uuid(102) });
+    api.functions.search_clients = () => [found(2, "Imran Khan", [{ id: uuid(2), policy_number: "POL-2" }])];
+    await show("pol-2");
     expect(rows()).toHaveLength(1);
-    expect(rows()[0]).toHaveTextContent(client);
+    expect(rows()[0]).toHaveTextContent("Health, POL-2");
   });
 
-  it("shows 25 at a time, and a search starts at its first page", async () => {
-    render(<PolicyList policies={Array.from({ length: 60 }, (_, i) => policy(i + 1))} />);
+  it("finds policies by their type, which the search for clients does not know", async () => {
+    api.functions.search_clients = () => [];
+    await show("heal");
+    expect(names()).toEqual(["Imran Khan"]);
+  });
+
+  it("shows 25 on a page and keeps the search in the links", async () => {
+    fill(Array.from({ length: 60 }, (_, i) => policy(i + 1, `Client ${i}`, "Motor", null)));
+    api.functions.search_clients = () => [];
+    await show("motor", 2);
     expect(rows()).toHaveLength(25);
-
-    fireEvent.click(screen.getByRole("button", { name: "Next ›" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next ›" }));
-    expect(screen.getByText("Page 3 of 3")).toBeInTheDocument();
-    expect(rows()).toHaveLength(10);
-    expect(screen.getByRole("button", { name: "Next ›" })).toBeDisabled();
-
-    search("Client 1");
-    expect(await screen.findByText("Showing 11 of 60 policies")).toBeInTheDocument();
-    expect(rows()[0]).toHaveTextContent("Client 1");
+    expect(screen.getByRole("status")).toHaveTextContent("Showing 26-50 of 60 policies.");
+    expect(screen.getByRole("link", { name: "Next ›" })).toHaveAttribute("href", "/policies?q=motor&page=3");
   });
 
-  it("says that nothing matches, and that there is nothing yet", async () => {
-    const { rerender } = render(<PolicyList policies={[policy(1)]} />);
-    search("nobody");
-    expect(await screen.findByText("No policies match your search")).toBeInTheDocument();
+  it("says that nothing fits, that the search failed, and that there is nothing yet", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    api.functions.search_clients = () => [];
+    const nothing = await show("nobody");
+    expect(screen.getByText('No policy fits "nobody".')).toBeInTheDocument();
+    nothing.unmount();
 
-    rerender(<PolicyList policies={[]} />);
+    api.failure = { status: 500, body: '{"code":"XX000","message":"out of memory"}' };
+    const failed = await show("nobody");
+    expect(screen.getByRole("alert")).toHaveTextContent("The search did not work.");
+    failed.unmount();
+
+    api.failure = null;
+    fill([]);
+    await show();
     expect(screen.getByRole("link", { name: "View clients" })).toHaveAttribute("href", "/clients");
+    expect(screen.getByRole("link", { name: "Import your Excel file" })).toHaveAttribute("href", "/import");
   });
 });

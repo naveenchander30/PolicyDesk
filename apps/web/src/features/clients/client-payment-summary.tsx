@@ -18,7 +18,7 @@ export function ClientPaymentSummary({ policies }: Props) {
     <section>
       <h2>Payment summary</h2>
       <div className="table-wrap">
-        <table>
+        <table className="rows">
           <thead>
             <tr>
               <th>Policy #</th>
@@ -32,12 +32,15 @@ export function ClientPaymentSummary({ policies }: Props) {
           <tbody>
             {policies.map((policy) => (
               <tr key={policy.id}>
-                <td className="long-text" data-label="Policy #">{policy.policy_number || "—"}</td>
-                <td className="long-text" data-label="Type">{policy.insurance_types.name}</td>
-                <td className="amount" data-label="Premium">{formatRupees(policy.premium_amount)}</td>
-                <td className="amount" data-label="Total due">{formatRupees(sum(policy.payments.map((p) => p.amount_due)))}</td>
-                <td className="amount" data-label="Paid">{formatRupees(sum(policy.payments.map((p) => p.amount_paid)))}</td>
-                <td className="amount" data-label="Remaining">{formatRupees(sum(policy.payments.map(amountOwed)))}</td>
+                <td className="is-wide long-text">{policy.policy_number || "—"}</td>
+                <td className="row-name long-text">{policy.insurance_types.name}</td>
+                <td className="row-note is-narrow">
+                  {[policy.policy_number, `${formatRupees(sum(policy.payments.map((p) => p.amount_paid)))} paid`].filter(Boolean).join(", ")}
+                </td>
+                <td className="is-wide amount">{formatRupees(policy.premium_amount)}</td>
+                <td className="is-wide amount">{formatRupees(sum(policy.payments.map((p) => p.amount_due)))}</td>
+                <td className="is-wide amount">{formatRupees(sum(policy.payments.map((p) => p.amount_paid)))}</td>
+                <td className="row-amount amount">{formatRupees(sum(policy.payments.map(amountOwed)))}</td>
               </tr>
             ))}
           </tbody>
