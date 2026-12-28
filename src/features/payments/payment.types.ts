@@ -9,11 +9,19 @@ export type Payment = {
   created_at: string;
 };
 
+export type PaymentWithPolicy = Payment & {
+  policies: {
+    id: string;
+    policy_number?: string | null;
+    clients: { id: string; name: string };
+    insurance_types: { name: string };
+  };
+};
+
 export type PaymentInput = {
   policy_id: string;
-  amount_due?: number | null;
-  amount_paid?: number | null;
-  paid_on?: string | null;
-  due_date?: string | null;
-  status?: string;
+  amount_due: number;
+  due_date: string;
 };
+
+export type PaymentView = "unpaid" | "overdue" | "paid";

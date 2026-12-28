@@ -1,80 +1,68 @@
-"use client";
-
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { formatDate } from "@/lib/dates";
+import { formatRupees } from "@/lib/money";
+import { MarkPaidButton } from "./mark-paid-button";
+import { paymentState } from "./payment-status";
 import { Payment } from "./payment.types";
-import { updatePaymentStatus } from "./payment.queries";
 
 export interface PaymentListProps {
   payments: Payment[];
   policyId: string;
+  clientName: string;
 }
 
-export function PaymentList({ payments, policyId }: PaymentListProps) {
-  const router = useRouter();
-
-  async function handleMarkPaid(payment: Payment) {
-    try {
-      await updatePaymentStatus(payment.id, "paid", payment.amount_due || undefined);
-      router.refresh();
-    } catch (err) {
-      console.error("Failed to mark payment as paid:", err);
-    }
-  }
+export function PaymentList({ payments, policyId, clientName }: PaymentListProps) {
+  const addPayment = (
+    <Link href={`/policies/${policyId}/payments/new`} className="button">
+      Add Payment
+    </Link>
+  );
 
   if (payments.length === 0) {
     return (
       <div>
         <p>No payments recorded yet.</p>
-        <div className="form-actions">
-          <a href={`/policies/${policyId}/payments/new`} className="button">
-            Add Payment
-          </a>
-        </div>
+        {addPayment}
       </div>
     );
   }
 
   return (
     <div>
-      <div className="list-header">
-        <a href={`/policies/${policyId}/payments/new`} className="button">
-          Add Payment
-        </a>
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th>Due Date</th>
-            <th>Amount Due</th>
-            <th>Amount Paid</th>
-            <th>Paid On</th>
-            <th>Status</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {payments.map((payment) => (
-            <tr key={payment.id}>
-              <td>{payment.due_date ? new Date(payment.due_date).toLocaleDateString() : "-"}</td>
-              <td>{payment.amount_due ? `$${payment.amount_due}` : "-"}</td>
-              <td>{payment.amount_paid ? `$${payment.amount_paid}` : "-"}</td>
-              <td>{payment.paid_on ? new Date(payment.paid_on).toLocaleDateString() : "-"}</td>
-              <td>
-                <span className={`payment-status status-${payment.status}`}>
-                  {payment.status}
-                </span>
-              </td>
-              <td className="actions">
-                {payment.status !== "paid" && (
-                  <button onClick={() => handleMarkPaid(payment)}>
-                    Mark Paid
-                  </button>
-                )}
-              </td>
+      <div className="list-header">{addPayment}</div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Due Date</th>
+              <th>Amount Due</th>
+              <th>Amount Paid</th>
+              <th>Paid On</th>
+              <th>Status</th>
+              <th>Actions</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {payments.map((payment) => {
+              const state = paymentState(payment);
+              return (
+                <tr key={payment.id}>
+                  <td data-label="Due Date">{formatDate(payment.due_date)}</td>
+                  <td data-label="Amount Due">{formatRupees(payment.amount_due)}</td>
+                  <td data-label="Amount Paid">{formatRupees(payment.amount_paid || null)}</td>
+                  <td data-label="Paid On">{formatDate(payment.paid_on)}</td>
+                  <td data-label="Status">
+                    <span className={`payment-status status-${state}`}>{state}</span>
+                  </td>
+                  <td className="actions">
+                    <MarkPaidButton payment={payment} clientName={clientName} />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

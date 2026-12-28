@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { fetchPolicy } from "@/features/policies/policy.queries.server";
 import { fetchPaymentsByPolicy } from "@/features/payments/payment.queries.server";
 import { PaymentList } from "@/features/payments/payment-list";
+import { formatDate } from "@/lib/dates";
+import { formatRupees } from "@/lib/money";
 
 export default async function PolicyDetailPage({
   params
@@ -10,13 +12,8 @@ export default async function PolicyDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-
-  let policy;
-  try {
-    policy = await fetchPolicy(id);
-  } catch {
-    notFound();
-  }
+  const policy = await fetchPolicy(id);
+  if (!policy) notFound();
 
   const payments = await fetchPaymentsByPolicy(id);
 
@@ -29,23 +26,40 @@ export default async function PolicyDetailPage({
 
       <dl className="detail-list">
         <dt>Client</dt>
-        <dd>{policy.clients?.name || "-"}</dd>
+        <dd>{policy.clients.name}</dd>
 
         <dt>Type</dt>
-        <dd>{policy.insurance_types?.name || "-"}</dd>
+        <dd>{policy.insurance_types.name}</dd>
 
         <dt>Premium</dt>
-        <dd>{policy.premium_amount ? `$${policy.premium_amount}` : "-"}</dd>
+        <dd>{formatRupees(policy.premium_amount)}</dd>
+
+        <dt>Due Date</dt>
+        <dd>{formatDate(policy.due_date)}</dd>
 
         <dt>Frequency</dt>
-        <dd>{policy.frequency || "-"}</dd>
+        <dd>{policy.frequency || "—"}</dd>
+
+        {policy.signed_on && (
+          <>
+            <dt>Signed</dt>
+            <dd>{formatDate(policy.signed_on)}</dd>
+          </>
+        )}
+
+        {policy.expires_on && (
+          <>
+            <dt>Expires</dt>
+            <dd>{formatDate(policy.expires_on)}</dd>
+          </>
+        )}
 
         <dt>Status</dt>
         <dd>{policy.status}</dd>
       </dl>
 
       <h2>Payments</h2>
-      <PaymentList payments={payments} policyId={id} />
+      <PaymentList payments={payments} policyId={id} clientName={policy.clients.name} />
     </div>
   );
 }

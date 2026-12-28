@@ -1,7 +1,22 @@
-import { fetchAllPayments } from "@/features/payments/payment.queries.server";
+import Link from "next/link";
+import { Suspense } from "react";
+import { PaymentResults } from "@/features/payments/payment-results";
+import { PaymentView } from "@/features/payments/payment.types";
 
-export default async function PaymentsPage() {
-  const payments = await fetchAllPayments();
+const VIEWS: { view: PaymentView; label: string }[] = [
+  { view: "unpaid", label: "Unpaid" },
+  { view: "overdue", label: "Overdue" },
+  { view: "paid", label: "Paid" }
+];
+
+export default async function PaymentsPage({
+  searchParams
+}: {
+  searchParams: Promise<{ view?: string | string[]; page?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const { view } = VIEWS.find((v) => v.view === params.view) ?? VIEWS[0];
+  const page = Math.max(1, Math.trunc(Number(params.page)) || 1);
 
   return (
     <div>
@@ -10,41 +25,18 @@ export default async function PaymentsPage() {
         <p>Track all premium payments across your book of business.</p>
       </div>
 
-      {payments.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-icon">💳</div>
-          <p>No payments recorded yet.</p>
-        </div>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Client</th>
-              <th>Insurance Type</th>
-              <th>Amount Due</th>
-              <th>Amount Paid</th>
-              <th>Due Date</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {payments.map((payment) => (
-              <tr key={payment.id}>
-                <td>{payment.policies?.clients?.name || "—"}</td>
-                <td>{payment.policies?.insurance_types?.name || "—"}</td>
-                <td>{payment.amount_due ? `$${payment.amount_due}` : "—"}</td>
-                <td>{payment.amount_paid ? `$${payment.amount_paid}` : "—"}</td>
-                <td>{payment.due_date ? new Date(payment.due_date).toLocaleDateString() : "—"}</td>
-                <td>
-                  <span className={`payment-status status-${payment.status}`}>
-                    {payment.status}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <nav className="view-tabs" aria-label="Payment views">
+        {VIEWS.map((v) => (
+          <Link key={v.view} href={`/payments?view=${v.view}`} aria-current={v.view === view ? "page" : undefined}>
+            {v.label}
+          </Link>
+        ))}
+      </nav>
+
+      {/* With a new key, another view or page shows "Loading..." instead of leaving the old rows on screen. */}
+      <Suspense key={`${view} ${page}`} fallback={<p role="status">Loading...</p>}>
+        <PaymentResults view={view} page={page} />
+      </Suspense>
     </div>
   );
 }
