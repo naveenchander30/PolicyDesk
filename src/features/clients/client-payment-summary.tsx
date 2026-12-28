@@ -1,47 +1,53 @@
-"use client";
-
-import { ClientPaymentSummary as Summary } from "./client-payment.types";
+import { amountOwed } from "@/features/payments/payment-status";
+import { PolicyWithPayments } from "@/features/policies/policy.types";
+import { formatRupees } from "@/lib/money";
 
 type Props = {
-  summary: Summary;
+  policies: PolicyWithPayments[];
 };
 
-const fmt = (n: number) =>
-  n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const sum = (amounts: (number | null | undefined)[]) =>
+  amounts.reduce<number>((total, amount) => total + (amount ?? 0), 0);
 
-export function ClientPaymentSummary({ summary }: Props) {
-  if (summary.policies.length === 0) {
+export function ClientPaymentSummary({ policies }: Props) {
+  if (policies.length === 0) {
     return <p>No payments recorded yet.</p>;
   }
 
   return (
     <div>
       <h2>Payment Summary</h2>
-      <table className="detail-list">
-        <thead>
-          <tr>
-            <th>Policy #</th>
-            <th>Company</th>
-            <th>Premium</th>
-            <th>Total Due</th>
-            <th>Paid</th>
-            <th>Remaining</th>
-          </tr>
-        </thead>
-        <tbody>
-          {summary.policies.map((p) => (
-            <tr key={p.policyId}>
-              <td>{p.policyNumber || "—"}</td>
-              <td>{p.insuranceTypeName}</td>
-              <td>{p.premiumAmount != null ? `$${fmt(p.premiumAmount)}` : "—"}</td>
-              <td>${fmt(p.totalDue)}</td>
-              <td>${fmt(p.totalPaid)}</td>
-              <td>${fmt(p.remaining)}</td>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Policy #</th>
+              <th>Type</th>
+              <th>Premium</th>
+              <th>Total Due</th>
+              <th>Paid</th>
+              <th>Remaining</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p><strong>Total Remaining: ${fmt(summary.totalRemaining)}</strong></p>
+          </thead>
+          <tbody>
+            {policies.map((policy) => (
+              <tr key={policy.id}>
+                <td className="long-text" data-label="Policy #">{policy.policy_number || "—"}</td>
+                <td className="long-text" data-label="Type">{policy.insurance_types.name}</td>
+                <td data-label="Premium">{formatRupees(policy.premium_amount)}</td>
+                <td data-label="Total Due">{formatRupees(sum(policy.payments.map((p) => p.amount_due)))}</td>
+                <td data-label="Paid">{formatRupees(sum(policy.payments.map((p) => p.amount_paid)))}</td>
+                <td data-label="Remaining">{formatRupees(sum(policy.payments.map(amountOwed)))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>
+          Total Remaining: {formatRupees(sum(policies.flatMap((policy) => policy.payments.map(amountOwed))))}
+        </strong>
+      </p>
     </div>
   );
 }

@@ -1,17 +1,5 @@
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
-import { Policy, PolicyInput, PolicyWithDetails } from "./policy.types";
-
-export async function fetchPolicyFromBrowser(id: string): Promise<PolicyWithDetails> {
-  const supabase = createBrowserSupabaseClient();
-  const { data, error } = await supabase
-    .from("policies")
-    .select("*, insurance_types(name), clients(name)")
-    .eq("id", id)
-    .single();
-
-  if (error) throw error;
-  return data;
-}
+import { Policy, PolicyInput } from "./policy.types";
 
 export async function createPolicyFromBrowser(input: PolicyInput): Promise<Policy> {
   const supabase = createBrowserSupabaseClient();

@@ -1,3 +1,5 @@
+import { Payment } from "@/features/payments/payment.types";
+
 export type Policy = {
   id: string;
   client_id: string;
@@ -25,6 +27,10 @@ export type PolicyInput = {
 };
 
 export type PolicyWithDetails = Policy & {
-  insurance_types?: { name: string };
-  clients?: { name: string };
+  insurance_types: { name: string };
+  clients: { id: string; name: string };
+};
+
+export type PolicyWithPayments = PolicyWithDetails & {
+  payments: Pick<Payment, "status" | "amount_due" | "amount_paid">[];
 };
