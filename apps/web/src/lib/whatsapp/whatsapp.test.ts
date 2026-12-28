@@ -110,7 +110,7 @@ describe("a delivery from Meta", () => {
       statuses: [{ id: "x", status: "failed", errors: [{ code: 5, message: half(300) }] }]
     });
     expect(file).toMatchObject({ name: "a".repeat(199), mediaName: "a".repeat(199) });
-    expect(failed).toMatchObject({ problem: `WhatsApp did not accept this: ${"a".repeat(299)}` });
+    expect(failed).toMatchObject({ problem: `WhatsApp reported a problem: ${"a".repeat(299)}` });
     expect(cut("ab😀", 4)).toBe("ab😀");
   });
 
@@ -249,7 +249,7 @@ describe("requests to Meta", () => {
 
 it("explains errors in plain words and recognises a refused token", () => {
   expect(plainReason(131047)).toMatch(/24 hours/);
-  expect(plainReason(999, "Odd")).toBe("WhatsApp did not accept this: Odd");
+  expect(plainReason(999, "Odd")).toBe("WhatsApp reported a problem: Odd");
   expect([190, 0, 10, 200, 299].every(isTokenProblem)).toBe(true);
   expect([131026, 300, undefined].some(isTokenProblem)).toBe(false);
 });

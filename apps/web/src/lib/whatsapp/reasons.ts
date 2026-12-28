@@ -67,5 +67,5 @@ export function isTokenProblem(code: number | undefined): boolean {
 export function plainReason(code: number | undefined, details?: string): string {
   if (code !== undefined && REASONS[code]) return REASONS[code];
   if (isTokenProblem(code)) return TOKEN;
-  return `WhatsApp did not accept this: ${cut(details || `error ${code ?? "without a number"}`, 300)}`;
+  return `WhatsApp reported a problem: ${cut(details || `error ${code ?? "without a number"}`, 300)}`;
 }
