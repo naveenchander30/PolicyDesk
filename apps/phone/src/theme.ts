@@ -1,13 +1,8 @@
-import { MD3DarkTheme, configureFonts } from "react-native-paper";
+import { MD3DarkTheme } from "react-native-paper";
 import type { MD3Theme } from "react-native-paper";
-
-const fontConfig = {
-  fontFamily: "Inter",
-};
 
 export const policyDeskDarkTheme: MD3Theme = {
   ...MD3DarkTheme,
-  fonts: configureFonts({ config: fontConfig }),
   roundness: 8,
   colors: {
     ...MD3DarkTheme.colors,
@@ -40,7 +35,6 @@ export const policyDeskDarkTheme: MD3Theme = {
     inversePrimary: "#005ac2",
     elevation: {
       ...MD3DarkTheme.colors.elevation,
-      level0: "#0b1326",
       level1: "#171f33",
       level2: "#1a2238",
       level3: "#1d253c",
