@@ -78,7 +78,7 @@ export function AuthForm() {
   const passwordError = touched.password && errors.password;
 
   return (
-    <form className="auth-form" onSubmit={handleSubmit} noValidate>
+    <form className="auth-form" method="post" onSubmit={handleSubmit} noValidate>
       <div>
         <p className="eyebrow">PolicyDesk</p>
         <h1>Log in</h1>
