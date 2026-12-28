@@ -8,6 +8,10 @@
 
 begin;
 
+-- All of them at once and always in this order, so that this file cannot stand in
+-- the way of another one that waits for the rest.
+lock table public.insurance_types, public.policies in access exclusive mode;
+
 alter table public.insurance_types add column if not exists category text;
 alter table public.insurance_types drop constraint if exists insurance_types_category_check;
 alter table public.insurance_types add constraint insurance_types_category_check
@@ -42,13 +46,18 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  new.category := coalesce(new.category, public.category_of(new.name));
+  if tg_op = 'INSERT' then
+    new.category := coalesce(new.category, public.category_of(new.name));
+  elsif new.category is not distinct from old.category and old.category is not distinct from public.category_of(old.name) then
+    -- The kind came from the old name. One that the agent chose stays.
+    new.category := public.category_of(new.name);
+  end if;
   return new;
 end
 $$;
 
 create or replace trigger fill_in_category
-  before insert on public.insurance_types
+  before insert or update of name on public.insurance_types
   for each row execute function public.fill_in_category();
 
 update public.insurance_types set category = public.category_of(name)

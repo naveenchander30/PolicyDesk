@@ -31,6 +31,17 @@ describe("the kind of an insurance type", () => {
     ]);
   });
 
+  it("follows a new name, but not when the agent chose the kind", async () => {
+    const rename = async (from: string, to: string, more = "") =>
+      (await asA(`update insurance_types set name = $2${more} where name = $1 returning category`, [from, to]))[0].category;
+    await asA("insert into insurance_types (name) values ('Car'), ('Gold')");
+    expect(await rename("Car", "Mediclaim")).toBe("health");
+    expect(await rename("Mediclaim", "Savings")).toBeNull();
+    expect(await rename("Gold", "Term life")).toBe("life");
+    expect(await rename("Term life", "Motor", ", category = 'other'")).toBe("other");
+    expect(await rename("Motor", "Health")).toBe("other");
+  });
+
   it("fills in the types that were there before", async () => {
     await asA("insert into insurance_types (name) values ('Motor'), ('Gold')");
     await db.exec("update insurance_types set category = null");
