@@ -163,6 +163,22 @@ test("without a message from the client only a template can be sent, after permi
   await expectNothingOverflows();
 });
 
+test("a reminder goes out from the dashboard once the permission is recorded", async () => {
+  await page.goto("/dashboard");
+  const card = page.getByRole("region", { name: "Payment reminders" });
+  await expect(card.getByRole("button", { name: /^Send/ })).toHaveCount(0);
+  await card.getByText("All of them have agreed").click();
+  await card.getByLabel("How did they agree").selectOption("in_person");
+  await expectNothingOverflows();
+  await card.getByRole("button", { name: "Record permission for 1 client" }).click();
+  await card.getByRole("button", { name: "Send 1 reminder" }).click();
+  await expect(card.getByText("Sent 1 reminder.")).toBeVisible();
+  await expect(card.getByText("Nobody needs a reminder right now.")).toBeVisible();
+  await phones.goto(WHATSAPP_URL);
+  await expect(phones.getByText(`Hello ${CLIENT.name}, this is a reminder about your insurance payment.`)).toBeVisible();
+  await page.bringToFront();
+});
+
 test("a message in the agent's own WhatsApp is asked about, also later", async () => {
   await page.goto(`/clients/${CLIENT.id}`);
   await page.context().route("https://wa.me/**", (route) => route.fulfill({ body: "WhatsApp" }));
