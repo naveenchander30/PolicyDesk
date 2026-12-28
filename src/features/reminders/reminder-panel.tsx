@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { errorMessage } from "@/lib/errors";
 import type { LeftOutClient, Reminder } from "@/lib/reminders/reminder-rules";
 import type { ReminderRun } from "@/lib/reminders/send-reminders";
 
@@ -15,6 +14,9 @@ type ReminderPanelProps = {
   /** Why nothing can be sent from this server. */
   notConfigured?: string;
 };
+
+// The server carries on when its answer gets lost on the way back.
+const NO_ANSWER = "Some reminders may have gone out. You can send again: nobody gets a second message.";
 
 export function ReminderPanel({ due, leftOut, loadError, notConfigured }: ReminderPanelProps) {
   const router = useRouter();
@@ -42,10 +44,10 @@ export function ReminderPanel({ due, leftOut, loadError, notConfigured }: Remind
         setRun(body);
         reload();
       } else {
-        setSendError(errorMessage({ message: body?.error }));
+        setSendError(body?.error ?? `The server did not answer. ${NO_ANSWER}`);
       }
-    } catch (error) {
-      setSendError(errorMessage(error));
+    } catch {
+      setSendError(`The connection was lost. ${NO_ANSWER}`);
     } finally {
       setIsSending(false);
     }

@@ -103,14 +103,14 @@ describe("ReminderCard", () => {
     [
       "is replaced by an error page",
       async () => new Response("<html>", { status: 504 }),
-      "Something went wrong. Please try again."
+      "The server did not answer. Some reminders may have gone out. You can send again: nobody gets a second message."
     ],
     [
       "cannot be reached",
       async () => {
         throw new TypeError("Failed to fetch");
       },
-      "Could not reach the server. Check your connection and try again."
+      "The connection was lost. Some reminders may have gone out. You can send again: nobody gets a second message."
     ]
   ])("shows only the reason when the server %s", async (_, answer, reason) => {
     answerFromRoute.mockImplementation(answer);
