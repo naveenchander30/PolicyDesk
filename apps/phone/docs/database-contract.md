@@ -1,44 +1,94 @@
 # PolicyDesk Database Contract
 
-This document records the planned Supabase schema for the Android app. The
-stable base does not create migrations yet; it only fixes the contract that
-future web and mobile work will target.
+The web app and the phone app share one Supabase database. This document
+describes what both can rely on. The tables and rules themselves are in the web
+repo, in `supabase/migrations/`.
+
+## Owner
+
+Every row in every table has an `owner_id`: the account of the agent who created
+it. The database fills it in from the signed-in user, so the apps never send it.
+
+- A record can only point at records with the same owner. A policy cannot be
+  attached to another agent's client.
+- An account that still owns records cannot be deleted.
+
+## Access
+
+- Nobody can reach any of the tables without signing in. The public key alone
+  gives nothing.
+- A signed-in agent can read, add, change and delete only their own rows. Other
+  agents' rows look as if they did not exist.
+
+The database enforces this, so the apps do not filter by owner.
+`supabase/check-access.sql` in the web repo reports whether a project is
+protected.
+
+## Payments
+
+- `status` is `pending` or `paid`, nothing else.
+- A paid payment has an `amount_paid` above zero and a `paid_on` date. Marking a
+  payment as paid therefore sends `status`, `amount_paid` and `paid_on` together.
+- `amount_due` and a policy's `premium_amount` are above zero, or empty.
+  `amount_paid` is never negative.
+- Dates are real days, never "infinity", and amounts are real numbers, never
+  "NaN".
+
+The database refuses a new or changed row that breaks one of these rules. Rows
+from before the rules may still break the ones about amounts and dates.
+
+Amounts are in rupees, with at most eight digits before the decimal point and two
+after it. Dates are days in India.
+
+## Overdue
+
+Overdue is worked out and never stored, because a stored status would be wrong
+from midnight.
+
+- **Overdue**: not paid, and `due_date` is before today in India.
+- **Pending**: not paid, and due today or later, or without a due date.
 
 ## `clients`
 
 Stores one customer/person.
 
 - `id`
-- `name`
-- `phone`
+- `owner_id`
+- `name`: required
+- `phone`: required, stored as typed
 - `email`
 - `notes`
 - `created_at`
+
+Deleting a client also deletes its policies, their payments and reminder logs.
 
 ## `insurance_types`
 
 Stores agent-defined policy categories.
 
 - `id`
-- `name`
+- `owner_id`
+- `name`: required
 - `created_at`
 
-Examples: vehicle, life, health, travel, business.
+Examples: vehicle, life, health, travel, business. A type that a policy still
+uses cannot be deleted.
 
 ## `policies`
 
-Stores one insurance policy owned by one client.
+Stores one insurance policy of one client.
 
 - `id`
-- `client_id`
-- `insurance_type_id`
+- `owner_id`
+- `client_id`: required
+- `insurance_type_id`: required
 - `policy_number`
 - `signed_on`
 - `expires_on`
 - `premium_amount`
 - `due_date`
-- `frequency`
-- `status`
+- `frequency`: `monthly`, `quarterly` or `yearly`
+- `status`: `active` (the default) or `inactive`
 - `created_at`
 
 Policy number, signing date, and expiry date belong here because one client can
@@ -49,25 +99,27 @@ hold multiple policies.
 Stores payment tracking entries for a policy.
 
 - `id`
-- `policy_id`
+- `owner_id`
+- `policy_id`: required
 - `amount_due`
-- `amount_paid`
+- `amount_paid`: 0 by default
 - `paid_on`
 - `due_date`
-- `status`
+- `status`: `pending` (the default) or `paid`
 - `created_at`
 
-Payment status values: `paid`, `pending`, `overdue`.
+## `reminder_logs`
 
-## Future `reminder_logs`
+Stores one row per payment for every WhatsApp reminder. Only the web app sends
+reminders.
 
-Phase 3 WhatsApp reminders should log every send attempt.
-
-- `id`
-- `payment_id`
+- `id`: chosen by the web app, so that the same reminder cannot be sent twice
+- `owner_id`
+- `payment_id`: required
 - `destination_phone`
 - `template_name`
-- `status`
+- `status`: `pending` before sending, then `sent` or `failed`. It stays `pending`
+  when it is not certain whether the message arrived
 - `provider_message_id`
 - `provider_response`
 - `sent_at`
