@@ -81,7 +81,14 @@ function NewHeadline() {
 function FirstSteps() {
   return (
     <div className="first-steps">
-      <h2>Three steps to begin</h2>
+      <h2>Bring your clients from Excel</h2>
+      <p>
+        If you keep your clients and policies in a spreadsheet, start with that file. PolicyDesk finds the columns, shows you
+        everything before it is saved, and takes it all back with one button.
+      </p>
+      <Link href="/import" className="button">Import your Excel file</Link>
+
+      <h2>Or enter them by hand</h2>
       <ol>
         <li>
           <b>Name what you sell</b>
@@ -91,7 +98,7 @@ function FirstSteps() {
         <li>
           <b>Add a client</b>
           <p>A name and a phone number are enough.</p>
-          <Link href="/clients/new" className="button">Add client</Link>
+          <Link href="/clients/new" className="button button-secondary">Add client</Link>
         </li>
         <li>
           <b>Add their policy and its next payment</b>

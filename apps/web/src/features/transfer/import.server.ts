@@ -30,6 +30,8 @@ export type PreviewSheet = {
   kind: ImportKind | "skip" | null;
   headingRow: number;
   headings: string[];
+  /** The first value in each column, so that a heading such as "Date" can be told apart. */
+  examples: string[];
   columns: Columns;
   /** Fields that several columns fit, and fields without a column. Both have to be settled first. */
   unsure: Field[];
@@ -89,6 +91,7 @@ function arrange(table: Table, choice: SheetChoice = {}): { sheet: PreviewSheet;
     kind,
     headingRow: table.rows[top].number,
     headings: Array.from(cells, (cell) => textOf(cell)),
+    examples: Array.from(cells, (_, i) => textOf(rows.slice(0, 50).find((row) => textOf(row.cells[i]))?.cells[i]).slice(0, 40)),
     columns: {}, unsure: [], missing: [], ignored: [],
     monthFirst: choice.monthFirst ?? false,
     rowCount: rows.length

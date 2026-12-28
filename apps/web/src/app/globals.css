@@ -851,6 +851,15 @@ button:disabled::after,
   padding: 40px var(--gutter) 88px;
 }
 
+.first-steps h2 + p {
+  max-width: 62ch;
+  margin: 8px 0 22px;
+}
+
+.first-steps .button + h2 {
+  margin-top: 56px;
+}
+
 .first-steps ol {
   display: grid;
   max-width: 1100px;
@@ -1282,22 +1291,30 @@ th[aria-sort="descending"] button {
 /* ── Lists ── */
 .view-tabs {
   display: flex;
-  gap: 26px;
+  flex-wrap: wrap;
+  gap: 0 26px;
   margin-bottom: 20px;
 }
 
-.view-tabs a {
+.view-tabs button {
+  min-height: 44px;
+}
+
+.view-tabs a,
+.view-tabs button {
   padding: 11px 0;
   color: var(--dim);
   font-weight: 600;
   text-decoration: none;
 }
 
-.view-tabs a:hover {
+.view-tabs a:hover,
+.view-tabs button:hover {
   color: var(--text);
 }
 
-.view-tabs a[aria-current] {
+.view-tabs a[aria-current],
+.view-tabs button[aria-pressed="true"] {
   box-shadow: 0 2px 0 var(--text);
   color: var(--text);
 }
@@ -1598,6 +1615,188 @@ form label textarea {
 
 .event-list li > span {
   flex: 1 1 16rem;
+}
+
+/* ── Import ── */
+.import-page > section,
+.import-payments {
+  margin-top: 56px;
+}
+
+.import-page > section {
+  max-width: 860px;
+}
+
+.import-desk > p {
+  max-width: 62ch;
+}
+
+.import-desk > .panel-actions {
+  margin-top: 44px;
+}
+
+.import-desk > .panel-actions + .quiet-button {
+  display: block;
+  margin-top: 20px;
+}
+
+.import-help {
+  color: var(--dim);
+}
+
+.import-help .quiet-button {
+  color: var(--text);
+}
+
+.file-drop {
+  display: flex;
+  max-width: 860px;
+  min-height: 190px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 24px 0 16px;
+  border: 1.5px solid var(--text);
+  padding: 24px;
+  cursor: pointer;
+}
+
+.file-drop > span:last-child {
+  color: var(--dim);
+}
+
+.file-drop[data-over] {
+  background: var(--panel);
+}
+
+.file-drop:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: 4px;
+}
+
+.import-sheet {
+  max-width: 860px;
+  border-bottom: 1px solid var(--rule);
+  padding: 24px 0 16px;
+}
+
+.import-sheet > .field {
+  max-width: 420px;
+  margin-bottom: 6px;
+}
+
+.import-sheet label {
+  display: grid;
+  gap: 7px;
+  font-weight: 700;
+}
+
+.import-sheet .choices label {
+  display: flex;
+  font-weight: 500;
+}
+
+.column-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 6px 28px;
+  margin-top: 14px;
+}
+
+.short-input {
+  max-width: 120px;
+}
+
+.import-rows {
+  max-width: 860px;
+  margin-top: 28px;
+}
+
+.import-rows .view-tabs {
+  margin-bottom: 8px;
+}
+
+/* What it is about on the left, the thing itself, and what can be done with it. */
+.row-list {
+  margin-top: 12px;
+  border-top: 1.5px solid var(--text);
+}
+
+.row-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 22px;
+  border-bottom: 1px solid var(--rule);
+  padding: 10px 0;
+}
+
+.row-list li > i {
+  flex: 0 0 8.5rem;
+  color: var(--dim);
+  font-size: 1.0625rem;
+}
+
+.row-list li > i.is-late,
+.row-list p.is-late {
+  color: var(--late-text);
+}
+
+.row-list li > div:not(.undo-import) {
+  flex: 1 1 18rem;
+  overflow-wrap: anywhere;
+}
+
+.row-list li > div > b {
+  display: block;
+  font-size: 1.125rem;
+}
+
+.row-list li p {
+  color: var(--dim);
+}
+
+.row-list li p.is-late {
+  color: var(--late-text);
+  font-weight: 600;
+}
+
+/* Always in reach, however many rows there are. */
+.import-confirm {
+  position: sticky;
+  z-index: 10;
+  bottom: 0;
+  max-width: 860px;
+  margin-top: 28px;
+  border-top: 1.5px solid var(--text);
+  background: var(--ground);
+  padding: 16px 0 20px;
+}
+
+.import-confirm p {
+  margin-bottom: 12px;
+}
+
+.import-confirm p:empty {
+  display: none;
+}
+
+.export-tables {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 20px;
+  margin-top: 14px;
+  color: var(--dim);
+}
+
+.export-tables a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--text);
+  font-weight: 700;
 }
 
 /* ── Dialogs ── */
@@ -2130,6 +2329,14 @@ dialog::backdrop {
     grid-area: 2 / 3;
     justify-self: end;
     padding-inline: 14px;
+  }
+
+  .import-confirm {
+    bottom: var(--tabs);
+  }
+
+  .row-list li > i {
+    flex-basis: 100%;
   }
 
   .client-policy {

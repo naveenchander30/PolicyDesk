@@ -94,6 +94,7 @@ function matches(row: Row, name: string, condition: string): boolean {
   const dot = condition.indexOf(".");
   const [operator, wanted] = [condition.slice(0, dot), condition.slice(dot + 1)];
   const value = row[name];
+  if (operator === "not") return !matches(row, name, wanted);
   if (operator === "is") return value == null;
   // As in the database, nothing is equal to, different from, before or after an empty value.
   if (value == null) return false;

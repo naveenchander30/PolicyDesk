@@ -34,6 +34,7 @@ const moreLinks = [
   { ...POLICIES, className: "is-narrow" },
   { href: "/reminders", label: "Payment reminders" },
   { href: "/insurance-types", label: "Insurance types" },
+  { href: "/import", label: "Import and export" },
   { href: "/settings", label: "Settings" },
 ];
 
