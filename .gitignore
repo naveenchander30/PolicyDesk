@@ -1,11 +1,17 @@
 node_modules
-.next
-out
 coverage
-next-env.d.ts
-tsconfig.tsbuildinfo
 .env
 .env*.local
 npm-debug.log*
+
+# Web app
+.next
+out
+next-env.d.ts
+tsconfig.tsbuildinfo
 test-results/
 .superpowers/
+
+# Phone app
+.expo
+dist
