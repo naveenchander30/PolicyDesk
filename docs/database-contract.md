@@ -109,20 +109,47 @@ Stores payment tracking entries for a policy.
 
 ## `reminder_logs`
 
-Stores one row per payment for every WhatsApp reminder. Only the web app sends
-reminders.
+Stores one row per payment for every WhatsApp reminder, whether it went out over
+the connected number or from the agent's own WhatsApp. Only the web app writes
+them.
 
 - `id`: chosen by the web app, so that the same reminder cannot be sent twice
 - `owner_id`
 - `payment_id`: required
 - `destination_phone`
-- `template_name`
+- `message_id`: the message that carried it. Empty once that was deleted
+- `template_name`: empty for the agent's own WhatsApp
 - `status`: `pending` before sending, then `sent` or `failed`. It stays `pending`
-  when it is not certain whether the message arrived
+  when it is not certain whether the message arrived, or while the agent has not
+  said whether they sent it. It can go from `sent` to `failed` when WhatsApp
+  reports later that the message did not arrive
 - `provider_message_id`
 - `provider_response`
 - `sent_at`
 - `created_at`
+
+## Messages
+
+Added by `004_messages.sql` and used by the web app only so far. The phone app
+can read them under the same access rules.
+
+- `channel_connections`: the agent's connected number, one per agent and channel.
+  `problem` says in plain words what is wrong with it.
+- `channel_secrets`: the encrypted access token and app secret. Nobody can read
+  it, not even the agent.
+- `conversations`: one per phone number, or per WhatsApp user id when the person
+  hides the number. `client_id` is only set when the agent chose the client.
+- `messages`: `direction` is `in`, `out` or `note`. The database keeps `status`
+  from going backwards.
+- `message_permissions`: every "yes" and "stop", with date and source. Entries are
+  added, not changed. The latest one counts.
+- `conversation_overview` (view): conversations with their client. Without a chosen
+  client it is the only one with that number. With several, `client_id` is empty
+  and `client_matches` counts them.
+- `client_permissions` (view): the latest answer of each client. Clients who were
+  never asked are missing.
+
+Whoever sends a template or a reminder must check `client_permissions` first.
 
 WhatsApp API tokens must stay in backend-only configuration. Browser and mobile
 clients must never contain those secrets.
