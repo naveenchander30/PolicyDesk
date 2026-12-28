@@ -12,8 +12,9 @@ const doneOn = new Map<string, string>();
  * and says that payments may be missing.
  */
 export const instalmentsReady = cache(async (): Promise<boolean> => {
+  // Outside the try: while building, Next.js throws here to learn that the page depends on who asks.
+  const supabase = await createServerSupabaseClient();
   try {
-    const supabase = await createServerSupabaseClient();
     const { data } = await supabase.auth.getClaims();
     const agentId = data?.claims.sub;
     const today = dayInIndia();

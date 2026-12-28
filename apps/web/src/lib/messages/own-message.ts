@@ -35,6 +35,17 @@ export function byDueDate(a: { due_date?: string | null }, b: { due_date?: strin
   return (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999");
 }
 
+/**
+ * What a client should hear about now: everything late or due until the given day, or else the next payment. Instalments
+ * are created months ahead, and a message that lists them all looks as if they were all to pay.
+ */
+export function toRemindNow(payments: PaymentToMention[], until: string): PaymentToMention[] {
+  const now = payments.filter(({ due_date }) => !due_date || due_date <= until);
+  if (now.length > 0) return now;
+  const next = [...payments].sort(byDueDate)[0];
+  return payments.filter(({ due_date }) => due_date === next.due_date);
+}
+
 /** "Motor policy POL-1: ₹12,000 due 10 Dec 2026; ... and 2 more" */
 export function listPayments(payments: PaymentToMention[]): string {
   const parts = payments

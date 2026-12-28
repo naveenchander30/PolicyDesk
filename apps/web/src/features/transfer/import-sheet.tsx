@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formatDate, isDay } from "@policydesk/shared/dates";
 import { type Field as ImportField, FIELDS, type ImportKind } from "@policydesk/shared/import-fields";
 import { TEXTS } from "@policydesk/shared/texts";
 import { Field } from "@/components/field";
@@ -53,7 +54,10 @@ export function ImportSheet({ sheet, open, hasSeveralSheets, disabled, onChange,
               ? `Which column is ${listInWords(questions.map((field) => labels[field].toLowerCase()))}?`
               : `${matched.length} columns recognised`}
           </summary>
-          {!needsAnswer && sheet.ignored.length > 0 && <p className="quiet">Not imported: {sheet.ignored.join(", ")}.</p>}
+          {/* Also while something else is missing: a due date that is left out would mean no payments later. */}
+          {sheet.ignored.length > 0 && (
+            <p>Not imported: <b>{listInWords(sheet.ignored)}</b>. If you need one of them, choose it below.</p>
+          )}
 
           <div className="column-list">
             {fields.map((field) => (
@@ -79,7 +83,7 @@ export function ImportSheet({ sheet, open, hasSeveralSheets, disabled, onChange,
                     {sheet.headings.map((_, column) => (
                       <option key={column} value={column}>
                         {columnName(sheet, column)}
-                        {sheet.examples[column] && ` (${sheet.examples[column]})`}
+                        {sheet.examples[column] && ` (${readable(sheet.examples[column])})`}
                       </option>
                     ))}
                   </select>
@@ -105,8 +109,11 @@ export function ImportSheet({ sheet, open, hasSeveralSheets, disabled, onChange,
   );
 }
 
+/** Excel keeps dates as numbers, so only those that were typed look like the file. */
+const readable = (example: string) => (isDay(example) ? formatDate(example) : example);
+
 const exampleOf = (sheet: PreviewSheet, column: number | undefined) =>
-  column !== undefined && sheet.examples[column] ? `For example: ${sheet.examples[column]}` : undefined;
+  column !== undefined && sheet.examples[column] ? `For example: ${readable(sheet.examples[column])}` : undefined;
 
 function HeadingRow({ sheet, disabled, onChange }: { sheet: PreviewSheet; disabled: boolean; onChange: (row: number) => void }) {
   return (

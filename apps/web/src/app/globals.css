@@ -1859,6 +1859,10 @@ form h2 {
   margin-top: 56px;
 }
 
+.import-payments > p + .button {
+  margin-top: 16px;
+}
+
 .import-page > section {
   max-width: 860px;
 }
@@ -1874,6 +1878,10 @@ form h2 {
 .import-desk > .panel-actions + .quiet-button {
   display: block;
   margin-top: 20px;
+}
+
+.section-heading + .import-help {
+  margin-top: 12px;
 }
 
 .import-help {

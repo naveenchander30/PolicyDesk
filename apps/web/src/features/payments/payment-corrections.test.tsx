@@ -53,7 +53,9 @@ afterEach(() => {
 describe("editing a payment", () => {
   it("corrects a payment that is marked as paid, and takes the correction back", async () => {
     show(<PaymentCorrectionForm policy={policy} payment={paid} />);
+    expect(screen.queryByText(/less than what is due/)).not.toBeInTheDocument();
     type("Amount received (₹)", "11,500");
+    expect(screen.getByText("₹500 less than what is due. Marked as paid, it is not asked for any more.")).toBeInTheDocument();
     type("Paid on", "2026-12-06");
     await press("Save changes");
 

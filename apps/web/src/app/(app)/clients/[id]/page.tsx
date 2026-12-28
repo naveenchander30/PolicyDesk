@@ -14,7 +14,8 @@ import { OwnMessageButton } from "@/features/messages/own-message-button";
 import { PermissionStatus } from "@/features/messages/permission-form";
 import { StartChatButton } from "@/features/messages/start-chat-button";
 import { fetchPoliciesByClient } from "@/features/policies/policy.queries.server";
-import { byDueDate, paymentsToMention } from "@/lib/messages/own-message";
+import { byDueDate, paymentsToMention, toRemindNow } from "@/lib/messages/own-message";
+import { lastDueDay } from "@/lib/reminders/reminder-rules";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchConnection } from "@/lib/whatsapp/connection";
 
@@ -51,7 +52,7 @@ export default async function ClientDetailPage({
           {late > 0 && <p className="client-late">{formatRupees(late)} late</p>}
         </div>
         <div className="panel-actions">
-          <OwnMessageButton client={client} payments={openPayments} />
+          <OwnMessageButton client={client} payments={toRemindNow(openPayments, lastDueDay())} />
           {connection && <StartChatButton clientId={id} />}
           <Link href={`/clients/${id}/edit`} className="button button-secondary">
             Edit client

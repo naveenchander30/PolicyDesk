@@ -18,7 +18,8 @@ import { frequencyText } from "@/features/policies/instalment-words";
 import { PolicyDocuments } from "@/features/policies/policy-documents";
 import { fetchPolicyFiles } from "@/features/policies/policy-files";
 import { fetchPolicy } from "@/features/policies/policy.queries.server";
-import { paymentsToMention } from "@/lib/messages/own-message";
+import { paymentsToMention, toRemindNow } from "@/lib/messages/own-message";
+import { lastDueDay } from "@/lib/reminders/reminder-rules";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Policy" };
@@ -73,7 +74,7 @@ export default async function PolicyDetailPage({
           </p>
           <GraceNote policyId={id} grace={grace} />
           <div className="panel-actions">
-            <OwnMessageButton client={policy.clients} payments={paymentsToMention(policy, payments)} />
+            <OwnMessageButton client={policy.clients} payments={toRemindNow(paymentsToMention(policy, payments), lastDueDay())} />
             <Link href={`/policies/${id}/edit`} className="button button-secondary">Edit policy</Link>
             {canRenew && <Link href={`/policies/${id}/renew`} className="button button-secondary">Renew</Link>}
           </div>
