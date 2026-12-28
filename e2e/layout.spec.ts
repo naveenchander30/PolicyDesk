@@ -37,6 +37,9 @@ async function measure(page: Page, path: string) {
   });
 }
 
+// Each test opens every page, which takes a while on a busy computer.
+test.describe.configure({ timeout: 120_000 });
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/login");
   await signIn(page);
