@@ -1,72 +1,66 @@
-import { useState, useEffect } from "react";
-import { ScrollView, StyleSheet } from "react-native";
-import { TextInput, Button, Snackbar, useTheme } from "react-native-paper";
-import { useNavigation, useRoute, NavigationProp, RouteProp } from "@react-navigation/native";
-import { createClient, updateClient, fetchClient } from "./client.queries";
-
-type Nav = NavigationProp<Record<string, { id?: string }>>;
-type FormRoute = RouteProp<Record<string, { id?: string }>>;
+import { useCallback, useState } from "react";
+import { TextInput } from "react-native-paper";
+import { Form } from "@/components/form";
+import { Loaded, useLoad } from "@/components/load";
+import { useAppRoute } from "@/navigation/routes";
+import { createClient, fetchClient, updateClient } from "./client.queries";
+import { Client } from "./client.types";
 
 export default function ClientFormScreen() {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [notes, setNotes] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const navigation = useNavigation<Nav>();
-  const route = useRoute<FormRoute>();
-  const theme = useTheme();
-  const editId = route.params?.id;
-  const isEdit = !!editId;
+  const id = useAppRoute<"ClientCreate" | "ClientEdit">().params?.id;
+  const load = useLoad(useCallback(async () => (id ? fetchClient(id) : null), [id]));
 
-  useEffect(() => {
-    if (editId) {
-      fetchClient(editId).then((client) => {
-        setName(client.name);
-        setEmail(client.email || "");
-        setPhone(client.phone || "");
-        setNotes(client.notes || "");
-      });
-    }
-  }, [editId]);
+  return <Loaded load={load}>{(client) => <ClientForm client={client} />}</Loaded>;
+}
 
-  async function handleSubmit() {
-    if (!name.trim()) {
-      setError("Name is required");
-      return;
-    }
+function ClientForm({ client }: { client: Client | null }) {
+  const [name, setName] = useState(client?.name ?? "");
+  const [email, setEmail] = useState(client?.email ?? "");
+  const [phone, setPhone] = useState(client?.phone ?? "");
+  const [notes, setNotes] = useState(client?.notes ?? "");
 
-    setSubmitting(true);
-    try {
-      if (isEdit) {
-        await updateClient(editId, { name: name.trim(), email: email.trim() || undefined, phone: phone.trim() || undefined, notes: notes.trim() || undefined });
-      } else {
-        await createClient({ name: name.trim(), email: email.trim() || undefined, phone: phone.trim() || undefined, notes: notes.trim() || undefined });
-      }
-      navigation.goBack();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setSubmitting(false);
-    }
+  async function save() {
+    if (!name.trim()) throw new Error("Name is required.");
+    if (!phone.trim()) throw new Error("Phone is required.");
+
+    const input = {
+      name: name.trim(),
+      phone: phone.trim(),
+      email: email.trim() || null,
+      notes: notes.trim() || null,
+    };
+    await (client ? updateClient(client.id, input) : createClient(input));
   }
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <TextInput label="Name *" value={name} onChangeText={setName} mode="outlined" style={styles.input} />
-      <TextInput label="Email" value={email} onChangeText={setEmail} mode="outlined" keyboardType="email-address" style={styles.input} />
-      <TextInput label="Phone" value={phone} onChangeText={setPhone} mode="outlined" keyboardType="phone-pad" style={styles.input} />
-      <TextInput label="Notes" value={notes} onChangeText={setNotes} mode="outlined" multiline numberOfLines={3} style={styles.input} />
-      <Button mode="contained" onPress={handleSubmit} loading={submitting} disabled={submitting}>
-        {isEdit ? "Update" : "Create"}
-      </Button>
-      <Snackbar visible={!!error} onDismiss={() => setError(null)} style={{ backgroundColor: theme.colors.surface }}>{error}</Snackbar>
-    </ScrollView>
+    <Form saveLabel={client ? "Update" : "Create"} onSave={save}>
+      <TextInput accessibilityLabel="Name" label="Name *" value={name} onChangeText={setName} mode="outlined" />
+      <TextInput
+        accessibilityLabel="Phone"
+        label="Phone *"
+        value={phone}
+        onChangeText={setPhone}
+        mode="outlined"
+        keyboardType="phone-pad"
+      />
+      <TextInput
+        accessibilityLabel="Email"
+        label="Email"
+        value={email}
+        onChangeText={setEmail}
+        mode="outlined"
+        keyboardType="email-address"
+        autoCapitalize="none"
+      />
+      <TextInput
+        accessibilityLabel="Notes"
+        label="Notes"
+        value={notes}
+        onChangeText={setNotes}
+        mode="outlined"
+        multiline
+        numberOfLines={3}
+      />
+    </Form>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  input: { marginBottom: 12 },
-});

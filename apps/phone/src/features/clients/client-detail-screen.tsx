@@ -1,111 +1,92 @@
-import { useState, useCallback } from "react";
+import { useCallback } from "react";
 import { ScrollView, StyleSheet } from "react-native";
-import { Card, Text, Button, List, ActivityIndicator, Snackbar, useTheme } from "react-native-paper";
-import { useFocusEffect } from "@react-navigation/native";
-import { useNavigation, useRoute, NavigationProp, RouteProp } from "@react-navigation/native";
-import { fetchClient, fetchClientPaymentSummary } from "./client.queries";
-import { fetchPolicies } from "@/features/policies/policy.queries";
-import { Client } from "./client.types";
-import { PolicyWithDetails } from "@/features/policies/policy.types";
-import { ClientPaymentSummary } from "./client-payment.types";
-
-type Nav = NavigationProp<Record<string, object | undefined>>;
-type ClientRoute = RouteProp<Record<string, { id: string }>>;
+import { Button, Card, List, Text, useTheme } from "react-native-paper";
+import { Loaded, useLoad } from "@/components/load";
+import { formatRupees } from "@/lib/money";
+import { amountOwed } from "@/features/payments/payment-status";
+import { policyLabel } from "@/features/policies/policy-label";
+import { useAppNavigation, useAppRoute } from "@/navigation/routes";
+import { fetchClient } from "./client.queries";
+import { ClientWithPolicies } from "./client.types";
 
 export default function ClientDetailScreen() {
-  const [client, setClient] = useState<Client | null>(null);
-  const [policies, setPolicies] = useState<PolicyWithDetails[]>([]);
-  const [paymentSummary, setPaymentSummary] = useState<ClientPaymentSummary | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const navigation = useNavigation<Nav>();
-  const route = useRoute<ClientRoute>();
-  const { id } = route.params;
-  const theme = useTheme();
+  const { id } = useAppRoute<"ClientDetail">().params;
+  const load = useLoad(useCallback(() => fetchClient(id), [id]));
 
-  useFocusEffect(
-    useCallback(() => {
-      loadData();
-    }, [id])
-  );
+  return <Loaded load={load}>{(client) => <ClientDetail client={client} />}</Loaded>;
+}
 
-  async function loadData() {
-    try {
-      setLoading(true);
-      const [clientData, allPolicies, ps] = await Promise.all([fetchClient(id), fetchPolicies(), fetchClientPaymentSummary(id)]);
-      setClient(clientData);
-      setPolicies(allPolicies.filter((p) => p.client_id === id));
-      setPaymentSummary(ps);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }
+const sum = (amounts: (number | null)[]) => amounts.reduce<number>((total, amount) => total + (amount ?? 0), 0);
 
-  if (loading || !client) return <ActivityIndicator />;
+function ClientDetail({ client }: { client: ClientWithPolicies }) {
+  const navigation = useAppNavigation<"ClientDetail">();
+  const { colors } = useTheme();
+  const { policies } = client;
+  const owed = (payments: typeof policies[number]["payments"]) => formatRupees(sum(payments.map(amountOwed)));
+  const row = { borderBottomColor: colors.outlineVariant, borderBottomWidth: 0.5 };
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Card style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+    <ScrollView contentContainerStyle={styles.content}>
+      <Card style={{ backgroundColor: colors.surface }}>
         <Card.Title
           title={client.name}
-          titleStyle={{ color: theme.colors.onSurface }}
-          subtitle={client.email || client.phone || "No contact"}
-          subtitleStyle={{ color: theme.colors.onSurfaceVariant }}
+          titleStyle={{ color: colors.onSurface }}
+          titleNumberOfLines={0}
+          subtitle={client.email ?? "No email"}
+          subtitleStyle={{ color: colors.onSurfaceVariant }}
+          subtitleNumberOfLines={0}
         />
         <Card.Content>
-          {client.phone ? <Text style={{ color: theme.colors.onSurfaceVariant }}>Phone: {client.phone}</Text> : null}
-          {client.notes ? <Text style={{ color: theme.colors.onSurfaceVariant }}>Notes: {client.notes}</Text> : null}
+          <Text style={{ color: colors.onSurfaceVariant }}>Phone: {client.phone}</Text>
+          {client.notes ? <Text style={{ color: colors.onSurfaceVariant }}>Notes: {client.notes}</Text> : null}
         </Card.Content>
         <Card.Actions>
-          <Button textColor={theme.colors.primary} onPress={() => navigation.navigate("ClientEdit", { id: client.id })}>Edit</Button>
-          <Button textColor={theme.colors.primary} onPress={() => navigation.navigate("PolicyCreate", { clientId: client.id })}>Add Policy</Button>
+          <Button onPress={() => navigation.navigate("ClientEdit", { id: client.id })}>Edit</Button>
+          <Button onPress={() => navigation.navigate("PolicyCreate", { clientId: client.id })}>Add Policy</Button>
         </Card.Actions>
       </Card>
-      <Text variant="titleMedium" style={[styles.sectionTitle, { color: theme.colors.onBackground }]}>Policies</Text>
+      <Text variant="titleMedium" style={[styles.sectionTitle, { color: colors.onBackground }]}>Policies</Text>
       {policies.length === 0 ? (
-        <Text style={[styles.empty, { color: theme.colors.onSurfaceVariant }]}>No policies for this client</Text>
-      ) : (
-        policies.map((p) => (
-          <List.Item
-            key={p.id}
-            title={`${p.insurance_types?.name || "Insurance"} — $${p.premium_amount}`}
-            titleStyle={{ color: theme.colors.onSurface }}
-            description={`Status: ${p.status}`}
-            descriptionStyle={{ color: theme.colors.onSurfaceVariant }}
-            onPress={() => navigation.navigate("PolicyDetail", { id: p.id })}
-            style={{ borderBottomColor: theme.colors.outlineVariant, borderBottomWidth: 0.5 }}
-          />
-        ))
-      )}
-      {paymentSummary && paymentSummary.policies.length > 0 && (
+        <Text style={[styles.empty, { color: colors.onSurfaceVariant }]}>No policies for this client</Text>
+      ) : null}
+      {policies.map((policy) => (
+        <List.Item
+          key={policy.id}
+          title={policyLabel(policy)}
+          titleStyle={{ color: colors.onSurface }}
+          titleNumberOfLines={0}
+          description={`Premium ${formatRupees(policy.premium_amount)}, ${policy.status}`}
+          descriptionStyle={{ color: colors.onSurfaceVariant }}
+          onPress={() => navigation.navigate("PolicyDetail", { id: policy.id })}
+          style={row}
+        />
+      ))}
+      {policies.length > 0 ? (
         <>
-          <Text variant="titleMedium" style={[styles.sectionTitle, { color: theme.colors.onBackground }]}>Payment Summary</Text>
-          {paymentSummary.policies.map((p, i) => (
+          <Text variant="titleMedium" style={[styles.sectionTitle, { color: colors.onBackground }]}>Payment Summary</Text>
+          {policies.map(({ id, payments, ...policy }) => (
             <List.Item
-              key={p.policyNumber ?? i}
-              title={`${p.insuranceTypeName} — $${p.remaining.toFixed(2)} remaining`}
-              titleStyle={{ color: theme.colors.onSurface }}
-              description={`Policy: ${p.policyNumber || "N/A"} | Paid: $${p.totalPaid.toFixed(2)} of $${p.totalDue.toFixed(2)}`}
-              descriptionStyle={{ color: theme.colors.onSurfaceVariant }}
-              style={{ borderBottomColor: theme.colors.outlineVariant, borderBottomWidth: 0.5 }}
+              key={id}
+              title={`${policyLabel(policy)}: ${owed(payments)} remaining`}
+              titleStyle={{ color: colors.onSurface }}
+              titleNumberOfLines={0}
+              description={`Paid: ${formatRupees(sum(payments.map((p) => p.amount_paid)))} of ${formatRupees(sum(payments.map((p) => p.amount_due)))}`}
+              descriptionStyle={{ color: colors.onSurfaceVariant }}
+              style={row}
             />
           ))}
-          <Text style={[styles.totalRemaining, { color: theme.colors.primary }]}>
-            Total Remaining: ${paymentSummary.totalRemaining.toFixed(2)}
+          <Text style={[styles.total, { color: colors.primary }]}>
+            Total Remaining: {owed(policies.flatMap((policy) => policy.payments))}
           </Text>
         </>
-      )}
-      <Snackbar visible={!!error} onDismiss={() => setError(null)} style={{ backgroundColor: theme.colors.surface }}>{error}</Snackbar>
+      ) : null}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  card: { marginBottom: 16 },
-  sectionTitle: { marginTop: 16, marginBottom: 8, fontWeight: "700" },
-  empty: { textAlign: "center", marginTop: 20 },
-  totalRemaining: { textAlign: "center", marginTop: 16, fontWeight: "700", fontSize: 16 },
+  content: { padding: 16 },
+  sectionTitle: { marginTop: 24, marginBottom: 8, fontWeight: "700" },
+  empty: { textAlign: "center" },
+  total: { textAlign: "center", marginTop: 16, fontWeight: "700", fontSize: 16 },
 });
