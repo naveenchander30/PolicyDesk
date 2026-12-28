@@ -24,6 +24,9 @@ rules as (
       -- Agents may read and add permissions, and nothing else.
       when p.tablename = 'message_permissions'
         then (p.cmd = 'SELECT' and p.qual = t.own_rows) or (p.cmd = 'INSERT' and p.with_check = t.own_rows)
+      -- Written by the database itself.
+      when p.tablename in ('payment_history')
+        then p.cmd = 'SELECT' and p.qual = t.own_rows
       else p.cmd = 'ALL' and p.qual = t.own_rows and p.with_check = t.own_rows
     end as is_expected
   from pg_policies p
@@ -38,7 +41,9 @@ tables as (
     has_table_privilege('anon', c.oid, 'select, insert, update, delete, truncate') as anon_allowed,
     has_table_privilege('authenticated', c.oid, 'select') as users_allowed,
     has_table_privilege('authenticated', c.oid, 'truncate')
-      or (c.relname = 'message_permissions' and has_table_privilege('authenticated', c.oid, 'update, delete')) as too_much_allowed,
+      or (c.relname = 'message_permissions' and has_table_privilege('authenticated', c.oid, 'update, delete'))
+      or (c.relname in ('payment_history') and has_table_privilege('authenticated', c.oid, 'insert, update, delete'))
+      as too_much_allowed,
     r.*
   from pg_class c
   cross join lateral (
@@ -55,24 +60,30 @@ tables as (
     and c.relname in (
       'clients', 'insurance_types', 'policies', 'payments', 'reminder_logs',
       'channel_connections', 'channel_secrets', 'conversations', 'messages', 'message_permissions',
-      'conversation_overview', 'client_permissions', 'conversation_permissions'
+      'conversation_overview', 'client_permissions', 'conversation_permissions',
+      'payment_history'
     )
 ),
--- Who may call each function of the migrations.
-expected_functions (name, anon_expected, users_expected) as (
+-- Who may call each function of the migrations, and which one creates it.
+expected_functions (migration, name, anon_expected, users_expected) as (
   values
-    ('receive_channel_events', true, false),
-    ('channel_secrets_for', true, true),
-    ('connect_channel', false, true),
-    ('message_pulse', false, true),
-    ('whatsapp_number', false, true),
-    ('reminder_is_wanted', false, true),
-    ('start_reminder', false, true),
-    ('record_contact_permission', false, true),
-    ('answer_stop_question', false, true),
-    ('keep_message_status', false, false),
-    ('update_conversation', false, false),
-    ('keep_stop', false, false)
+    ('004', 'receive_channel_events', true, false),
+    ('004', 'channel_secrets_for', true, true),
+    ('004', 'connect_channel', false, true),
+    ('004', 'message_pulse', false, true),
+    ('004', 'whatsapp_number', false, true),
+    ('004', 'reminder_is_wanted', false, true),
+    ('004', 'start_reminder', false, true),
+    ('004', 'record_contact_permission', false, true),
+    ('004', 'answer_stop_question', false, true),
+    ('004', 'keep_message_status', false, false),
+    ('004', 'update_conversation', false, false),
+    ('004', 'keep_stop', false, false),
+    ('005', 'keep_payment_history', false, false),
+    ('005', 'restore_payment', false, true),
+    ('005', 'keep_stop_of_deleted_client', false, false),
+    ('005', 'client_contents', false, true),
+    ('005', 'delete_client', false, true)
 ),
 functions as (
   select
@@ -82,6 +93,7 @@ functions as (
     has_function_privilege('anon', p.oid, 'execute') as anon_allowed,
     has_function_privilege('authenticated', p.oid, 'execute') as users_allowed,
     e.name is not null as is_known,
+    e.migration,
     e.anon_expected,
     e.users_expected
   from pg_proc p
@@ -134,13 +146,13 @@ select
     when not is_known
       then 'CHECK: this function is not from the migrations, skips the access rules and can be called from outside'
     when has_owner_rights and not is_fixed
-      then 'CHECK: this function can be tricked, run migration 004 again'
+      then 'CHECK: this function can be tricked, run migration ' || migration || ' again'
     when anon_allowed and not anon_expected
-      then 'OPEN: anyone with the public key can call it, run migration 004 again'
+      then 'OPEN: anyone with the public key can call it, run migration ' || migration || ' again'
     when users_allowed and not users_expected
-      then 'SHARED: signed-in users can call it and should not, run migration 004 again'
+      then 'SHARED: signed-in users can call it and should not, run migration ' || migration || ' again'
     when (anon_expected and not anon_allowed) or (users_expected and not users_allowed)
-      then 'BLOCKED: the web app cannot call it, run migration 004 again'
+      then 'BLOCKED: the web app cannot call it, run migration ' || migration || ' again'
     when anon_expected
       then 'PROTECTED: answers only to the key of the web server'
     when users_expected
