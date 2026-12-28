@@ -8,9 +8,14 @@
 --     frequency and first due date. Policies that are there already keep working
 --     as before until an agent switches this on
 --   * a new premium or frequency changes only instalments that are still to come
+--   * a policy that was paused goes on from the day it is resumed
 --   * a policy can follow an earlier one, so that renewals are not asked for twice
 
 begin;
+
+-- All of them at once and always in this order, so that this file cannot stand in
+-- the way of another one that waits for the rest.
+lock table public.policies, public.payments in access exclusive mode;
 
 -- =========================================================================
 -- 1. What a policy says about its instalments
@@ -27,6 +32,9 @@ alter table public.policies
   -- Kept by the database. Everything before this day is done, also instalments
   -- that an agent deleted.
   add column if not exists instalments_from  date,
+  -- Kept by the database. Instalments from this day until the policy was resumed were
+  -- not asked for, because it was paused. The agent can still add them.
+  add column if not exists missed_from       date,
   add column if not exists renews_policy_id  uuid,
   -- The end date for which the agent said that there will be no renewal.
   add column if not exists renewal_closed_for date;
@@ -120,31 +128,61 @@ as $$
   select least(public.india_today() + 60, p_policy.expires_on - 1, p_policy.last_premium_on)
 $$;
 
--- An agent's own payment counts as the instalment when it is due within ten days
--- of it. Two instalments are at least 28 days apart, so it never counts for both.
+-- An agent's own payment counts as the instalment when it is due within ten days of
+-- it and has the same amount. Any other amount may be for something else, and must not
+-- take the place of a premium. Two instalments are at least 28 days apart, so no
+-- payment counts for both.
 create or replace function public.has_payment_near(p_policy_id uuid, p_day date) returns boolean
 language sql stable
 set search_path = ''
 as $$
   select exists (
-    select 1 from public.payments a
+    select 1 from public.payments a join public.policies p on p.id = a.policy_id
     where a.policy_id = p_policy_id and coalesce(a.instalment_on, a.due_date) between p_day - 10 and p_day + 10
+      and (a.instalment_on is not null or a.amount_due = p.premium_amount)
   )
 $$;
 
 -- =========================================================================
 -- 3. Creating instalments
 -- =========================================================================
+
+-- Adds those between two days that are not there yet. Afterwards nothing before
+-- done_until is left to do.
+create or replace function public.add_instalments(
+  p_policy public.policies, p_from date, p_until date, out created integer, out done_until date
+)
+language plpgsql
+set search_path = ''
+as $$
+declare
+  day date;
+begin
+  created := 0;
+  done_until := p_from;
+  loop
+    day := public.instalment_day(p_policy.due_date, p_policy.due_day, p_policy.frequency, done_until);
+    exit when day is null or day > p_until;
+    if not public.has_payment_near(p_policy.id, day) then
+      if created = 120 then
+        raise exception 'This would create more than 120 instalments at once. Choose a later first due date.';
+      end if;
+      insert into public.payments (owner_id, policy_id, amount_due, due_date, instalment_on)
+      values (p_policy.owner_id, p_policy.id, p_policy.premium_amount, day, day);
+      created := created + 1;
+    end if;
+    done_until := day + 1;
+  end loop;
+end
+$$;
+
 create or replace function public.create_instalments(p_policy_id uuid) returns integer
 language plpgsql
 set search_path = ''
 as $$
 declare
   p public.policies;
-  day date;
-  last_day date;
-  done_until date;
-  created integer := 0;
+  added record;
 begin
   -- Whoever comes second waits here, and then finds nothing left to do.
   select * into p from public.policies where id = p_policy_id for update;
@@ -152,25 +190,38 @@ begin
     return 0;
   end if;
 
-  last_day := public.instalments_until(p);
-  done_until := p.instalments_from;
-  loop
-    day := public.instalment_day(p.due_date, p.due_day, p.frequency, done_until);
-    exit when day is null or day > last_day;
-    if not public.has_payment_near(p.id, day) then
-      if created = 120 then
-        raise exception 'This would create more than 120 instalments at once. Choose a later first due date.';
-      end if;
-      insert into public.payments (owner_id, policy_id, amount_due, due_date, instalment_on)
-      values (p.owner_id, p.id, p.premium_amount, day, day);
-      created := created + 1;
-    end if;
-    done_until := day + 1;
-  end loop;
+  select * into added from public.add_instalments(p, p.instalments_from, public.instalments_until(p));
+  update public.policies set instalments_from = added.done_until
+  where id = p.id and instalments_from is distinct from added.done_until;
+  return added.created;
+end
+$$;
 
-  update public.policies set instalments_from = done_until
-  where id = p.id and instalments_from is distinct from done_until;
-  return created;
+-- The last day of the pause that has an instalment, or could have one.
+create or replace function public.missed_until(p_policy public.policies) returns date
+language sql stable
+set search_path = ''
+as $$
+  select least(public.india_today() - 1, public.instalments_until(p_policy))
+$$;
+
+-- Asks for the instalments of the time in which the policy was paused, when the agent
+-- wants them. Calling it again adds nothing.
+create or replace function public.add_missed_instalments(p_policy_id uuid) returns integer
+language plpgsql
+set search_path = ''
+as $$
+declare
+  p public.policies;
+  added record;
+begin
+  select * into p from public.policies where id = p_policy_id for update;
+  if not found or not p.auto_instalments or p.status is distinct from 'active' or p.missed_from is null then
+    return 0;
+  end if;
+  select * into added from public.add_instalments(p, p.missed_from, public.missed_until(p));
+  update public.policies set missed_from = null where id = p.id;
+  return added.created;
 end
 $$;
 
@@ -206,10 +257,14 @@ set search_path = ''
 as $$
 declare
   is_on constant boolean := new.auto_instalments and new.status is not distinct from 'active';
+  -- Not the first time that they are switched on, which begins with the first due date.
+  is_resumed constant boolean := tg_op = 'UPDATE' and is_on
+    and ((old.auto_instalments and old.status is distinct from 'active') or (not old.auto_instalments and old.instalments_from is not null));
   has_new_date constant boolean := tg_op = 'INSERT' or new.due_date is distinct from old.due_date;
   first_day date := new.due_date;
   day_of_month integer := new.due_day;
   start_from date := coalesce(new.instalments_from, new.due_date);
+  missed date := new.missed_from;
   removed_from date;
   latest date;
 begin
@@ -265,12 +320,22 @@ begin
         and a.due_date > public.india_today()
         and a.amount_due is not distinct from old.premium_amount;
     end if;
+
+    -- Whether the premiums of the pause have to be paid is something only the agent knows.
+    if is_resumed and start_from < public.india_today() then
+      missed := start_from;
+      start_from := public.india_today();
+    end if;
   end if;
 
+  -- Empty until the instalments are switched on for the first time.
+  if not is_on and new.instalments_from is null then
+    start_from := null;
+  end if;
   update public.policies p
-  set due_date = first_day, due_day = day_of_month, instalments_from = start_from
+  set due_date = first_day, due_day = day_of_month, instalments_from = start_from, missed_from = missed
   where p.id = new.id
-    and (p.due_date, p.due_day, p.instalments_from) is distinct from (first_day, day_of_month, start_from);
+    and (p.due_date, p.due_day, p.instalments_from, p.missed_from) is distinct from (first_day, day_of_month, start_from, missed);
   if is_on then
     perform public.create_instalments(new.id);
   end if;
@@ -337,12 +402,34 @@ begin
         from public.payments a
         where a.policy_id = p.id and (before -> a.id::text ->> 'amount_due')::numeric is distinct from a.amount_due and before ? a.id::text
       ),
+      -- What was not asked for while the policy was paused. add_missed_instalments() adds it.
+      'missed', (
+        with recursive missed (day) as (
+          select public.instalment_day(p.due_date, p.due_day, p.frequency, p.missed_from)
+          where p.auto_instalments and p.status = 'active' and p.missed_from is not null
+          union all
+          select public.instalment_day(p.due_date, p.due_day, p.frequency, m.day + 1) from missed m where m.day <= public.missed_until(p)
+        )
+        select coalesce(jsonb_agg(jsonb_build_object('due_date', m.day, 'amount_due', p.premium_amount) order by m.day), '[]')
+        from missed m where m.day <= public.missed_until(p) and not public.has_payment_near(p.id, m.day)
+      ),
       -- The agent's own payments that count as an instalment, so that none is added for them.
       'counted', (
         select coalesce(jsonb_agg(jsonb_build_object('due_date', a.due_date, 'amount_due', a.amount_due) order by a.due_date), '[]')
         from public.payments a
         where p.auto_instalments and a.policy_id = p.id and a.instalment_on is null and a.due_date >= p.due_date - 10
+          and a.amount_due = p.premium_amount
           and public.instalment_day(p.due_date, p.due_day, p.frequency, a.due_date - 10) between a.due_date - 10 and a.due_date + 10
+      ),
+      -- The agent's own payments close to one that is added, with another amount. Perhaps they were meant to be it.
+      'near', (
+        select coalesce(jsonb_agg(jsonb_build_object('due_date', a.due_date, 'amount_due', a.amount_due) order by a.due_date), '[]')
+        from public.payments a
+        where a.policy_id = p.id and a.instalment_on is null and a.amount_due is distinct from p.premium_amount
+          and exists (
+            select 1 from public.payments n
+            where n.policy_id = p.id and not before ? n.id::text and n.instalment_on between a.due_date - 10 and a.due_date + 10
+          )
       ),
       'next_day', case when p.auto_instalments and p.status = 'active' then (
         select d.day
@@ -390,7 +477,10 @@ revoke all on function
   public.instalment_day(date, integer, text, date),
   public.instalments_until(public.policies),
   public.has_payment_near(uuid, date),
+  public.add_instalments(public.policies, date, date),
   public.create_instalments(uuid),
+  public.missed_until(public.policies),
+  public.add_missed_instalments(uuid),
   public.ensure_instalments(),
   public.follow_policy(),
   public.preview_instalments(jsonb),
@@ -403,7 +493,10 @@ grant execute on function
   public.instalment_day(date, integer, text, date),
   public.instalments_until(public.policies),
   public.has_payment_near(uuid, date),
+  public.add_instalments(public.policies, date, date),
   public.create_instalments(uuid),
+  public.missed_until(public.policies),
+  public.add_missed_instalments(uuid),
   public.ensure_instalments(),
   public.preview_instalments(jsonb),
   public.open_renewals(date, date)

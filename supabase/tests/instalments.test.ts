@@ -125,14 +125,27 @@ describe("creating instalments", () => {
   it("does not double payments that the agent made", async () => {
     const id = await addPolicy({ auto_instalments: false, due_date: "2026-12-05" });
     expect(await days(id)).toEqual([]);
-    await asA("insert into payments (policy_id, amount_due, due_date) values ($1, 950, '2026-12-08'), ($1, 77, '2027-01-20')", [id]);
+    await asA("insert into payments (policy_id, amount_due, due_date) values ($1, 1000, '2026-12-08'), ($1, 77, '2027-01-20')", [id]);
     await change(id, "auto_instalments = true");
-    expect(await days(id)).toEqual(["2026-12-08 950", "2027-01-05", "2027-01-20 77", "2027-02-05"]);
+    expect(await days(id)).toEqual(["2026-12-08", "2027-01-05", "2027-01-20 77", "2027-02-05"]);
     // They stay when it is switched off again.
     await change(id, "auto_instalments = false");
-    expect(await days(id)).toEqual(["2026-12-08 950", "2027-01-20 77"]);
+    expect(await days(id)).toEqual(["2026-12-08", "2027-01-20 77"]);
     await change(id, "auto_instalments = true");
-    expect(await days(id)).toEqual(["2026-12-08 950", "2027-01-05", "2027-01-20 77", "2027-02-05"]);
+    expect(await days(id)).toEqual(["2026-12-08", "2027-01-05", "2027-01-20 77", "2027-02-05"]);
+  });
+
+  it("does not take a payment with another amount for a premium, but mentions it", async () => {
+    const id = await addPolicy({ auto_instalments: false, due_date: "2026-12-05", premium_amount: 50000 });
+    await asA("insert into payments (policy_id, amount_due, due_date) values ($1, 250, '2026-12-07'), ($1, 49999.99, '2027-01-20')", [id]);
+    expect(await preview({ id, auto_instalments: true })).toMatchObject({
+      added: [{ due_date: "2026-12-05", amount_due: 50000 }, { due_date: "2027-01-05" }, { due_date: "2027-02-05" }],
+      counted: [], near: [{ due_date: "2026-12-07", amount_due: 250 }]
+    });
+    await change(id, "auto_instalments = true");
+    expect(await days(id)).toContain("2026-12-05 50000");
+    // One that has its instalment already is not mentioned again.
+    expect((await preview({ id, premium_amount: 50000 })).near).toEqual([]);
   });
 
   it("does not bring back an instalment that the agent deleted or moved", async () => {
@@ -211,7 +224,41 @@ describe("changing a policy", () => {
     await ensure();
     expect(await days(id)).toEqual(["2026-12-05"]);
     await change(id, "status = 'active'");
-    expect(await days(id)).toEqual(["2026-12-05", "2027-01-05", "2027-02-05", "2027-03-05"]);
+    expect(await days(id)).toEqual(["2026-12-05", "2027-02-05", "2027-03-05"]);
+  });
+
+  it.each(["status = 'inactive'", "auto_instalments = false"])("goes on from the day that it is resumed after %s", async (pause) => {
+    const id = await addPolicy({ due_date: "2026-01-05" });
+    await asA("delete from payments where due_date < '2026-12-05'");
+    await change(id, pause);
+    expect(await days(id)).toEqual(["2026-12-05"]);
+    await today("2027-06-05");
+    const resume = { id, status: "active", auto_instalments: true };
+    const paused = ["2027-01-05", "2027-02-05", "2027-03-05", "2027-04-05", "2027-05-05"];
+    // The instalment of the day itself is still asked for.
+    expect(await preview(resume)).toMatchObject({
+      added: [{ due_date: "2027-06-05" }, { due_date: "2027-07-05" }], missed: paused.map((due_date) => ({ due_date, amount_due: 1000 }))
+    });
+    await change(id, "status = 'active', auto_instalments = true");
+    expect(await days(id)).toEqual(["2026-12-05", "2027-06-05", "2027-07-05"]);
+    expect(await ensure()).toBe(0);
+
+    // Only when the agent chooses them, and once.
+    const addMissed = async (run: Run = asA) => (await one(run, "select add_missed_instalments($1) as n", [id])).n;
+    expect(await addMissed(asB)).toBe(0);
+    await expect(publicKey("select add_missed_instalments($1)", [id])).rejects.toThrow("permission denied");
+    expect(await addMissed()).toBe(5);
+    expect(await addMissed()).toBe(0);
+    expect(await days(id)).toEqual(["2026-12-05", ...paused, "2027-06-05", "2027-07-05"]);
+    expect((await preview(resume)).missed).toEqual([]);
+  });
+
+  it("asks from the first due date when it is switched on for the first time", async () => {
+    const id = await addPolicy({ due_date: "2026-11-05", auto_instalments: false, status: "inactive" });
+    await change(id, "status = 'active'");
+    expect(await days(id)).toEqual([]);
+    await change(id, "auto_instalments = true");
+    expect(await days(id)).toEqual(["2026-11-05", "2026-12-05", "2027-01-05", "2027-02-05"]);
   });
 
   it("says beforehand what a change would do, and changes nothing", async () => {
@@ -232,8 +279,8 @@ describe("changing a policy", () => {
 
   it("names the agent's own payments that count as an instalment", async () => {
     const id = await addPolicy({ auto_instalments: false, due_date: "2026-12-05" });
-    await asA("insert into payments (policy_id, amount_due, due_date) values ($1, 950, '2026-12-08'), ($1, 77, '2027-01-20')", [id]);
-    expect((await preview({ id, auto_instalments: true })).counted).toEqual([{ due_date: "2026-12-08", amount_due: 950 }]);
+    await asA("insert into payments (policy_id, amount_due, due_date) values ($1, 1000, '2026-12-08'), ($1, 950, '2027-01-07')", [id]);
+    expect((await preview({ id, auto_instalments: true })).counted).toEqual([{ due_date: "2026-12-08", amount_due: 1000 }]);
   });
 });
 
@@ -246,8 +293,15 @@ describe("other records", () => {
       clients: [{ id: client, name: "Bela", phone: "1" }], insurance_types: [{ id: kind, name: "Life" }],
       policies: [{ id: policy, client_id: client, insurance_type_id: kind, premium_amount: 5, frequency: "monthly", due_date: "2026-12-05" }], payments: []
     }]);
+    const work = async () => (await one(asA, "select work_since_import($1) as w", [batch])).w as Record<string, number>;
     await change(policy, "auto_instalments = true");
-    expect((await one(asA, "select undo_import($1) as lost", [batch])).lost).toMatchObject({ added_payments: 0, changed_policies: 1 });
+    await today("2027-01-04");
+    await ensure();
+    expect(Object.values(await work()).every((n) => n === 0)).toBe(true);
+    // The agent changed the policy. That its instalments followed is not one more change.
+    await change(policy, "premium_amount = 6");
+    expect(await days(policy)).toContain("2027-01-05 6");
+    expect(await work()).toMatchObject({ added_payments: 0, changed_policies: 1 });
     await pay("2026-12-05");
     expect((await one(asA, "select undo_import($1) as lost", [batch])).lost).toMatchObject({ added_payments: 1 });
   });
