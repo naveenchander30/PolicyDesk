@@ -21,7 +21,7 @@ export default function PolicyListScreen() {
   const status = useAppRoute<"PolicyList">().params?.status;
   const load = useLoad(fetchPolicies);
   const colors = useColors();
-  const add = { title: "Add Policy", onPress: () => navigation.navigate("PolicyCreate") };
+  const add = { title: "Add policy", onPress: () => navigation.navigate("PolicyCreate") };
 
   return (
     <View style={styles.container}>

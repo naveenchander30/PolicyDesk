@@ -180,7 +180,7 @@ describe("today", () => {
       tables.payments = [];
       await openApp();
       expect(headers()[0]).toHaveTextContent("No clients yet");
-      await press("Add Client");
+      await press("Add client");
       expect(screen.getByLabelText(/^Phone/)).toBeTruthy();
     });
 
@@ -232,8 +232,8 @@ describe("today", () => {
   it("says so when the session cannot be removed from the phone", async () => {
     await openApp();
     jest.spyOn(AsyncStorage, "removeItem").mockRejectedValueOnce(new Error("The phone's storage is full."));
-    await press("Sign Out");
+    await press("Sign out");
     expect(screen.getByText("You are still signed in. The phone's storage is full.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Sign Out" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled();
   });
 });

@@ -35,7 +35,7 @@ function ClientForm({ client }: { client: Client | null }) {
   }
 
   return (
-    <Form saveLabel={client ? "Update" : "Create"} onSave={save}>
+    <Form saveLabel={client ? "Save changes" : "Create client"} onSave={save}>
       <TextField label="Name" isRequired value={name} onChangeText={setName} autoCapitalize="words" />
       <TextField label="Phone" isRequired value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
       <TextField

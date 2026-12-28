@@ -17,10 +17,10 @@ const policy = (id: string, client: string, number: string | null) => ({
 async function openForm() {
   await openApp();
   await press("Add");
-  await press("Record Payment");
+  await press("Record payment");
 }
 
-const save = () => press("Create Payment");
+const save = () => press("Create payment");
 
 const ID = expect.stringMatching(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
 
@@ -68,7 +68,7 @@ describe("payment form", () => {
         body: { id: ID, policy_id: "p2", amount_due: 15000, due_date: "2027-01-15", status: "pending" },
       }),
     ]);
-    expect(screen.queryByText("Create Payment")).toBeNull();
+    expect(screen.queryByText("Create payment")).toBeNull();
     expect(screen.getByText("Active policies")).toBeTruthy();
   });
 
@@ -135,7 +135,7 @@ describe("payment form", () => {
       await save();
       expect(sentWith("POST")).toHaveLength(2);
       expect(tables.payments).toHaveLength(1);
-      expect(screen.queryByText("Create Payment")).toBeNull();
+      expect(screen.queryByText("Create payment")).toBeNull();
     });
 
     it("does not claim that later changes in the form were saved", async () => {
@@ -150,7 +150,7 @@ describe("payment form", () => {
     await openApp();
     for (let i = 0; i < 2; i++) {
       await press("Add");
-      await press("Record Payment");
+      await press("Record payment");
       await press(/^Policy: /);
       await press("Asha - Motor POL-1");
       type("Amount due (₹)", "500");
@@ -164,13 +164,13 @@ describe("payment form", () => {
     await openApp();
     breakDown("GET policies");
     await press("Add");
-    await press("Record Payment");
+    await press("Record payment");
     expect(screen.getByText("The database is being repaired.")).toBeTruthy();
     expect(screen.queryByText("There are no policies yet. Add the policy first.")).toBeNull();
-    expect(screen.queryByText("Create Payment")).toBeNull();
+    expect(screen.queryByText("Create payment")).toBeNull();
 
     repair();
     await press("Try again");
-    expect(screen.getByText("Create Payment")).toBeTruthy();
+    expect(screen.getByText("Create payment")).toBeTruthy();
   });
 });

@@ -32,15 +32,15 @@ describe("moving between screens", () => {
     await press("Motor POL-1");
     expect(screen.getByText("Policy POL-1")).toBeTruthy();
 
-    await press("Add Payment");
+    await press("Add payment");
     expect(screen.getByLabelText("Policy: Asha - Motor POL-1")).toBeTruthy();
     type("Amount due (₹)", "12000");
     await pickDay("Due date", "2027-01-15");
-    await press("Create Payment");
+    await press("Create payment");
     expect(sentWith("POST")[0].body).toMatchObject({ policy_id: "p1", amount_due: 12000 });
 
     // Saving returned to the policy.
-    expect(screen.queryByText("Create Payment")).toBeNull();
+    expect(screen.queryByText("Create payment")).toBeNull();
     expect(screen.getByText("Policy POL-1")).toBeTruthy();
 
     await goBack();
@@ -57,17 +57,17 @@ describe("moving between screens", () => {
     await openTab("Clients");
     await press("Asha");
     await press("Motor POL-1");
-    await press("Add Payment");
+    await press("Add payment");
     type("Amount due (₹)", "12000");
     await pickDay("Due date", "2027-01-15");
     answerAfter(5);
-    await press("Create Payment");
+    await press("Create payment");
     await openTab("Payments");
     await pass(10);
     expect(sentWith("POST")).toHaveLength(1);
 
     await openTab("Clients");
-    expect(screen.queryByText("Create Payment")).toBeNull();
+    expect(screen.queryByText("Create payment")).toBeNull();
     expect(screen.getByText("Policy POL-1")).toBeTruthy();
   });
 
@@ -76,11 +76,11 @@ describe("moving between screens", () => {
     await openTab("Clients");
     await press("Asha");
     await press("Motor POL-1");
-    await press("Add Payment");
+    await press("Add payment");
     type("Amount due (₹)", "12000");
     await pickDay("Due date", "2027-01-15");
     answerAfter(5);
-    await press("Create Payment");
+    await press("Create payment");
     await goBack();
     await pass(10);
     expect(sentWith("POST")).toHaveLength(1);
@@ -91,23 +91,23 @@ describe("moving between screens", () => {
     await openApp();
     await openTab("Clients");
     await press("Asha");
-    await press("Add Policy");
+    await press("Add policy");
     expect(screen.getByLabelText("Client: Asha")).toBeTruthy();
   });
 
   it("opens the right screen from what can be added on Today", async () => {
     await openApp();
     await press("Add");
-    await press("Add Client");
+    await press("Add client");
     expect(screen.getByLabelText("Phone")).toBeTruthy();
     await goBack();
 
     await press("Add");
-    await press("Record Payment");
-    expect(screen.getByText("Create Payment")).toBeTruthy();
+    await press("Record payment");
+    expect(screen.getByText("Create payment")).toBeTruthy();
     await goBack();
 
-    await press("View Policies");
+    await press("View policies");
     expect(screen.getByText("Motor POL-1, premium ₹12,000")).toBeTruthy();
   });
 });

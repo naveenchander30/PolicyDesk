@@ -50,7 +50,7 @@ function PaymentForm({ policies, forPolicyId = "" }: { policies: PolicyWithDetai
   }
 
   return (
-    <Form saveLabel="Create Payment" onSave={save}>
+    <Form saveLabel="Create payment" onSave={save}>
       <ChoiceField
         label="Policy"
         choices={policies.map((policy) => ({

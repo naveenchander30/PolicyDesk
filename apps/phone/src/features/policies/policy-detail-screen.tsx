@@ -48,12 +48,12 @@ function PolicyFacts({ policy }: { policy: PolicyWithPayments }) {
       <Text variant="title" accessibilityRole="header">{`Policy ${policy.policy_number ?? "(no number)"}`}</Text>
       <PolicyDrawing policy={policy} draws />
       <View style={styles.actions}>
-        <Button title="Add Payment" onPress={() => navigation.navigate("PaymentCreate", { policyId: id })} />
+        <Button title="Add payment" onPress={() => navigation.navigate("PaymentCreate", { policyId: id })} />
         <Button title="Edit" onPress={() => navigation.navigate("PolicyEdit", { id })} isQuiet />
       </View>
       <View style={styles.facts}>
         <Fact label="Client" value={policy.clients.name} />
-        <Fact label="Insurance Type" value={policy.insurance_types.name} />
+        <Fact label="Insurance type" value={policy.insurance_types.name} />
         <Fact label="Premium" value={formatRupees(policy.premium_amount)} />
         <Fact label="Signed" value={formatDate(policy.signed_on)} />
         <Fact label="Expires" value={formatDate(policy.expires_on)} />

@@ -164,9 +164,9 @@ function AddSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet title="What do you want to add?" onClose={onClose}>
-      <SheetRow title="Record Payment" detail="due, or already paid" onPress={open("PaymentCreate")} />
-      <SheetRow title="Add Policy" detail="for a client you have" onPress={open("PolicyCreate")} />
-      <SheetRow title="Add Client" detail="a name and a phone number" onPress={open("ClientCreate")} />
+      <SheetRow title="Record payment" detail="due, or already paid" onPress={open("PaymentCreate")} />
+      <SheetRow title="Add policy" detail="for a client you have" onPress={open("PolicyCreate")} />
+      <SheetRow title="Add client" detail="a name and a phone number" onPress={open("ClientCreate")} />
     </Sheet>
   );
 }
@@ -189,7 +189,7 @@ function FirstSteps() {
       {step(
         "Add a client",
         "A name and a phone number are enough.",
-        <Button title="Add Client" onPress={() => navigation.navigate("ClientCreate")} style={styles.stepAction} />,
+        <Button title="Add client" onPress={() => navigation.navigate("ClientCreate")} style={styles.stepAction} />,
       )}
       {step(
         "Add their policy and its next payment",
@@ -286,11 +286,11 @@ function Footer() {
       {problem ? <Problem message={problem} /> : null}
       <View style={styles.actions}>
         <Button
-          title="View Policies"
+          title="View policies"
           onPress={() => navigation.navigate("Policies", { screen: "PolicyList", pop: true })}
           isQuiet
         />
-        <Button title="Sign Out" onPress={handleSignOut} isBusy={signingOut} isQuiet />
+        <Button title="Sign out" onPress={handleSignOut} isBusy={signingOut} isQuiet />
       </View>
     </View>
   );

@@ -72,7 +72,7 @@ function ClientFacts({ client }: { client: ClientWithPolicies }) {
         {client.notes ? <Fact label="Notes" value={client.notes} /> : null}
       </View>
       <View style={styles.actions}>
-        <Button title="Add Policy" onPress={() => navigation.navigate("PolicyCreate", { clientId: client.id })} />
+        <Button title="Add policy" onPress={() => navigation.navigate("PolicyCreate", { clientId: client.id })} />
         <Button title="Edit" onPress={() => navigation.navigate("ClientEdit", { id: client.id })} isQuiet />
       </View>
     </View>
@@ -144,7 +144,7 @@ function Summary({ policies }: { policies: ClientPolicy[] }) {
   const colors = useColors();
   return (
     <View style={styles.summary}>
-      <GroupHeading title="Payment Summary" />
+      <GroupHeading title="Payment summary" />
       {policies.map(({ id, payments, ...policy }) => (
         <View key={id} style={[styles.sum, { borderBottomColor: colors.rule }]}>
           <Text variant="strong">{`${policyLabel(policy)}: ${owed(payments)} remaining`}</Text>
@@ -154,7 +154,7 @@ function Summary({ policies }: { policies: ClientPolicy[] }) {
         </View>
       ))}
       <Text variant="subheading" style={styles.total}>
-        Total Remaining: {owed(policies.flatMap((policy) => policy.payments))}
+        Total remaining: {owed(policies.flatMap((policy) => policy.payments))}
       </Text>
     </View>
   );

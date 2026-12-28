@@ -174,7 +174,7 @@ describe("signing in and staying signed in", () => {
     await pass(1);
     expect(appIsShown()).toBe(true);
 
-    fireEvent.press(screen.getByRole("button", { name: "Sign Out" }));
+    fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
     await pass(1);
     expect(loginIsShown()).toBe(true);
     expect(appIsShown()).toBe(false);
@@ -187,10 +187,10 @@ describe("signing in and staying signed in", () => {
     startApp();
     await pass(1);
     network = "silent";
-    fireEvent.press(screen.getByRole("button", { name: "Sign Out" }));
+    fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
     await pass(1);
-    expect(screen.getByRole("button", { name: "Sign Out" })).toBeDisabled();
-    fireEvent.press(screen.getByRole("button", { name: "Sign Out" }));
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeDisabled();
+    fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
     expect(loginIsShown()).toBe(false);
     await pass(5);
     expect(loginIsShown()).toBe(true);
@@ -213,7 +213,7 @@ describe("signing in and staying signed in", () => {
       await pass(wait);
       if (wait) fireEvent.press(screen.getAllByText("Today").at(-1)!);
       await pass(1);
-      fireEvent.press(screen.getByRole("button", { name: "Sign Out" }));
+      fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
       await pass(6);
       expect(loginIsShown()).toBe(true);
       expect(mockPhoneStorage.has(SESSION_KEY)).toBe(false);

@@ -47,12 +47,12 @@ function tabStack(name: keyof Screens, component: ComponentType, title: string) 
         {/* The first screen of a tab has its name in large letters itself. */}
         <Stack.Screen name={name} component={component} options={{ title, headerShown: false }} />
         <Stack.Screen name="ClientDetail" component={ClientDetailScreen} options={{ title: "Client" }} />
-        <Stack.Screen name="ClientCreate" component={ClientFormScreen} options={{ title: "New Client" }} />
-        <Stack.Screen name="ClientEdit" component={ClientFormScreen} options={{ title: "Edit Client" }} />
+        <Stack.Screen name="ClientCreate" component={ClientFormScreen} options={{ title: "New client" }} />
+        <Stack.Screen name="ClientEdit" component={ClientFormScreen} options={{ title: "Edit client" }} />
         <Stack.Screen name="PolicyDetail" component={PolicyDetailScreen} options={{ title: "Policy" }} />
-        <Stack.Screen name="PolicyCreate" component={PolicyFormScreen} options={{ title: "New Policy" }} />
-        <Stack.Screen name="PolicyEdit" component={PolicyFormScreen} options={{ title: "Edit Policy" }} />
-        <Stack.Screen name="PaymentCreate" component={PaymentFormScreen} options={{ title: "New Payment" }} />
+        <Stack.Screen name="PolicyCreate" component={PolicyFormScreen} options={{ title: "New policy" }} />
+        <Stack.Screen name="PolicyEdit" component={PolicyFormScreen} options={{ title: "Edit policy" }} />
+        <Stack.Screen name="PaymentCreate" component={PaymentFormScreen} options={{ title: "New payment" }} />
       </Stack.Navigator>
     );
   };

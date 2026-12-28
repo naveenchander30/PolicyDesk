@@ -67,7 +67,7 @@ function PolicyForm({ clients, types, policy, forClientId }: Props) {
   }
 
   return (
-    <Form saveLabel={policy ? "Update" : "Create"} onSave={save}>
+    <Form saveLabel={policy ? "Save changes" : "Create policy"} onSave={save}>
       <ChoiceField
         label="Client"
         choices={clients.map(({ id, name, phone }) => ({ id, label: name, detail: phone }))}

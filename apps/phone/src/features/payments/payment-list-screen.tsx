@@ -42,7 +42,7 @@ export default function PaymentListScreen() {
   // The previous view stays loaded until the new one arrives, but must not be shown as if it were the new one.
   const data = load.data?.view === view ? load.data : undefined;
   const marking = useMarkPaid(load.reload);
-  const record = { title: "Record Payment", onPress: () => navigation.navigate("PaymentCreate") };
+  const record = { title: "Record payment", onPress: () => navigation.navigate("PaymentCreate") };
 
   function show(newView: PaymentView) {
     navigation.setParams({ view: newView });

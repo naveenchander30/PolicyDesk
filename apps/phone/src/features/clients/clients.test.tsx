@@ -44,22 +44,22 @@ describe("clients", () => {
 
   it("asks for a name and a phone number before it saves", async () => {
     await openClients();
-    await press("Add Client");
-    await press("Create");
+    await press("Add client");
+    await press("Create client");
     expect(screen.getByText("Name is required.")).toBeTruthy();
     type("Name", " Jane Doe ");
-    await press("Create");
+    await press("Create client");
     expect(screen.getByText("Phone is required.")).toBeTruthy();
     expect(sentWith("POST")).toEqual([]);
   });
 
   it("adds a client and goes back to the list, which shows it", async () => {
     await openClients();
-    await press("Add Client");
+    await press("Add client");
     type("Name", " Jane Doe ");
     type("Phone", "98111 22334");
     type("Email", "jane@example.com");
-    await press("Create");
+    await press("Create client");
     expect(sentWith("POST")[0]).toMatchObject({
       table: "clients",
       body: { name: "Jane Doe", phone: "98111 22334", email: "jane@example.com", notes: null },
@@ -68,13 +68,13 @@ describe("clients", () => {
     expect(screen.getByText("Jane Doe")).toBeTruthy();
   });
 
-  it("saves one client when Create is pressed twice", async () => {
+  it("saves one client when it is pressed twice", async () => {
     await openClients();
-    await press("Add Client");
+    await press("Add client");
     type("Name", "Jane Doe");
     type("Phone", "98111 22334");
-    fireEvent.press(screen.getByRole("button", { name: "Create" }));
-    await press("Create");
+    fireEvent.press(screen.getByRole("button", { name: "Create client" }));
+    await press("Create client");
     expect(sentWith("POST")).toHaveLength(1);
   });
 
@@ -86,7 +86,7 @@ describe("clients", () => {
     expect(screen.getByLabelText("Notes").props.value).toBe("Pays by UPI");
     type("Email", "");
     type("Notes", "  ");
-    await press("Update");
+    await press("Save changes");
     expect(sentWith("PATCH")[0]).toMatchObject({
       params: { id: "eq.c1" },
       body: { name: "Asha Patel", phone: "98765 43210", email: null, notes: null },
@@ -109,7 +109,7 @@ describe("clients", () => {
     expect(screen.getByText("Paid: ₹14,000 of ₹24,000")).toBeTruthy();
     // A payment marked as paid is settled, even when less was received.
     expect(screen.getByText("Health (no number): ₹0 remaining")).toBeTruthy();
-    expect(screen.getByText(/Total Remaining:/)).toHaveTextContent("Total Remaining: ₹10,000");
+    expect(screen.getByText(/Total remaining:/)).toHaveTextContent("Total remaining: ₹10,000");
 
     const [request] = sent.slice(-1);
     expect(request).toMatchObject({ table: "clients", params: { id: "eq.c1" } });
@@ -168,14 +168,14 @@ describe("clients", () => {
 
   it("stops waiting for a save that is never answered", async () => {
     await openClients();
-    await press("Add Client");
+    await press("Add client");
     type("Name", "Jane Doe");
     type("Phone", "98111 22334");
     neverAnswer();
-    await press("Create");
+    await press("Create client");
     await pass(20);
     expect(screen.getByText(UNREACHABLE)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Create" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Create client" })).toBeEnabled();
   });
 
   it("shows why a client's page could not load", async () => {

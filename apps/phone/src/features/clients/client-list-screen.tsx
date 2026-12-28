@@ -16,7 +16,7 @@ export default function ClientListScreen() {
   const navigation = useAppNavigation<"ClientList">();
   const load = useLoad(fetchClients);
   const colors = useColors();
-  const add = { title: "Add Client", onPress: () => navigation.navigate("ClientCreate") };
+  const add = { title: "Add client", onPress: () => navigation.navigate("ClientCreate") };
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.toLowerCase()), 300);

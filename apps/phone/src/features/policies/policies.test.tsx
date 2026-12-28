@@ -39,30 +39,30 @@ describe("policies", () => {
 
   it("asks for a client and an insurance type before it saves", async () => {
     await openPolicies();
-    await press("Add Policy");
-    await press("Create");
+    await press("Add policy");
+    await press("Create policy");
     expect(screen.getByText("Choose a client.")).toBeTruthy();
     await press(/^Client: /);
     await press("Asha");
-    await press("Create");
+    await press("Create policy");
     expect(screen.getByText("Choose an insurance type.")).toBeTruthy();
     expect(sentWith("POST")).toEqual([]);
   });
 
   it("refuses an unclear premium, and saves a policy without premium and dates", async () => {
     await openPolicies();
-    await press("Add Policy");
+    await press("Add policy");
     await press(/^Client: /);
     await press("Asha");
     await press(/^Insurance type: /);
     await press("Health");
     type("Premium (₹)", "-75");
-    await press("Create");
+    await press("Create policy");
     expect(screen.getAllByText(AMOUNT_HELP).length).toBeGreaterThan(0);
     expect(sentWith("POST")).toEqual([]);
 
     type("Premium (₹)", "");
-    await press("Create");
+    await press("Create policy");
     expect(sentWith("POST")[0]).toMatchObject({
       table: "policies",
       body: {
@@ -85,7 +85,7 @@ describe("policies", () => {
     await press("Clear");
     // Both dates can be cleared; the expiry date is the last one.
     expect(screen.getByLabelText("Signed on: 15 Dec 2025")).toBeTruthy();
-    await press("Update");
+    await press("Save changes");
     expect(sentWith("PATCH")[0].body).toEqual({
       client_id: "c1",
       insurance_type_id: "t1",
@@ -105,7 +105,7 @@ describe("policies", () => {
     expect(screen.getByText("Premium: —")).toBeTruthy();
     expect(screen.queryByText(/null|undefined|NaN/)).toBeNull();
     await press("Edit");
-    await press("Update");
+    await press("Save changes");
     expect(sentWith("PATCH")[0].body).toMatchObject({ premium_amount: null, signed_on: null, expires_on: null });
   });
 
@@ -133,7 +133,7 @@ describe("policies", () => {
   it.each(["policies", "insurance_types"])("shows why a page could not load its %s", async (table) => {
     await openPolicies();
     breakDown(`GET ${table}`);
-    await (table === "policies" ? openTab("Today").then(() => openTab("Policies")) : press("Add Policy"));
+    await (table === "policies" ? openTab("Today").then(() => openTab("Policies")) : press("Add policy"));
     expect(screen.getAllByText("The database is being repaired.").length).toBeGreaterThan(0);
     expect(screen.queryByText("There are no insurance types yet. Add them in the PolicyDesk web app.")).toBeNull();
 
