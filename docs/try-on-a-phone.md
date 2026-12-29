@@ -19,7 +19,7 @@ The app needs a connection, and says so when there is none.
 
 ## What to check
 
-These eight things could not be tried without a real phone. For each one, note "fine", or what you saw, with a screenshot if you can.
+Eight things show only on a real phone. For each one, note "fine", or what you saw, with a screenshot if you can.
 
 1. **Keyboard.** Open "Add client" and tap "Notes", the lowest field. Can you see what you type, and reach the button below it? Do the same with "Days to pay late" in "Add policy", the longest form.
 2. **Back.** Press or swipe Back while the "Add" list is open, while the calendar is open, and while the green "Paid" screen is showing. Each time only that should close. You should never be thrown out of the app.
@@ -30,7 +30,7 @@ These eight things could not be tried without a real phone. For each one, note "
 7. **Small things.** Is the ₹ sign there everywhere? Can you read the calendar in dark? Change between light and dark while the app is open: does all of it change? On a client's page, press the phone number: do "Call" and "Open WhatsApp" open the right app with the right number?
 8. **Icon and link.** Is the icon whole in the shape your phone cuts it to? With "Themed icons" switched on, does it take the colour of the others? Open "Phone app" in the web app, in the browser of the phone, and press "Open in PolicyDesk": does the app open and ask before it connects? Press it again while you are signed in: does the app stay as it is?
 
-To try these, use a second account. In Supabase, under Authentication > Users, add one, for example `test@` your own domain. Every agent sees only their own records, so nothing you do with it touches your real clients.
+To try these, use a second account: `npm run setup -- --account` adds one. Every agent sees only their own records, so nothing you do with it touches your real clients.
 
 ## For developers: without a file
 
@@ -42,8 +42,8 @@ cd apps/phone
 npx expo start --lan --clear
 ```
 
-Scan the code with Expo Go, on the same Wi-Fi, and enter the address of your PolicyDesk. If the phone does not connect, the computer's firewall probably blocks port 8081. "Open in PolicyDesk" cannot open Expo Go, only the installed app.
+Scan the code with Expo Go, on the same Wi-Fi, and enter the address of your PolicyDesk. If the phone does not connect, allow port 8081 in the computer's firewall. "Open in PolicyDesk" cannot open Expo Go, only the installed app.
 
 With the two settings of `apps/phone/.env.example` in `apps/phone/.env.local`, the app belongs to that one project and never asks for an address.
 
-How the file is made is in [Make a release of the Android app](release.md).
+How the file is made is in [Release the Android app](release.md).

@@ -1,6 +1,6 @@
 # Release the Android app
 
-GitHub builds the app, signs it with your key and puts `PolicyDesk.apk` on a draft release. You need no Expo account and no Android Studio. This has not run on GitHub yet, because there is no key.
+GitHub builds the app, signs it with your key and puts `PolicyDesk.apk` on a draft release. You need no Expo account and no Android Studio. It needs a key that only you have, so make that first.
 
 ## Once: make the key
 
