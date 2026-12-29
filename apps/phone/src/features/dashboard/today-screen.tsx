@@ -38,6 +38,7 @@ export default function TodayScreen() {
   const isFocused = useIsFocused();
   const { data } = load;
   const isNew = data?.stats.clients === 0;
+  const isComplete = instalments.state === "ready";
 
   return (
     <View style={styles.container}>
@@ -52,7 +53,7 @@ export default function TodayScreen() {
         refreshControl={<RefreshControl refreshing={false} onRefresh={load.reload} tintColor={colors.stageText} />}
         ListHeaderComponent={
           <>
-            <Stage data={data} />
+            <Stage data={data} isComplete={isComplete} />
             <Loaded load={load}>
               {({ stats, renewals, today }) => (
                 <>
@@ -66,7 +67,7 @@ export default function TodayScreen() {
             </Loaded>
           </>
         }
-        ListEmptyComponent={data && !isNew ? <NothingDue /> : null}
+        ListEmptyComponent={data && !isNew && isComplete ? <NothingDue /> : null}
         ListFooterComponent={<Footer />}
         renderSectionHeader={({ section }) => (
           <View style={styles.column}>
@@ -88,7 +89,7 @@ export default function TodayScreen() {
 
 /** Says so while the sums of this page are not complete. */
 function NewInstalments({ state, created, retry }: ReturnType<typeof useNewInstalments>) {
-  if (state === "ready") return null;
+  if (state === "ready" || state === "asking") return null;
   if (state === "failed") {
     return (
       <View style={styles.problem}>
@@ -139,8 +140,14 @@ function Renewals({ renewals, today, onRetry }: Pick<Today, "renewals" | "today"
   );
 }
 
+type StageProps = {
+  data?: Today;
+  /** Payments may still be missing when it is not. Then nothing here may say that nothing is late or due. */
+  isComplete: boolean;
+};
+
 /** The dark band: what is late in one line, and the days around today. */
-function Stage({ data }: { data?: Today }) {
+function Stage({ data, isComplete }: StageProps) {
   const colors = useColors();
   const { top } = useInsets();
   const [isAdding, setIsAdding] = useState(false);
@@ -154,7 +161,7 @@ function Stage({ data }: { data?: Today }) {
         <Button title="Add" on="stage" onPress={() => setIsAdding(true)} />
       </View>
       <View style={styles.column}>
-        <Headline data={data} />
+        <Headline data={data} isComplete={isComplete} />
       </View>
       {data ? <RibbonChart {...data.ribbon} today={data.today} /> : <View style={styles.noRibbon} />}
       {isAdding ? <AddSheet onClose={() => setIsAdding(false)} /> : null}
@@ -162,7 +169,7 @@ function Stage({ data }: { data?: Today }) {
   );
 }
 
-function Headline({ data }: { data?: Today }) {
+function Headline({ data, isComplete }: StageProps) {
   if (!data) return <BigLine text="Today" />;
   if (data.stats.clients === 0) {
     return (
@@ -179,7 +186,9 @@ function Headline({ data }: { data?: Today }) {
 
   return (
     <>
-      {late ? <BigLine text={formatRupees(late.owed)} serif="late" isLate /> : <BigLine text="Nothing" serif="late" />}
+      {late ? <BigLine text={formatRupees(late.owed)} serif="late" isLate /> : null}
+      {!late && isComplete ? <BigLine text="Nothing" serif="late" /> : null}
+      {!late && !isComplete ? <BigLine text="Today" /> : null}
       <Text color="stageDim" style={styles.sub}>
         {late ? `from ${data.lateClients === 1 ? "1 client" : `${data.lateClients.toLocaleString("en-IN")} clients`}.\n` : ""}
         {week ? (
@@ -187,9 +196,9 @@ function Headline({ data }: { data?: Today }) {
             <Text color="stageText" style={styles.sum}>{formatRupees(week.owed)}</Text>
             {` ${late ? "more" : "due"} by ${by}.`}
           </>
-        ) : (
+        ) : isComplete ? (
           `Nothing ${late ? "more " : ""}is due by ${by}.`
-        )}
+        ) : null}
       </Text>
     </>
   );

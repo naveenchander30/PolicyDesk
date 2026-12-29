@@ -3,7 +3,8 @@ import { dayInIndia } from "@policydesk/shared/dates";
 import { createSomeInstalments } from "@/features/policies/instalments";
 import { withinLimit } from "@/lib/within-limit";
 
-type State = "ready" | "creating" | "failed";
+/** "asking" until the database has answered for the first time: until then nobody knows whether payments are missing. */
+type State = "asking" | "ready" | "creating" | "failed";
 
 /**
  * Creates the payments that are due for it by now, once a day while the app is open. The page does not wait for that:
@@ -11,7 +12,7 @@ type State = "ready" | "creating" | "failed";
  * left. `isLoading` belongs to the page, so that opening it, pulling it down and "Try again" all come here too.
  */
 export function useNewInstalments({ isLoading, reload }: { isLoading: boolean; reload: () => Promise<void> }) {
-  const [state, setState] = useState<State>("ready");
+  const [state, setState] = useState<State>("asking");
   const [created, setCreated] = useState(0);
   const isRunning = useRef(false);
   const doneOn = useRef("");

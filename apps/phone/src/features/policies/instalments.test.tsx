@@ -143,11 +143,26 @@ describe("instalments", () => {
     await pass(2);
     expect(screen.getByText("600 created so far.")).toBeTruthy();
     expect(screen.queryAllByText("₹700")).toHaveLength(0);
+    // Nobody knows yet that nothing is late.
+    expect(screen.queryByText(/^Nothing/)).toBeNull();
 
     await pass(6);
     expect(created()).toHaveLength(4);
     expect(screen.queryByText(/^Creating the new payments/)).toBeNull();
     expect(screen.getAllByText("₹700").length).toBeGreaterThan(0);
+  });
+
+  it("does not say that nothing is late when the creation failed, only once it is known", async () => {
+    tables.payments = [];
+    breakDown("RPC ensure_instalments");
+    await openApp();
+    expect(screen.getByText("Active policies")).toBeTruthy();
+    expect(screen.queryByText(/^Nothing/)).toBeNull();
+    repair();
+    functions.ensure_instalments = () => 0;
+    await press("Try again");
+    expect(screen.getByText(/^Nothing late/)).toBeTruthy();
+    expect(screen.getByText("Nothing to collect")).toBeTruthy();
   });
 
   it("shows what was created when a later part fails, and goes on with another try", async () => {
