@@ -50,7 +50,8 @@ function Events({ policyId, payments, onBringBack }: Props) {
               <View key={event.id} style={[styles.event, { borderBottomColor: colors.rule }]}>
                 <View style={styles.words}>
                   <Text variant="quiet" color="dim">{formatDate(event.happened_at)}</Text>
-                  <Text>{eventInWords(event)}</Text>
+                  {/* Whoever changed the premium of a policy did not touch its payments, and would wonder. */}
+                  <Text>{`${eventInWords(event)}${event.is_automatic ? ", by PolicyDesk" : ""}`}</Text>
                 </View>
                 {isGone(event) ? (
                   <Button

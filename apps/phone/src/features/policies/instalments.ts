@@ -1,7 +1,4 @@
-import { useEffect, useState } from "react";
-import { errorMessage } from "@policydesk/shared/errors";
 import { supabase } from "@/lib/supabase";
-import { withinLimit } from "@/lib/within-limit";
 import type { PolicyInput } from "./policy.types";
 
 type Instalment = { due_date: string; amount_due: number };
@@ -13,51 +10,38 @@ export type InstalmentPreview = {
   removed: Instalment[];
   /** With their new amount. */
   changed: Instalment[];
-  /** Payments that the agent made and that count as an instalment, so that none is added for them. */
+  /** Payments that the agent made with the same amount. They count as an instalment, so none is added for them. */
   counted: Instalment[];
+  /** Payments that the agent made close to one that is added, with another amount. Perhaps one of the two is too much. */
+  near: Instalment[];
+  /** Not asked for, because the policy was paused then. addMissedInstalments() adds them. */
+  missed: Instalment[];
   /** The first instalment after those. PolicyDesk creates it 60 days before. Null when there is none. */
   next_day: string | null;
 };
 
-/** Creates what is due by now. Calling it again, or twice at once, adds nothing. */
-export async function ensureInstalments(signal: AbortSignal): Promise<void> {
-  const { error } = await supabase.rpc("ensure_instalments").abortSignal(signal);
+/** Asks the database, which tries the change and takes it back. A policy that is not saved yet has no `id`. */
+export async function previewInstalments(
+  policy: Partial<PolicyInput> & { id?: string },
+  signal: AbortSignal,
+): Promise<InstalmentPreview> {
+  const { data, error } = await supabase.rpc("preview_instalments", { p_policy: policy }).abortSignal(signal);
   if (error) throw error;
+  return data;
 }
 
-type Answer = { question: string; preview?: InstalmentPreview; error?: string };
+/** Creates a part of what is due by now, about 300 payments at most. 0 when nothing is left. */
+export async function createSomeInstalments(signal: AbortSignal): Promise<number> {
+  const { data, error } = await supabase.rpc("ensure_instalments").abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
 
-/**
- * What saving this policy would do to its payments. The database tries the change and takes it back. It is asked a
- * moment after the last change. Null asks nothing.
- */
-export function useInstalmentPreview(policy: (Partial<PolicyInput> & { id?: string }) | null) {
-  const question = policy && JSON.stringify(policy);
-  const [answer, setAnswer] = useState<Answer | null>(null);
-
-  useEffect(() => {
-    if (!question) return;
-    const run = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const preview = await withinLimit(async (signal) => {
-          const { data, error } = await supabase
-            .rpc("preview_instalments", { p_policy: JSON.parse(question) })
-            .abortSignal(signal);
-          if (error) throw error;
-          return data as InstalmentPreview;
-        }, run);
-        if (!run.signal.aborted) setAnswer({ question, preview });
-      } catch (error) {
-        if (!run.signal.aborted) setAnswer({ question, error: errorMessage(error) });
-      }
-    }, 400);
-    return () => {
-      clearTimeout(timer);
-      run.abort();
-    };
-  }, [question]);
-
-  // An answer to an earlier question could be wrong by now, so it is not shown.
-  return answer?.question === question ? answer : null;
+/** Adds the instalments of the time in which the policy was paused. Doing it again adds nothing. */
+export async function addMissedInstalments(policyId: string, signal: AbortSignal): Promise<number> {
+  const { data, error } = await supabase
+    .rpc("add_missed_instalments", { p_policy_id: policyId })
+    .abortSignal(signal);
+  if (error) throw error;
+  return data;
 }

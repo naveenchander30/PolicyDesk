@@ -4,6 +4,7 @@ import { Choices, Empty, ListHeader } from "@/components/list-parts";
 import { Loaded, useLoad } from "@/components/load";
 import { Text } from "@/components/text";
 import { formatRupees } from "@policydesk/shared/money";
+import { TEXTS } from "@policydesk/shared/texts";
 import { useAppNavigation, useAppRoute } from "@/navigation/routes";
 import { COLUMN, EDGE, useColors } from "@/theme";
 import { fetchPolicies } from "./policy.queries";
@@ -13,8 +14,8 @@ import type { Policy, PolicyWithDetails } from "./policy.types";
 
 const FILTERS: { label: string; value: Policy["status"] | "ending" | undefined }[] = [
   { label: "All", value: undefined },
-  { label: "Active", value: "active" },
-  { label: "Inactive", value: "inactive" },
+  { label: TEXTS.policyStatus.active, value: "active" },
+  { label: TEXTS.policyStatus.inactive, value: "inactive" },
   { label: "Ending", value: "ending" },
 ];
 
@@ -72,7 +73,7 @@ const PolicyRow = memo(function PolicyRow({ policy }: { policy: PolicyWithDetail
         <Text variant="name">{policy.clients.name}</Text>
         <Text color="dim">{`${policyLabel(policy)}, premium ${formatRupees(policy.premium_amount)}`}</Text>
       </View>
-      <Text variant="quiet" color="dim">{policy.status === "active" ? "Active" : "Inactive"}</Text>
+      <Text variant="quiet" color="dim">{TEXTS.policyStatus[policy.status]}</Text>
     </Pressable>
   );
 });

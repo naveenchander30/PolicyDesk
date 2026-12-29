@@ -7,6 +7,7 @@ import { Loaded, useLoad } from "@/components/load";
 import { Text } from "@/components/text";
 import { formatDate } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
+import { TEXTS } from "@policydesk/shared/texts";
 import { PaymentCorrectionForm } from "@/features/payments/payment-correction-form";
 import { PaymentHistory } from "@/features/payments/payment-history";
 import { PaymentRow } from "@/features/payments/payment-row";
@@ -15,6 +16,7 @@ import { usePaymentChanges } from "@/features/payments/use-payment-changes";
 import { useAppNavigation, useAppRoute } from "@/navigation/routes";
 import { COLUMN, EDGE } from "@/theme";
 import { GraceNote } from "./grace-note";
+import { MissedPayments } from "./missed-payments";
 import { PolicyDrawing } from "./policy-drawing";
 import { policyLabel } from "./policy-label";
 import { fetchPolicy } from "./policy.queries";
@@ -35,7 +37,7 @@ export default function PolicyDetailScreen() {
             data={policy.payments}
             keyExtractor={(payment) => payment.id}
             contentContainerStyle={styles.content}
-            ListHeaderComponent={<PolicyFacts policy={policy} />}
+            ListHeaderComponent={<PolicyFacts policy={policy} changes={changes} />}
             ListEmptyComponent={<Text color="dim" style={styles.empty}>No payments yet</Text>}
             ListFooterComponent={
               <PaymentHistory policyId={id} payments={policy.payments} onBringBack={changes.bringBack} />
@@ -65,7 +67,9 @@ export default function PolicyDetailScreen() {
   );
 }
 
-function PolicyFacts({ policy }: { policy: PolicyWithPayments }) {
+type FactsProps = { policy: PolicyWithPayments; changes: ReturnType<typeof usePaymentChanges> };
+
+function PolicyFacts({ policy, changes }: FactsProps) {
   const navigation = useAppNavigation<"PolicyDetail">();
   const { id } = policy;
 
@@ -87,8 +91,11 @@ function PolicyFacts({ policy }: { policy: PolicyWithPayments }) {
         {policy.starts_on ? <Fact label="Starts" value={formatDate(policy.starts_on)} /> : null}
         <Fact label="Signed" value={formatDate(policy.signed_on)} />
         <Fact label="Expires" value={formatDate(policy.expires_on)} />
-        <Fact label="Status" value={policy.status} />
+        <Fact label="Status" value={TEXTS.policyStatus[policy.status]} />
       </View>
+      {policy.missed_from ? (
+        <MissedPayments policyId={id} onAdd={() => changes.addMissed(id)} isBusy={changes.savingId === id} />
+      ) : null}
       <GroupHeading title="Payments" />
     </View>
   );

@@ -10,6 +10,7 @@ import { SwitchField } from "@/components/switch-field";
 import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
 import { dayInIndia, formatDate, isDay } from "@policydesk/shared/dates";
+import { errorMessage } from "@policydesk/shared/errors";
 import { usualGraceDays } from "@policydesk/shared/grace";
 import { AMOUNT_HELP, parseRupees } from "@policydesk/shared/money";
 import { checkPolicy } from "@policydesk/shared/policy-check";
@@ -20,12 +21,14 @@ import { Client } from "@/features/clients/client.types";
 import { fetchInsuranceTypes } from "@/features/insurance-types/insurance-type.queries";
 import { InsuranceType } from "@/features/insurance-types/insurance-type.types";
 import { useAppRoute } from "@/navigation/routes";
-import { useInstalmentPreview } from "./instalments";
+import { commissionChangesInWords, previewCommission } from "./commission-preview";
+import { addMissedInstalments, previewInstalments } from "./instalments";
 import { policyLabel } from "./policy-label";
 import { createPolicy, fetchPolicy, updatePolicy } from "./policy.queries";
 import type { PolicyInput, PolicyWithDetails } from "./policy.types";
-import { lateInstalmentsWarning, previewInWords } from "./policy-words";
+import { lateInstalmentsWarning, missedInWords, previewInWords } from "./policy-words";
 import { renewalOf } from "./renewals";
+import { usePolicyPreview } from "./use-policy-preview";
 
 export default function PolicyFormScreen() {
   const params: { id?: string; clientId?: string; renews?: string } | undefined =
@@ -72,7 +75,8 @@ const FREQUENCIES = [
 
 function PolicyForm({ clients, types, policy, renewed, forClientId }: Props) {
   const [newPolicyId] = useState(newId);
-  const [start] = useState(() => policy ?? (renewed && renewalOf(renewed)));
+  const [renewal] = useState(() => renewed && renewalOf(renewed));
+  const start = policy ?? renewal;
   const [facts, setFacts] = useState({
     client_id: start?.client_id ?? forClientId ?? "",
     insurance_type_id: start?.insurance_type_id ?? "",
@@ -88,6 +92,7 @@ function PolicyForm({ clients, types, policy, renewed, forClientId }: Props) {
   });
   const [isAutomatic, setIsAutomatic] = useState(start?.auto_instalments ?? false);
   const [isActive, setIsActive] = useState(start?.status !== "inactive");
+  const [addsMissed, setAddsMissed] = useState(false);
   const set = (fact: keyof typeof facts) => (value: string) => setFacts((before) => ({ ...before, [fact]: value }));
 
   const input: PolicyInput = {
@@ -124,13 +129,32 @@ function PolicyForm({ clients, types, policy, renewed, forClientId }: Props) {
     if (found) throw new Error(found);
     await (policy
       ? updatePolicy(policy.id, input, signal)
-      : createPolicy(newPolicyId, { ...input, ...(renewed && { renews_policy_id: renewed.id }) }, signal));
+      : createPolicy(newPolicyId, { ...renewal, ...input }, signal));
+    // Not only while the preview is there: it may just be asked again. Where nothing was missed, this adds nothing.
+    if (policy && addsMissed) {
+      await addMissedInstalments(policy.id, signal).catch((error) => {
+        throw new Error(`The policy is saved, but the payments from the pause were not added. ${errorMessage(error)}`);
+      });
+    }
   }
 
   // Payments change only while the database creates them, or when it stops doing so.
   const changesPayments = (isAutomatic || policy?.auto_instalments) && !problem();
-  const answer = useInstalmentPreview(changesPayments ? { ...input, ...(policy && { id: policy.id }) } : null);
-  const warning = answer?.preview && lateInstalmentsWarning(answer.preview, dayInIndia());
+  const answer = usePolicyPreview(changesPayments ? { ...input, ...(policy && { id: policy.id }) } : null, previewInstalments);
+  const preview = answer?.result;
+  const missed = preview?.missed ?? [];
+  const warning = preview && lateInstalmentsWarning(preview, dayInIndia());
+
+  // These decide which commission rate counts, also for premiums that are paid already.
+  const { starts_on, signed_on, insurance_type_id } = input;
+  const isOtherRate =
+    policy &&
+    (starts_on !== policy.starts_on || signed_on !== policy.signed_on || insurance_type_id !== policy.insurance_type_id);
+  const commission = usePolicyPreview(
+    isOtherRate && !problem() ? { id: policy.id, starts_on, signed_on, insurance_type_id } : null,
+    previewCommission,
+  );
+  const commissionWords = commission?.result && commissionChangesInWords(commission.result);
 
   const category = types.find(({ id }) => id === facts.insurance_type_id)?.category;
   const usualDays = usualGraceDays(category, facts.frequency);
@@ -209,11 +233,20 @@ function PolicyForm({ clients, types, policy, renewed, forClientId }: Props) {
       {changesPayments ? (
         <View accessibilityLiveRegion="polite" style={styles.preview}>
           <Text variant="subheading">When you save</Text>
-          {answer?.preview ? previewInWords(answer.preview).map((sentence) => <Text key={sentence}>{sentence}</Text>) : null}
+          {preview ? previewInWords(preview).map((sentence) => <Text key={sentence}>{sentence}</Text>) : null}
           {warning ? <Text variant="strong" color="lateText">{warning}</Text> : null}
           {answer?.error ? <Text variant="strong" color="lateText">{answer.error}</Text> : null}
           {answer ? null : <Text color="dim">Working out the payments...</Text>}
         </View>
+      ) : null}
+      {policy && missed.length > 0 ? (
+        <SwitchField label="Add them as well" hint={missedInWords(missed)} value={addsMissed} onChange={setAddsMissed} />
+      ) : null}
+      {commissionWords ? <Text accessibilityLiveRegion="polite">{commissionWords}</Text> : null}
+      {commission?.error ? (
+        <Text variant="strong" color="lateText">
+          {`What this does to the commission could not be worked out. ${commission.error}`}
+        </Text>
       ) : null}
     </Form>
   );

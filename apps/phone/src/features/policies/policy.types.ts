@@ -17,13 +17,21 @@ export interface Policy {
   auto_instalments: boolean;
   /** The agent's own number of days to pay late, in place of the usual one. */
   grace_days: number | null;
+  /** Set by the database when a paused policy goes on: the first day that was not asked for. */
+  missed_from: string | null;
+  /** Entered in the web app. */
+  insurer_id: string | null;
+  vehicle_number: string | null;
   /** The policy that this one follows. */
   renews_policy_id: string | null;
   status: "active" | "inactive";
   created_at: string;
 }
 
-export type PolicyInput = Omit<Policy, "id" | "renews_policy_id" | "created_at"> & Partial<Pick<Policy, "renews_policy_id">>;
+type Kept = "renews_policy_id" | "insurer_id" | "vehicle_number";
+
+/** What the form saves. A saved policy keeps whatever is left out. */
+export type PolicyInput = Omit<Policy, "id" | "missed_from" | "created_at" | Kept> & Partial<Pick<Policy, Kept>>;
 
 export interface PolicyWithDetails extends Policy {
   insurance_types: { name: string; category: string | null };

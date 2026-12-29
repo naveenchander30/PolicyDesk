@@ -1,7 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { Linking } from "react-native";
 import {
-  breakDown, functions, openApp, openTab, pass, pickDay, press, repair, sent, sentWith, tables, type, useTestApp,
+  answerAfter, breakDown, functions, openApp, openTab, pass, pickDay, press, repair, sentWith, tables, type, useTestApp,
 } from "../test-app";
 
 const policy = (other = {}) => ({
@@ -11,7 +11,7 @@ const policy = (other = {}) => ({
   clients: { name: "Asha" }, payments: [], ...other,
 });
 
-const nothing = { added: [], removed: [], changed: [], counted: [], next_day: null };
+const nothing = { added: [], removed: [], changed: [], counted: [], near: [], missed: [], next_day: null };
 const asked = () => sentWith("RPC").filter(({ table }) => table === "preview_instalments");
 const turn = (label: string, value: boolean) => fireEvent(screen.getByLabelText(label), "valueChange", value);
 
@@ -116,13 +116,157 @@ describe("instalments", () => {
     expect(sentWith("PATCH")[0].body).toMatchObject({ grace_days: 0 });
   });
 
-  it("creates what is due once when the app opens, before it reads payments", async () => {
+  const created = () => sentWith("RPC").filter(({ table }) => table === "ensure_instalments");
+
+  it("creates what is due once when the app opens", async () => {
     await openApp();
-    const first = sent.findIndex(({ table }) => table === "payments");
-    expect(sent.findIndex(({ table }) => table === "ensure_instalments")).toBeLessThan(first);
     await openTab("Clients");
     await openTab("Today");
-    expect(sentWith("RPC").filter(({ table }) => table === "ensure_instalments")).toHaveLength(1);
+    expect(created()).toHaveLength(1);
+    expect(screen.queryByText(/^Creating the new payments/)).toBeNull();
+  });
+
+  it("asks until nothing is left to create, does not hold up Today meanwhile, and then shows the new sums", async () => {
+    const parts = [300, 300, 12, 0];
+    functions.ensure_instalments = () => {
+      const part = parts.shift();
+      if (part === 0) tables.payments = [{ id: "n1", policy_id: "p1", status: "pending", due_date: "2026-12-20", amount_due: 700, amount_paid: 0 }];
+      return part;
+    };
+    answerAfter(2);
+    await openApp();
+    await pass(1);
+    // The figures are there after the first answers, while three more parts are on their way.
+    expect(screen.getByText("Active policies")).toBeTruthy();
+    expect(screen.getByText("Creating the new payments of your policies. The sums here are not complete yet.")).toBeTruthy();
+    expect(screen.getByText("300 created so far.")).toBeTruthy();
+    await pass(2);
+    expect(screen.getByText("600 created so far.")).toBeTruthy();
+    expect(screen.queryAllByText("₹700")).toHaveLength(0);
+
+    await pass(6);
+    expect(created()).toHaveLength(4);
+    expect(screen.queryByText(/^Creating the new payments/)).toBeNull();
+    expect(screen.getAllByText("₹700").length).toBeGreaterThan(0);
+  });
+
+  it("shows what was created when a later part fails, and goes on with another try", async () => {
+    let parts = 0;
+    functions.ensure_instalments = () => {
+      parts++;
+      breakDown("RPC ensure_instalments");
+      tables.payments = [{ id: "n1", policy_id: "p1", status: "pending", due_date: "2026-12-20", amount_due: 700, amount_paid: 0 }];
+      return 300;
+    };
+    await openApp();
+    const PROBLEM = "New instalments could not be created. Payments may be missing here.";
+    expect(parts).toBe(1);
+    expect(screen.getByText(PROBLEM)).toBeTruthy();
+    expect(screen.getAllByText("₹700").length).toBeGreaterThan(0);
+    repair();
+    functions.ensure_instalments = () => 0;
+    await press("Try again");
+    expect(screen.queryByText(PROBLEM)).toBeNull();
+  });
+
+  it("says when the agent has another payment close to an instalment, with another amount", async () => {
+    functions.preview_instalments = () => ({
+      ...nothing,
+      added: [{ due_date: "2027-01-05", amount_due: 1000 }],
+      near: [{ due_date: "2027-01-08", amount_due: 950 }],
+    });
+    await openPolicy();
+    await press("Edit");
+    await pass(1);
+    expect(
+      screen.getByText("You also have a payment of ₹950 due 8 Jan 2027. If it is this premium, delete one of the two."),
+    ).toBeTruthy();
+  });
+
+  describe("after a pause", () => {
+    const MISSED = "2 payments from the pause are not added: ₹1,000 due 5 Oct 2026 and 5 Nov 2026.";
+    const added = () => sentWith("RPC").filter(({ table }) => table === "add_missed_instalments");
+
+    beforeEach(() => {
+      functions.preview_instalments = () => ({
+        ...nothing, missed: ["2026-10-05", "2026-11-05"].map((due_date) => ({ due_date, amount_due: 1000 })),
+      });
+      functions.add_missed_instalments = () => {
+        tables.policies[0].missed_from = null;
+        return 2;
+      };
+    });
+
+    it("adds the payments of the pause only when the agent asks for them", async () => {
+      tables.policies = [policy({ status: "inactive" })];
+      await openPolicy();
+      await press("Edit");
+      turn("Active", true);
+      await pass(1);
+      expect(screen.getByText(MISSED)).toBeTruthy();
+      await press("Save changes");
+      expect(sentWith("PATCH")[0].body).toMatchObject({ status: "active" });
+      expect(added()).toEqual([]);
+
+      await press("Edit");
+      await pass(1);
+      turn("Add them as well", true);
+      // The preview is asked again after this, and saving does not wait for it.
+      type("Policy number", "POL-9");
+      fireEvent.press(screen.getByRole("button", { name: "Save changes" }));
+      await pass(1);
+      expect(added().map(({ body }) => body)).toEqual([{ p_policy_id: "p1" }]);
+    });
+
+    it("says that the policy is saved when only the payments of the pause could not be added", async () => {
+      await openPolicy();
+      await press("Edit");
+      await pass(1);
+      turn("Add them as well", true);
+      breakDown("RPC add_missed_instalments");
+      await press("Save changes");
+      expect(
+        screen.getByText("The policy is saved, but the payments from the pause were not added. The database is being repaired."),
+      ).toBeTruthy();
+      repair();
+      await press("Save changes");
+      expect(added()).toHaveLength(2);
+    });
+
+    it("offers them on the page of the policy, also later", async () => {
+      tables.policies = [policy({ missed_from: "2026-10-01" })];
+      await openPolicy();
+      expect(screen.getByText(MISSED)).toBeTruthy();
+      breakDown("RPC add_missed_instalments");
+      await press("Add them");
+      expect(screen.getByText("Nothing was added. The database is being repaired.")).toBeTruthy();
+      repair();
+      await press("Try again");
+      expect(screen.getByText("Added 2 payments.")).toBeTruthy();
+      expect(screen.queryByText(MISSED)).toBeNull();
+    });
+
+    it("does not ask about a pause for a policy that had none", async () => {
+      await openPolicy();
+      expect(asked()).toEqual([]);
+    });
+  });
+
+  it("says what other dates change about commission that is noted already", async () => {
+    functions.preview_instalments = () => nothing;
+    const change = { paid_on: "2026-12-05", amount_paid: 1000, before: { is_first_year: true, amount: 150 }, after: { is_first_year: false, amount: 75 } };
+    functions.preview_commission = () => [change, change];
+    const commission = () => sentWith("RPC").filter(({ table }) => table === "preview_commission");
+    await openPolicy();
+    await press("Edit");
+    await pass(1);
+    expect(commission()).toEqual([]);
+    await pickDay("Starts on", "2025-12-05");
+    await pass(1);
+    expect(commission().at(-1)?.body).toEqual({ p_policy: { id: "p1", starts_on: "2025-12-05", signed_on: null, insurance_type_id: "t1" } });
+    expect(
+      screen.getByText("Changes the commission of 2 paid premiums: ₹150 → ₹75 (renewal year) for ₹1,000 paid on 5 Dec 2026, and 1 more."),
+    ).toBeTruthy();
   });
 
   it("opens Today also when no instalments could be created, and says that payments may be missing", async () => {
@@ -194,7 +338,7 @@ describe("policies that end", () => {
   it("are announced on Today, which leads to their list", async () => {
     await openApp();
     expect(screen.getByText("1 policy ends soon, on 10 Jan 2027. 1 ended without a renewal.")).toBeTruthy();
-    expect(sentWith("RPC").at(-1)?.body).toEqual({ p_from: "2026-09-24", p_until: "2027-02-06" });
+    expect(sentWith("RPC").find(({ table }) => table === "open_renewals")?.body).toEqual({ p_from: "2026-09-24", p_until: "2027-02-06" });
     await press("Renewals");
     expect(screen.getByText("Ends on 10 Jan 2027")).toBeTruthy();
     expect(screen.getByText("Ended on 20 Dec 2026")).toBeTruthy();
@@ -234,7 +378,8 @@ describe("policies that end", () => {
     expect(screen.queryByText("Ask on WhatsApp")).toBeNull();
   });
 
-  it("are followed by a new policy that starts the day after", async () => {
+  it("are followed by a new policy that starts the day after, with the same insurer and vehicle", async () => {
+    tables.policies = [policy({ insurer_id: "i1", vehicle_number: "KA 01 AB 1234" })];
     await openRenewal("Asha");
     await press("New policy");
     expect(screen.getByText("Follows Life POL-1, until 10 Jan 2027.")).toBeTruthy();
@@ -243,7 +388,7 @@ describe("policies that end", () => {
     await press("Create policy");
     expect(sentWith("POST")[0].body).toMatchObject({
       renews_policy_id: "p1", policy_number: "POL-2", starts_on: "2027-01-11", due_date: "2027-01-11", expires_on: null,
-      premium_amount: 1000, auto_instalments: true, status: "active",
+      premium_amount: 1000, auto_instalments: true, status: "active", insurer_id: "i1", vehicle_number: "KA 01 AB 1234",
     });
     expect(screen.getByText("Ends on 10 Jan 2027")).toBeTruthy();
   });

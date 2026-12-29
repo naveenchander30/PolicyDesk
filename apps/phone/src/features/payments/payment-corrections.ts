@@ -9,10 +9,12 @@ export type PaymentEvent = {
   action: "changed" | "deleted" | "restored";
   before: Payment | null;
   after: Payment | null;
+  /** PolicyDesk did it by itself, for example because the premium of the policy changed. */
+  is_automatic: boolean;
   happened_at: string;
 };
 
-export const factsOf = ({ amount_due, due_date, status, amount_paid, paid_on }: Payment): PaymentFacts => ({
+const factsOf = ({ amount_due, due_date, status, amount_paid, paid_on }: Payment): PaymentFacts => ({
   amount_due,
   due_date,
   status,
@@ -37,17 +39,31 @@ async function fetchFacts(id: string, signal: AbortSignal): Promise<PaymentFacts
 }
 
 /**
- * Corrects a payment. Check the input with checkPayment() first. To undo it, swap the two. False when the payment is
- * no longer as the agent saw it: nothing was saved then.
+ * Corrects a payment. Check the input with checkPayment() first. False when the payment is no longer as the agent saw
+ * it: nothing was saved then.
  */
 export async function correctPayment(seen: Payment, input: PaymentFacts, signal: AbortSignal): Promise<boolean> {
   const { data, error } = await asSeen(supabase.from("payments").update(input), seen).select("id").abortSignal(signal);
   if (error) throw error;
-  if (data.length > 0) return true;
+  return data.length > 0 || isAlready(seen.id, input, signal);
+}
 
-  // When the answer to an earlier try was lost, this very change is there already.
-  const now = await fetchFacts(seen.id, signal);
-  return now !== null && Object.entries(now).every(([fact, value]) => value === input[fact as keyof PaymentFacts]);
+/** When the answer to an earlier try was lost, the change is there already. */
+async function isAlready(id: string, wanted: PaymentFacts, signal: AbortSignal): Promise<boolean> {
+  const now = await fetchFacts(id, signal);
+  return now !== null && Object.entries(now).every(([fact, value]) => value === wanted[fact as keyof PaymentFacts]);
+}
+
+/**
+ * Puts back what the payment said before it was corrected to `input`. The database does it, because an older payment
+ * can have been marked as paid without a day, which nobody may enter today. False when it was changed since.
+ */
+export async function undoCorrection(seen: Payment, input: PaymentFacts, signal: AbortSignal): Promise<boolean> {
+  const { data, error } = await supabase
+    .rpc("undo_payment_change", { p_payment_id: seen.id, p_seen: input })
+    .abortSignal(signal);
+  if (error) throw error;
+  return data === true || isAlready(seen.id, factsOf(seen), signal);
 }
 
 /** False when the payment is no longer as the agent saw it: it is still there then. */
@@ -68,7 +84,7 @@ export async function restorePayment(paymentId: string, signal: AbortSignal): Pr
 export async function fetchPaymentHistory(policyId: string, signal: AbortSignal): Promise<PaymentEvent[]> {
   const { data, error } = await supabase
     .from("payment_history")
-    .select("id, payment_id, action, before, after, happened_at")
+    .select("id, payment_id, action, before, after, is_automatic, happened_at")
     .eq("policy_id", policyId)
     .order("happened_at", { ascending: false })
     .order("id")

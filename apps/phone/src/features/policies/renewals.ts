@@ -57,5 +57,8 @@ export function renewalOf(old: Policy): PolicyInput {
     grace_days: old.grace_days,
     status: "active",
     renews_policy_id: old.id,
+    // The phone app does not ask for these two, and without an insurer no commission is worked out.
+    insurer_id: old.insurer_id,
+    vehicle_number: old.vehicle_number,
   };
 }

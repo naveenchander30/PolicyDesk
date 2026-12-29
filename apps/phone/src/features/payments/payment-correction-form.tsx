@@ -33,7 +33,8 @@ export function PaymentCorrectionForm({ payment, title, changes, onClose }: Prop
   const [dueDate, setDueDate] = useState(payment.due_date ?? "");
   const [isPaid, setIsPaid] = useState(wasPaid);
   const [received, setReceived] = useState(asText(payment.amount_paid || payment.amount_due));
-  const [paidOn, setPaidOn] = useState(payment.paid_on ?? dayInIndia());
+  // For an older payment without a day, today would be a wrong guess.
+  const [paidOn, setPaidOn] = useState(payment.paid_on ?? (wasPaid ? "" : dayInIndia()));
 
   async function save(signal: AbortSignal) {
     const checked = checkPayment({

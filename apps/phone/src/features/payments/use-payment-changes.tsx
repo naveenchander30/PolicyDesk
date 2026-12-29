@@ -2,9 +2,10 @@ import { useCallback, useState } from "react";
 import { ALREADY_PAID, errorMessage } from "@policydesk/shared/errors";
 import { formatRupees } from "@policydesk/shared/money";
 import type { PaymentFacts } from "@policydesk/shared/payment-correction";
+import { addMissedInstalments } from "@/features/policies/instalments";
 import { withinLimit } from "@/lib/within-limit";
 import { markPaymentAsPaid, undoMarkAsPaid } from "./payment.queries";
-import { correctPayment, deletePayment, factsOf, restorePayment } from "./payment-corrections";
+import { correctPayment, deletePayment, restorePayment, undoCorrection } from "./payment-corrections";
 import { paymentInWords } from "./payment-words";
 import { NoticeBar } from "./notice-bar";
 import { PaidScreen, type PaidMoment } from "./paid-screen";
@@ -74,22 +75,22 @@ export function usePaymentChanges(reload: () => Promise<void>) {
   /** For the form, which shows a failure itself and can then save again. */
   async function correct(seen: Payment, input: PaymentFacts, signal: AbortSignal) {
     const isSaved = await correctPayment(seen, input, signal);
-    save(seen.id, async () => (isSaved ? { text: "Payment corrected.", undo: () => undoCorrection(seen, input) } : { text: CHANGED_MEANWHILE }));
+    save(seen.id, async () => (isSaved ? { text: "Payment corrected.", undo: () => undoCorrected(seen, input) } : { text: CHANGED_MEANWHILE }));
   }
 
   /** Everything below can be done twice without harm, so a failure only offers another try. */
-  function saveOrRetry(payment: Payment, failed: string, change: (signal: AbortSignal) => Promise<Notice>) {
-    save(payment.id, () =>
+  function saveOrRetry(id: string, failed: string, change: (signal: AbortSignal) => Promise<Notice>) {
+    save(id, () =>
       withinLimit(change).catch((error) => ({
         text: `${failed} ${errorMessage(error)}`,
-        retry: () => saveOrRetry(payment, failed, change),
+        retry: () => saveOrRetry(id, failed, change),
       })),
     );
   }
 
-  function undoCorrection(seen: Payment, input: PaymentFacts) {
-    saveOrRetry(seen, "Not undone.", async (signal) => ({
-      text: (await correctPayment({ ...seen, ...input }, factsOf(seen), signal))
+  function undoCorrected(seen: Payment, input: PaymentFacts) {
+    saveOrRetry(seen.id, "Not undone.", async (signal) => ({
+      text: (await undoCorrection(seen, input, signal))
         ? "Undone. The payment is as before."
         : "Not undone, because this payment was changed in the meantime.",
     }));
@@ -97,7 +98,7 @@ export function usePaymentChanges(reload: () => Promise<void>) {
 
   function remove(seen: Payment) {
     const what = paymentInWords(seen);
-    saveOrRetry(seen, `${what} was not deleted.`, async (signal) =>
+    saveOrRetry(seen.id, `${what} was not deleted.`, async (signal) =>
       (await deletePayment(seen, signal))
         ? { text: `Deleted ${what}.`, undo: () => bringBack(seen) }
         : { text: CHANGED_MEANWHILE },
@@ -106,9 +107,17 @@ export function usePaymentChanges(reload: () => Promise<void>) {
 
   function bringBack(payment: Payment) {
     const what = paymentInWords(payment);
-    saveOrRetry(payment, `${what} was not brought back.`, async (signal) => ({
+    saveOrRetry(payment.id, `${what} was not brought back.`, async (signal) => ({
       text: (await restorePayment(payment.id, signal)) ? `${what} is back.` : "This payment is there already.",
     }));
+  }
+
+  /** The payments of the time in which a policy was paused. */
+  function addMissed(policyId: string) {
+    saveOrRetry(policyId, "Nothing was added.", async (signal) => {
+      const added = await addMissedInstalments(policyId, signal);
+      return { text: added === 1 ? "Added 1 payment." : `Added ${added} payments.` };
+    });
   }
 
   const close = useCallback(() => setCurrent(null), []);
@@ -123,5 +132,5 @@ export function usePaymentChanges(reload: () => Promise<void>) {
     </>
   ) : null;
 
-  return { savingId, markPaid, correct, remove, bringBack, notice };
+  return { savingId, markPaid, correct, remove, bringBack, addMissed, notice };
 }
