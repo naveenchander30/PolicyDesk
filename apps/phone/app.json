@@ -4,17 +4,43 @@
     "slug": "policydesk",
     "version": "0.1.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "assetBundlePatterns": [
       "**/*"
     ],
     "android": {
       "package": "com.policydesk.app",
-      "allowBackup": false
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-foreground.png",
+        "monochromeImage": "./assets/icon-foreground.png",
+        "backgroundColor": "#131114"
+      }
     },
     "plugins": [
       "@react-native-community/datetimepicker",
-      "expo-font"
-    ]
+      "expo-font",
+      "expo-system-ui",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-light.png",
+          "imageWidth": 200,
+          "backgroundColor": "#f1eee7",
+          "dark": {
+            "image": "./assets/splash-dark.png",
+            "backgroundColor": "#1a171b"
+          }
+        }
+      ]
+    ],
+    "ios": {
+      "bundleIdentifier": "com.policydesk.app",
+      "supportsTablet": true
+    },
+    "web": {
+      "favicon": "./assets/icon.png"
+    }
   }
 }
