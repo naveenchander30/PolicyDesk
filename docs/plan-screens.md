@@ -91,7 +91,7 @@ A page of its own, "Import", linked from Clients, Policies and Payments. CSV and
 
 **2. Check.** Show everything the preview says:
 - Per sheet: what it is (clients, policies, payments, or "Leave out"), the row with the headings, and one line per field with the column it comes from. `unsure` fields fit several columns, `missing` ones have none: both must be settled. `ignored` headings are listed as "Not imported". With "month first" as a choice for dates.
-- Excel can have read some dates with day and month swapped while others in the same column stayed text. The rows then have a problem that says so. Offer the choice for the sheet: "Excel's dates are right" (`excelDates: "right"`) or "Day and month are swapped" (`"swapped"`). It is null until the agent chose.
+- Excel can have read some dates with day and month swapped while others in the same column stayed text. The rows then have a problem that says so. Offer the choice for the sheet: "Excel's dates are right" (`excelDates: "right"`) or "Day and month are swapped" (`"swapped"`). It is null until the agent chose. Such a problem has `maybeSwapped` with the day as it is and as it would be, so the screen never has to read its text.
 - a heading "Premium Due" is no longer taken for a date, so it can be among `unsure` or `ignored`. `notes` now also say when a plain number was read as a date, and in what an existing payment differs from the file. A formula without a saved result is a problem of its row.
 - a cell over 32,767 characters, or a file that takes too long to read, gives 422 with the reason in `error`.
 - Every change goes back as `options.sheets` (one entry per sheet, in order: `kind`, `headingRow`, `columns`, `monthFirst`, `excelDates`) and gives a new preview. Leave `columns` out until the agent changes one.
@@ -149,7 +149,8 @@ A page "Due", for "This week", "Next week", "This month", "Next month" (`dueRang
 
 - **By day**, as a table: day, client, policy, vehicle, amount, phone, "overdue" (due before today). The total below.
 - **By person:** `groupDue(rows)`, one line per client, or per family that has a contact. "WhatsApp" opens the agent's own WhatsApp with `dueMessage(group)`. For a family, show who it goes to and whose payments it names before it is sent: "Goes to Meena Rao and names payments of Asha and Bela." It must follow the same rules about "stop" as the other ready texts, for the person it goes to. That is `clientId` of the group.
-- **Print:** the browser's print function. A print style without menu and buttons, black on white, the headings repeated on each page, no row cut in two, and the range and the day of printing on top.
+- **Pages:** 25 rows at a time, like the other long lists. The sum is that of the whole list, and "Send the list to myself" loads the text when it is opened.
+- **Print:** the browser's print function. When the list has several pages, "Print" opens all of it (`all=1`) and prints that. A print style without menu and buttons, black on white, the headings repeated on each page, no row cut in two, and the range and the day of printing on top.
 - **"Send the list to myself":** `dueListTexts(rows, range, { withOverdue })` gives one or more texts. Show each with "Copy" and "Open in WhatsApp". Do not cut them.
 - Nothing due: "No payment is due from 28 Dec 2026 to 3 Jan 2027." A failure must not look like that.
 

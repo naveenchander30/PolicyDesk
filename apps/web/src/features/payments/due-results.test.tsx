@@ -1,5 +1,5 @@
 import type { DueRow } from "@policydesk/shared/due-list";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DuePage from "@/app/(app)/due/page";
@@ -20,7 +20,7 @@ const range = { from: "2026-12-28", until: "2027-01-03" };
 let api: ReturnType<typeof fakeDataApi>;
 let list: DueRow[];
 const show = async (props = {}) =>
-  render(await DueResults({ range, withOverdue: false, byPerson: false, page: 1, hrefOf: (page) => `?page=${page}`, ...props }));
+  render(await DueResults({ range, withOverdue: false, byPerson: false, page: 1, isWhole: false, hrefOf: (page) => `?page=${page}`, wholeHref: "?all=1", ...props }));
 const rows = () => screen.getAllByRole("row").slice(1);
 
 describe("due lists", () => {
@@ -78,11 +78,53 @@ describe("due lists", () => {
     list = Array.from({ length: 80 }, (_, i) => row(i + 1, `Client ${i}`, "2026-12-30"));
     await show();
     await userEvent.click(screen.getByRole("button", { name: "Send the list to myself" }));
-    const texts = screen.getAllByRole("textbox") as HTMLTextAreaElement[];
+    const texts = await screen.findAllByRole("textbox") as HTMLTextAreaElement[];
     expect(texts.length).toBeGreaterThan(1);
     expect(texts[0]).toHaveAccessibleName(`Text, part 1 of ${texts.length}`);
     const link = screen.getAllByRole("link", { name: "Open in WhatsApp" })[0];
     expect(new URL(link.getAttribute("href")!).searchParams.get("text")).toBe(texts[0].value);
+  });
+
+  it("says when the text could not be loaded, and tries again", async () => {
+    await show();
+    api.failure = { status: 500, body: '{"code":"XX000","message":"out of memory"}' };
+    await userEvent.click(screen.getByRole("button", { name: "Send the list to myself" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("out of memory");
+    api.failure = null;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect((await screen.findByRole("textbox") as HTMLTextAreaElement).value).toContain("Bilal");
+  });
+
+  it.each([[false, "Client 25"], [true, "Client 25"]])("shows 25 at a time, and all of them to print (by person: %s)", async (byPerson, firstOfNext) => {
+    list = Array.from({ length: 60 }, (_, i) => row(i + 1, `Client ${i}`, "2026-12-30"));
+    const print = vi.fn();
+    vi.stubGlobal("print", print);
+
+    const { unmount } = await show({ byPerson, page: 2 });
+    expect(rows()).toHaveLength(25);
+    expect(rows()[0]).toHaveTextContent(firstOfNext);
+    // The sum is that of the whole list.
+    expect(screen.getByText("₹60,030")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Next ›" })).toHaveAttribute("href", "?page=3");
+    expect(screen.getByText('Only page 2 of 3. The button "Print" prints the whole list.')).toHaveClass("print-only");
+    expect(screen.getByRole("link", { name: "Print" })).toHaveAttribute("href", "?all=1");
+    expect(print).not.toHaveBeenCalled();
+    unmount();
+
+    await show({ byPerson, isWhole: true });
+    expect(rows()).toHaveLength(60);
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/Only page/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Back to the list in pages/ })).toHaveAttribute("href", "?page=1");
+    expect(screen.getByRole("button", { name: "Print" })).toBeInTheDocument();
+  });
+
+  it("prints a short list from the page itself", async () => {
+    const print = vi.fn();
+    vi.stubGlobal("print", print);
+    await show();
+    await userEvent.click(screen.getByRole("button", { name: "Print" }));
+    expect(print).toHaveBeenCalledTimes(1);
   });
 
   it("says when nothing is due, and never when it could not look", async () => {

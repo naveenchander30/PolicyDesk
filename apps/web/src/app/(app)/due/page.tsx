@@ -12,15 +12,16 @@ export const metadata: Metadata = { title: "Due lists" };
 export default async function DuePage({
   searchParams
 }: {
-  searchParams: Promise<Record<"span" | "overdue" | "by" | "page", string | string[] | undefined>>;
+  searchParams: Promise<Partial<Record<"span" | "overdue" | "by" | "page" | "all", string | string[]>>>;
 }) {
   const params = await searchParams;
   const span = spanOf(params.span);
   const withOverdue = params.overdue === "1";
   const byPerson = params.by === "person";
   const page = pageNumber(params.page);
+  const isWhole = params.all === "1";
 
-  const hrefOf = (changes: { span?: string; overdue?: boolean; by?: string; page?: number }) => {
+  const hrefOf = (changes: { span?: string; overdue?: boolean; by?: string; page?: number; all?: number }) => {
     const { overdue = withOverdue, by = byPerson ? "person" : "day", ...rest } = changes;
     return addressOf("/due", { span, ...rest, overdue: overdue ? 1 : undefined, by: by === "person" ? by : undefined });
   };
@@ -47,8 +48,16 @@ export default async function DuePage({
         </nav>
       </div>
 
-      <Suspense key={`${span} ${withOverdue} ${byPerson} ${page}`} fallback={<Loading />}>
-        <DueResults range={rangeOf(span)} withOverdue={withOverdue} byPerson={byPerson} page={page} hrefOf={(number) => hrefOf({ page: number })} />
+      <Suspense key={`${span} ${withOverdue} ${byPerson} ${page} ${isWhole}`} fallback={<Loading />}>
+        <DueResults
+          range={rangeOf(span)}
+          withOverdue={withOverdue}
+          byPerson={byPerson}
+          page={page}
+          isWhole={isWhole}
+          hrefOf={(number) => hrefOf({ page: number })}
+          wholeHref={hrefOf({ all: 1 })}
+        />
       </Suspense>
     </div>
   );
