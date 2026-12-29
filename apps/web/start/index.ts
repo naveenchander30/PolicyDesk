@@ -24,6 +24,8 @@ await begin(async () => {
   const app = next(["start", "--hostname", "localhost", "--port", String(port)], {}, "pipe");
   app.stderr!.pipe(process.stderr);
   app.on("exit", (code) => process.exit(code ?? 0));
+  // Ctrl+C reaches the web app by itself. A service manager ends only this process, and the port would stay taken.
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(signal, () => app.kill());
   await untilItAnswers(url, app);
   console.log(`\n  PolicyDesk is at ${url}\n  Only this computer can open it. Ctrl+C stops it.\n`);
   openBrowser(url);
