@@ -1,6 +1,8 @@
 // How the phone app finds its server. The web app answers `GET /api/connect` with a `Connection`, and its page "Phone"
 // opens the phone app with a link that holds the web app's own address.
 
+import { TEXTS } from "./texts";
+
 /** Both values are public: they are part of every page of the web app too. */
 export type Connection = { app: "policydesk"; version: 1; supabaseUrl: string; publicKey: string };
 
@@ -35,22 +37,22 @@ export type Address = {
 export function readAddress(text: string): Address {
   const typed = text.trim();
   const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed);
+  // Letters from other alphabets can look like Latin ones, so an address with them cannot be judged by reading it.
+  if (!/^[\x21-\x7e]+$/.test(typed)) throw new Error(TEXTS.connect.noAddress);
   let url: URL;
   try {
-    // Letters from other alphabets can look like Latin ones, so an address with them cannot be judged by reading it.
-    if (!/^[\x21-\x7e]+$/.test(typed)) throw new Error("Not plain letters");
     url = new URL(hasScheme ? typed : `http://${typed}`);
   } catch {
-    throw new Error("This is not an address. It looks like policydesk.example.com.");
+    throw new Error(TEXTS.connect.noAddress);
   }
 
   const isPrivate = PRIVATE_HOST.test(url.hostname);
   if (!url.hostname || url.username || url.password || (!isPrivate && !url.hostname.includes("."))) {
-    throw new Error("This is not an address. It looks like policydesk.example.com.");
+    throw new Error(TEXTS.connect.noAddress);
   }
   if (!hasScheme && !isPrivate) url = new URL(`https://${typed}`);
   if (url.protocol !== "https:" && !(url.protocol === "http:" && isPrivate)) {
-    throw new Error("The address must begin with https://. Only one in your own network can do without.");
+    throw new Error(TEXTS.connect.notEncrypted);
   }
   return { origin: `${url.protocol}//${url.host}`, host: url.host, isPrivate };
 }

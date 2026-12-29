@@ -10,8 +10,9 @@ describe("texts", () => {
   it.each(files)("%s has no text of its own", (name) => {
     const code = readFileSync(join(__dirname, name), "utf8").replace(/\/\*[^]*?\*\/|(^|\s)\/\/.*$/gm, "");
     const literals = [...code.matchAll(/"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'/g)].map(([, a, b]) => a ?? b);
-    // Capital letter and several words. The headings and entries of spreadsheets are in small letters.
-    expect(literals.filter((text) => /^[A-Z₹].*\s\S/.test(text))).toEqual([]);
+    // Capital letter and several words. The headings and entries of spreadsheets are in small letters, and the path of
+    // the logo has no words.
+    expect(literals.filter((text) => /^[A-Z₹].*\s\S/.test(text) && /[a-z]{2}/.test(text))).toEqual([]);
   });
 
   it("fills gaps, and does not hide a missing value", () => {

@@ -16,6 +16,10 @@ export const TEXTS = {
     unknown: "Something went wrong. Please try again.",
     offline: "Could not reach the server. Check your connection and try again."
   },
+  connect: {
+    noAddress: "This is not an address. It looks like policydesk.example.com.",
+    notEncrypted: "The address must begin with https://. Only one in your own network can do without."
+  },
   saving: {
     gone: "This {what} was deleted in the meantime. Nothing was saved.",
     changed: "This {what} was changed in the meantime. Nothing was saved, and what you typed is still here. It says now: {facts}.",
