@@ -12,7 +12,9 @@ The web app can message clients in two ways: from the agent's own WhatsApp, whic
 
 The number stops working in the normal WhatsApp and WhatsApp Business apps, so use a separate one. Meta charges for templates, and for replies above a monthly number: see [Meta's prices](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing).
 
-**Coming from an older version:** `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_ACCESS_TOKEN` are no longer read. Remove them, and enter the same two values, the WhatsApp Business account ID and the app secret under Settings.
+**Coming from an older version:** `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_ACCESS_TOKEN` are no longer read. Remove them, set `POLICYDESK_SECRET_KEY`, and enter the same two values, the WhatsApp Business account ID and the app secret under Settings. Until then no reminders are sent.
+
+Permissions are new as well. Nobody is reminded before it is recorded that they agreed, also when they had reminders before. **More > Payment reminders** lists these clients under "Permission not recorded", and records it for several at once.
 
 ## Try it without Meta
 

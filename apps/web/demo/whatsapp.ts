@@ -14,7 +14,7 @@ export const DEMO = {
   accountId: "500400300200100",
   accessToken: "demo-access-token-of-the-stand-in",
   appSecret: "0123456789abcdef0123456789abcdef",
-  phone: "+91 80000 00001"
+  phone: "+91 00000 00001"
 };
 
 /** A number that ends like this is not on WhatsApp. */
@@ -263,7 +263,8 @@ label{display:block;margin:8px 0}input,select{display:block;width:100%;box-sizin
 <label>Verify token <input name="token" required></label><button>Verify and save</button></form>
 <h2>3. Write as a client</h2>
 <form method="post" action="/write">
-<label>Phone number with country code <input name="from" required value="919876543210"></label>
+<label>Phone number with country code. Enter the one of a client in PolicyDesk, and the chat is linked to them.
+<input name="from" required value="910000000001"></label>
 <label>Name <input name="name" value="Asha"></label><label>Text <input name="text" value="Hello"></label>
 <label>Attach <select name="file"><option value="">Nothing</option><option value="image">A picture</option><option value="document">A PDF</option></select></label>
 <button>Send</button></form>

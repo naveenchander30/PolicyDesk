@@ -58,7 +58,7 @@ Stores one customer/person.
 - `owner_id`
 - `name`: required
 - `phone`: required, stored as typed
-- `whatsapp_phone`: the same number as `+919876543210`, or empty when it is not
+- `whatsapp_phone`: the same number as `+910000000001`, or empty when it is not
   clearly one number. The database works it out, and refuses to be sent one
 - `email`
 - `notes`

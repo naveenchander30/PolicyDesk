@@ -79,6 +79,8 @@ All these files can safely be run again, also one of them alone. From `002` on, 
 
 **If agents already use the apps:** run all files up to `012` first, then bring out the new web and phone apps on the same day. Both need all of them. Older phone apps cannot mark payments as paid after `003`.
 
+WhatsApp reminders stop with the new version, until three things are done: `POLICYDESK_SECRET_KEY` is set on the web server, each agent connects their number again in Settings, and it is recorded under **More > Payment reminders** which clients agreed to be messaged. [WhatsApp messages](docs/whatsapp.md) has the steps.
+
 **If the tables already have records:** back them up first, then follow the same steps. With one user account, `002` gives it every existing record. With several accounts, or none, it stops with a message, because it cannot know whose the records are. Create the missing account if there is none. If there are several, add this line above everything else in the file, with the right email, and run it again:
 
 ```sql
