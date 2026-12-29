@@ -155,7 +155,7 @@ export async function startBackend({ port, siteUrl, recoveryMail }: { port: numb
       GOTRUE_SITE_URL: siteUrl, GOTRUE_URI_ALLOW_LIST: `${siteUrl}/api/auth/callback`, GOTRUE_DISABLE_SIGNUP: "true",
       GOTRUE_JWT_ADMIN_ROLES: "service_role", GOTRUE_JWT_AUD: "authenticated", GOTRUE_JWT_DEFAULT_GROUP_NAME: "authenticated",
       GOTRUE_JWT_EXP: "3600", GOTRUE_JWT_SECRET: secret, GOTRUE_JWT_KEYS: signingKeys,
-      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true", GOTRUE_MAILER_AUTOCONFIRM: "true", GOTRUE_SMTP_MAX_FREQUENCY: "1s", GOTRUE_RATE_LIMIT_EMAIL_SENT: "1000",
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true", GOTRUE_MAILER_URLPATHS_RECOVERY: "/auth/v1/verify", GOTRUE_MAILER_AUTOCONFIRM: "true", GOTRUE_SMTP_MAX_FREQUENCY: "1s", GOTRUE_RATE_LIMIT_EMAIL_SENT: "1000",
       GOTRUE_SMTP_HOST: "mail", GOTRUE_SMTP_PORT: "1025", GOTRUE_SMTP_ADMIN_EMAIL: "policydesk@example.test", GOTRUE_SMTP_SENDER_NAME: "PolicyDesk",
       ...(recoveryMail && { GOTRUE_MAILER_TEMPLATES_RECOVERY: "http://mail:8080/" })
     }, ports.auth, 9999);
