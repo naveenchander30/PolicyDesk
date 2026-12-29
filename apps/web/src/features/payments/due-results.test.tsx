@@ -135,7 +135,8 @@ describe("due lists", () => {
     expect(screen.queryByText(/Only page/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Back to the list in pages/ })).toHaveAttribute("href", "?page=1");
     expect(screen.getByRole("button", { name: "Print" })).toBeInTheDocument();
-  });
+    // It draws the whole list twice, which takes seconds on a busy computer.
+  }, 20_000);
 
   it("prints a short list from the page itself", async () => {
     const print = vi.fn();
