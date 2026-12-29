@@ -198,6 +198,9 @@ describe("policies", () => {
       const result = plan([mixed]);
       expect(states(result)).toEqual(["problem", "new", "new", "new", "new"]);
       expect(texts(result)).toMatch(/shows 4 Mar 2026 here.*swapped/);
+      expect(result.rows.map(({ problems }) => problems.map(({ maybeSwapped }) => maybeSwapped))).toEqual([
+        [{ shown: "2026-03-04", swapped: "2026-04-03" }], [], [], [], []
+      ]);
     });
     it("does what the agent says", () => {
       expect(due("right")).toEqual(["2026-03-04", "2026-12-25", "2026-05-05", "2026-12-15", "2026-03-25"]);

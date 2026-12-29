@@ -4,7 +4,7 @@
 import { dayInIndia, formatDate } from "./dates";
 import type { Columns, Field, ImportKind } from "./import-fields";
 import {
-  type Cell, type DateRules, type ExcelDates, type Frequency, isExcelDate, isMonthFirstOnly, isTextDate, keyOf, type Read, readAmount, readDate, readFrequency,
+  type Cell, type DateRules, type ExcelDates, type Frequency, isExcelDate, isMonthFirstOnly, isTextDate, keyOf, type Read, type SwappedDay, readAmount, readDate, readFrequency,
   readNumber, readPaymentStatus, readPolicyStatus, readText, textOf
 } from "./import-values";
 import { formatRupees } from "./money";
@@ -59,7 +59,7 @@ export type PlannedRow = {
   kind: ImportKind;
   status: RowStatus;
   /** Why the row cannot be imported. `field` is missing when it is about the whole row. */
-  problems: { field?: Field; text: string }[];
+  problems: { field?: Field; text: string; maybeSwapped?: SwappedDay }[];
   /** Worth a look, but no reason to stop. */
   notes: string[];
   /** The row as it was understood. */
@@ -199,13 +199,14 @@ export function planImport(
       return null;
     };
     const id = (field: Field) => idIn(cell(field));
-    const problem = (text: string, field?: Field) => void problems.push(field ? { field, text } : { text });
+    const problem = (text: string, field?: Field, maybeSwapped?: SwappedDay) =>
+      void problems.push({ ...(field && { field }), text, ...(maybeSwapped && { maybeSwapped }) });
     const isClear = (field: Field) => !problems.some((other) => other.field === field);
     function need(field: Field, value: unknown) {
       if (value === null && isClear(field)) problem(fill(texts.missing, { field: labels[field] }), field);
     }
     function take<T>(field: Field, read: Read<T>, show: (value: T) => string = String): T | null {
-      if (read.problem) problem(read.problem, field);
+      if (read.problem) problem(read.problem, field, read.maybeSwapped);
       if (read.note) notes.push(read.note);
       if (read.value !== null) values[field] = show(read.value);
       return read.value;

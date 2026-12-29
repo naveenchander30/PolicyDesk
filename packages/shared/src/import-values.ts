@@ -13,7 +13,16 @@ export type Cell = string | number | { day: string } | { noResult: true } | null
 /** The most that Excel keeps in one cell. */
 export const LONGEST_CELL = 32_767;
 
-export type Read<T> = { value: T | null; problem?: string; note?: string };
+/** A day in Excel whose day and month may be swapped, as it is and as it would be. */
+export type SwappedDay = { shown: string; swapped: string };
+
+export type Read<T> = {
+  value: T | null;
+  problem?: string;
+  /** Set when the only problem is that the agent has not said yet whether Excel swapped day and month. */
+  maybeSwapped?: SwappedDay;
+  note?: string;
+};
 
 export type Frequency = "monthly" | "quarterly" | "half_yearly" | "yearly" | "single";
 
@@ -144,9 +153,10 @@ export function readDate(cell: Cell | undefined, rules: DateRules): Read<string>
   if (day) {
     const [year, month, dayOfMonth] = day.split("-");
     const canBeSwapped = Number(dayOfMonth) <= 12 && dayOfMonth !== month;
-    if (canBeSwapped && rules.excelDates === "swapped") day = `${year}-${dayOfMonth}-${month}`;
+    const swapped = `${year}-${dayOfMonth}-${month}`;
+    if (canBeSwapped && rules.excelDates === "swapped") day = swapped;
     else if (canBeSwapped && rules.isHalfText && !rules.excelDates) {
-      return { value: null, problem: fill(texts.dateMaybeSwapped, { day: formatDate(day) }) };
+      return { value: null, problem: fill(texts.dateMaybeSwapped, { day: formatDate(day) }), maybeSwapped: { shown: day, swapped } };
     }
   } else {
     const parts = datePartsOf(text, rules.thisYear);

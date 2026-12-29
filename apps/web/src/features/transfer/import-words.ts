@@ -1,7 +1,6 @@
 import { formatDate } from "@policydesk/shared/dates";
 import type { ImportKind } from "@policydesk/shared/import-fields";
 import type { PlannedRow } from "@policydesk/shared/import-plan";
-import { TEXTS } from "@policydesk/shared/texts";
 import type { ImportPreview, ImportResult, PreviewSheet, WorkSince } from "./import.server";
 
 const NOUNS: Record<keyof ImportResult, [one: string, many: string]> = {
@@ -49,18 +48,13 @@ const WORK: Record<keyof WorkSince, [one: string, many: string]> = {
 export const workInWords = (work: WorkSince): string[] =>
   (Object.keys(WORK) as (keyof WorkSince)[]).filter((kind) => work[kind] > 0).map((kind) => count(work[kind], WORK[kind]));
 
-const [BEFORE_DAY, AFTER_DAY] = TEXTS.import.dateMaybeSwapped.split("{day}");
-
 /** A date that Excel may have swapped, as it is and as it would be: "7 Aug 2027" and "8 Jul 2027". */
 export type ExcelDoubt = { who: string; shown: string; swapped: string };
 
 /** What the agent has to decide about Excel's dates before this row can be read. */
 export function excelDoubtOf({ row, values, problems }: Pick<PlannedRow, "row" | "values" | "problems">): ExcelDoubt | undefined {
-  const text = problems.map((problem) => problem.text).find((text) => text.startsWith(BEFORE_DAY) && text.endsWith(AFTER_DAY));
-  if (!text) return undefined;
-  const shown = text.slice(BEFORE_DAY.length, -AFTER_DAY.length);
-  const [year, month, day] = new Date(`${shown} UTC`).toISOString().slice(0, 10).split("-");
-  return { who: values.clientName ?? `row ${row}`, shown, swapped: formatDate(`${year}-${day}-${month}`) };
+  const day = problems.find((problem) => problem.maybeSwapped)?.maybeSwapped;
+  return day && { who: values.clientName ?? `row ${row}`, shown: formatDate(day.shown), swapped: formatDate(day.swapped) };
 }
 
 /** A column as the agent sees it in the file. One without a heading goes by its letter in Excel. */

@@ -140,7 +140,7 @@ describe("ImportDesk", () => {
       return Response.json({
         ...preview,
         sheets: preview.sheets.map((sheet) => ({ ...sheet, excelDates })),
-        rows: preview.rows.map((row) => (excelDates ? row : { ...row, status: "problem", problems: [{ field: "dueDate", text: swapped }] }))
+        rows: preview.rows.map((row) => (excelDates ? row : { ...row, status: "problem", problems: [{ field: "dueDate", text: swapped, maybeSwapped: { shown: "2027-03-05", swapped: "2027-05-03" } }] }))
       });
     };
     answers = [show(null) as never, show("swapped") as never];
