@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { type BrowserContext, expect, test } from "@playwright/test";
-import { AGENT, answerRenewals, CLIENT, createToken, FIRST_PORT, POLICY } from "./fake-supabase";
+import { AGENT, answerRenewals, CLIENT, createToken, FIRST_PORT, POLICY, PUBLIC_KEY, SUPABASE_URL } from "./fake-supabase";
 import { signIn } from "./sign-in";
 
 const FROM_THIS_SITE = { headers: { Origin: `http://localhost:${FIRST_PORT}` } };
@@ -52,6 +52,13 @@ test("a signed-out visitor returns to the page they asked for", async ({ page })
   await signIn(page);
   await expect(page).toHaveURL("/payments?view=overdue");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Payments");
+});
+
+test("a phone finds the server without signing in, and learns only what every page shows", async ({ page, request }) => {
+  await page.goto("/phone");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("PolicyDesk on your phone");
+  const answer = await request.get("/api/connect");
+  expect(await answer.json()).toEqual({ app: "policydesk", version: 1, supabaseUrl: SUPABASE_URL, publicKey: PUBLIC_KEY });
 });
 
 test("nothing works without signing in", async ({ page }) => {
