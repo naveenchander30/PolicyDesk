@@ -1,33 +1,25 @@
-# Try the app on an Android phone
+# Get the Android app
 
-This takes about twenty minutes. You need the phone, the computer with this folder, and both on the same Wi-Fi. The app runs inside **Expo Go**, a free app that opens apps which are still being made. Nothing is put in the Play Store.
+You need the address at which you open PolicyDesk in the browser, and your email and password. The computer is not needed.
 
-## Once
+1. **Install.** On the phone, open the [newest release](https://github.com/naveenchander30/PolicyDesk/releases/latest), press `PolicyDesk.apk` and install it. Android asks once whether the browser may install apps.
+2. **Connect.** Open PolicyDesk and enter the address, for example `policydesk.example.com`. Or open the page "Phone" of your PolicyDesk in the phone's browser and press "Open in PolicyDesk". The app shows the address and connects only after "Yes, connect".
+3. **Sign in** with the same email and password as in the browser.
 
-1. **Database.** Run the files in `supabase/migrations` in your Supabase project, in the order given in the [README](../README.md#1-set-up-the-database), all of them up to `012`. Without the last ones, clients and policies cannot be opened or saved.
-2. **An account to play with.** In Supabase, under Authentication > Users, add a second user, for example `test@` your own domain. Every agent sees only their own records, so nothing you do with it touches your real clients.
-3. **Settings.** Copy `apps/phone/.env.example` to `apps/phone/.env.local`. Fill in the project URL and the public key ("anon" or "publishable"). Supabase shows both when you press "Connect" at the top of your project. Never use the secret key here.
-4. **Packages.** In this folder, run `npm ci`.
-5. **Expo Go on the phone.** This app needs Expo Go for **SDK 56**. The one in the Play Store can be made for another version. Open <https://expo.dev/go> on the phone, choose SDK 56 and Android, and install the file. Android asks once whether the browser may install apps.
+The app is not in the Play Store, so it does not update itself. Install a newer file over the old one: you stay signed in.
 
-## Each time
+The app needs a connection, and says so when there is none.
 
-1. On the computer:
+## If something is wrong
 
-   ```bash
-   cd apps/phone
-   npx expo start --lan --clear
-   ```
-
-2. Open Expo Go on the phone, press "Scan QR code" and point it at the code on the computer. The first start takes a minute or two.
-3. Sign in with the test account. Add an insurance type in the web app first, because a policy needs one. Then add a client, a policy, and two payments: one due last week and one due next week. Add a second policy with "Create the payments for me" switched on, and read what it says under "When you save" before you save it.
-4. When you are finished, press Ctrl+C on the computer.
-
-If the phone does not connect, both are probably not in the same Wi-Fi, or the computer's firewall blocks port 8081. If the phone says the project needs another version of Expo Go, repeat step 5 above.
+- **"… does not answer".** Open the same address in the phone's browser. If it does not open there either, the address or the connection is wrong.
+- **"There is no PolicyDesk at …".** The address leads to something else, or the web app is older than the phone app. Update the web app.
+- **Another address.** Sign out and press "Use another address". The app removes everything it has stored on the phone. Your records stay on the server.
+- **An address that begins with `http://`.** The app accepts it only in your own network, for example `http://192.168.1.5:3000`, and warns you: others in the same network could read everything. Use it only to try things out.
 
 ## What to check
 
-These seven things could not be tried without a real phone. For each one, note "fine", or what you saw, with a screenshot if you can.
+These eight things could not be tried without a real phone. For each one, note "fine", or what you saw, with a screenshot if you can.
 
 1. **Keyboard.** Open "Add client" and tap "Notes", the lowest field. Can you see what you type, and reach the button below it? Do the same with "Days to pay late" in "Add policy", the longest form.
 2. **Back.** Press or swipe Back while the "Add" list is open, while the calendar is open, and while the green "Paid" screen is showing. Each time only that should close. You should never be thrown out of the app.
@@ -36,17 +28,22 @@ These seven things could not be tried without a real phone. For each one, note "
 5. **Large letters and less movement.** Set the letters to the largest size and switch on "Remove animations". Is every word still there, and does the drawing appear at once?
 6. **Speed.** Open a client, and scroll quickly through Clients and Payments. Does anything stutter or stay empty? An older, cheaper phone tells us the most.
 7. **Small things.** Is the ₹ sign there everywhere? Can you read the calendar in dark? Change between light and dark while the app is open: does all of it change? On a client's page, press the phone number: do "Call" and "Open WhatsApp" open the right app with the right number?
+8. **Icon and link.** Is the icon whole in the shape your phone cuts it to? With "Themed icons" switched on, does it take the colour of the others? Open the page "Phone" in the browser of the phone and press "Open in PolicyDesk": does the app open and ask before it connects? Press it again while you are signed in: does the app stay as it is?
 
-## What is in Expo Go
+To try these, use a second account. In Supabase, under Authentication > Users, add one, for example `test@` your own domain. Every agent sees only their own records, so nothing you do with it touches your real clients.
 
-Expo Go can only open apps whose built-in parts it already has. All parts this app uses are in Expo Go for SDK 56, so nothing has to be built:
+## For developers: without a file
 
-| Used for | Package |
-|---|---|
-| Fonts and status bar | `expo-font`, `expo-status-bar` |
-| Staying signed in | `@react-native-async-storage/async-storage` |
-| Calendar | `@react-native-community/datetimepicker` |
-| Drawings | `react-native-svg` |
-| Swiping, moving between screens, edges of the screen | `react-native-gesture-handler`, `react-native-screens`, `react-native-safe-area-context` |
+The app also runs inside **Expo Go**, a free app that opens apps which are still being made. All built-in parts this app uses are in Expo Go for SDK 56. The one in the Play Store can be made for another version, so open <https://expo.dev/go> on the phone, choose SDK 56 and Android, and install that file.
 
-Everything else is plain JavaScript. Expo Go is meant for trying things out. For daily use the app should be built and installed as an app of its own.
+```bash
+npm ci
+cd apps/phone
+npx expo start --lan --clear
+```
+
+Scan the code with Expo Go, on the same Wi-Fi, and enter the address of your PolicyDesk. If the phone does not connect, the computer's firewall probably blocks port 8081. "Open in PolicyDesk" cannot open Expo Go, only the installed app.
+
+With the two settings of `apps/phone/.env.example` in `apps/phone/.env.local`, the app belongs to that one project and never asks for an address.
+
+How the file is made is in [Make a release of the Android app](release.md).
