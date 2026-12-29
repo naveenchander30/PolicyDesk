@@ -10,7 +10,7 @@ const goTo = (path: string) =>
 export async function GET(request: Request) {
   const { searchParams, protocol } = new URL(request.url);
 
-  // With the email template from the README. Mail scanners open every link, so it
+  // With the email template from docs/setup.md. Mail scanners open every link, so it
   // is only used up when the new password is sent.
   const token = searchParams.get("token_hash");
   if (token && searchParams.get("type") === "recovery" && /^[\w-]{20,200}$/.test(token)) {

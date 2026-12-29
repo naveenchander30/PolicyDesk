@@ -6,7 +6,7 @@ The web app can message clients in two ways: from the agent's own WhatsApp, whic
 
 "Message on WhatsApp" works without any of this. The Messages screen and sending reminders in one go need a number on Meta's official WhatsApp Cloud API.
 
-1. Put a secret key on the web server: `POLICYDESK_SECRET_KEY`, made with `openssl rand -base64 32`. Keep a copy. If it changes, Settings and Messages say so, and each agent has to enter the access token and the app secret again.
+1. The web server needs a secret key, `POLICYDESK_SECRET_KEY`. `npm run setup` makes one in `apps/web/.env.local`. Copy the same one to the place where [PolicyDesk is online](online.md), and keep a copy. If it changes, Settings and Messages say so, and each agent has to enter the access token and the app secret again.
 2. The site needs a public address that starts with `https://`, or Meta cannot deliver messages.
 3. Each agent opens Settings, follows the steps there, and connects their own number. A new number has to be registered with WhatsApp first. Meta offers that only through its API, so PolicyDesk does it with a PIN of 6 digits that the agent chooses. It becomes the number's two-step verification PIN and is not stored, so the agent has to write it down.
 
@@ -17,6 +17,10 @@ The number stops working in the normal WhatsApp and WhatsApp Business apps, so u
 Permissions are new as well. Nobody is reminded before it is recorded that they agreed, also when they had reminders before. **More > Payment reminders** lists these clients under "Permission not recorded", and records it for several at once.
 
 ## Try it without Meta
+
+`npm run demo` has a connected number and a few chats. "Write as a client" at the top of each page opens the page that plays the clients' phones.
+
+To try connecting a number with a project of your own:
 
 ```bash
 npm run demo:whatsapp -w policydesk-web            # a stand-in for WhatsApp, on this computer only

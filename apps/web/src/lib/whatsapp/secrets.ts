@@ -6,7 +6,7 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, ran
 
 export const SECRET_KEY_HELP =
   "This server has no POLICYDESK_SECRET_KEY, so it cannot keep a WhatsApp connection safe. " +
-  "Whoever runs PolicyDesk has to add it, see the README.";
+  "Whoever runs PolicyDesk has to add it, see docs/setup.md.";
 
 function serverSecret(): Buffer | null {
   const secret = Buffer.from(process.env.POLICYDESK_SECRET_KEY?.trim() ?? "", "base64");
