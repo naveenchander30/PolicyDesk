@@ -16,8 +16,11 @@ let agent: Awaited<ReturnType<typeof signedIn>>;
 
 const inFolder = async (bucket = "policy-files") =>
   (await sql(`select coalesce(string_agg(name, ' ' order by name), '') from storage.objects where bucket_id = '${bucket}'`)).split(" ").filter(Boolean);
-const choose = (name: string, buffer: Buffer, mimeType = "application/pdf") =>
-  page.getByLabel("PDF of the policy").setInputFiles({ name, buffer, mimeType });
+async function choose(name: string, buffer: Buffer, mimeType = "application/pdf") {
+  // Faster than any person, a test could choose a file before the page listens.
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("PDF of the policy").setInputFiles({ name, buffer, mimeType });
+}
 
 async function addPolicy(client: string, number: string): Promise<{ policy: string; client: string }> {
   const { client: db } = agent;
