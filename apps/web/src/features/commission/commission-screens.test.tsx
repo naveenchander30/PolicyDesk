@@ -121,6 +121,23 @@ describe("the commission page", () => {
     await waitFor(() => expect(api.tables.commission_received).toMatchObject([{ id: entry.id, amount: 950, tds: 18 }]));
   });
 
+  it("does not overwrite or delete an entry that was corrected in the meantime", async () => {
+    await show();
+    api.tables.commission_received[0].amount = 1000;
+    await press("Edit ₹900 from Acme for Nov 2026");
+    type("TDS (₹)", "20");
+    await press("Save");
+    expect(await screen.findByText(/It says now: Before TDS: ₹1,000/)).toBeInTheDocument();
+    expect(api.tables.commission_received).toMatchObject([{ amount: 1000, tds: 18 }]);
+    await press("Load the changes");
+    await press("Save");
+    await waitFor(() => expect(api.tables.commission_received).toMatchObject([{ amount: 1000, tds: 20 }]));
+
+    await press("Delete ₹900 from Acme for Nov 2026");
+    expect(await screen.findByText(/so it was not deleted/)).toBeInTheDocument();
+    expect(api.tables.commission_received).toHaveLength(1);
+  });
+
   it("deletes an entry and brings it back with Undo", async () => {
     await show();
     await press("Delete ₹900 from Acme for Nov 2026");
@@ -170,6 +187,19 @@ describe("rates", () => {
     await press("Done");
     expect(await screen.findByText("Noted the commission of 3 premiums.")).toBeInTheDocument();
     expect(api.requests.at(-1)!.body).toEqual({ p_since: "2026-04-01", p_replace: true });
+  });
+
+  it("does not overwrite a rate that was changed in the meantime", async () => {
+    api.tables.commission_rates = [{ ...rate(1, {}), first_year_rate: 12 }];
+    show([rate(1, {})]);
+    await press("Change the rate of Acme, all insurance");
+    type("Renewal %", "6");
+    await press("Save rate");
+    expect(await screen.findByText(/It says now: First year: 12%/)).toBeInTheDocument();
+    expect(api.tables.commission_rates[0]).toMatchObject({ first_year_rate: 12, renewal_rate: rate(1, {}).renewal_rate });
+    await press("Load the changes");
+    expect(screen.getByLabelText("First year %")).toHaveValue("12");
+    expect(screen.getByLabelText("Renewal %")).toHaveValue("6");
   });
 
   it("adds another rate for one type of insurance", async () => {

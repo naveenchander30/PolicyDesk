@@ -74,7 +74,7 @@ export async function PaymentResults({ view, page: requestedPage }: { view: Paym
                       {view === "paid" && <span className="is-narrow">{formatDate(payment.paid_on)}</span>}
                     </span>
                   </td>
-                  <td className="row-amount amount">{formatRupees(payment.amount_due)}</td>
+                  <td className="row-amount amount">{formatRupees((view === "paid" && payment.amount_paid) || payment.amount_due)}</td>
                   <td className="is-wide">
                     <span className={`payment-status status-${state}`}>{state}</span>
                   </td>

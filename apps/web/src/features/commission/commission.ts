@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CommissionRate, CommissionReceived } from "@policydesk/shared/commission";
 import { monthRange, addDays } from "@policydesk/shared/dates";
+import { type RecordRules, RecordSaver } from "@policydesk/shared/safe-save";
 import { fetchAllRows } from "@/lib/database";
+import { recordStore } from "@/lib/record-store";
 import type { PolicyInput } from "@/features/policies/policy.types";
 
 // These work with the browser's client and the server's.
@@ -69,15 +71,36 @@ export async function fetchRates(supabase: SupabaseClient): Promise<SavedRate[]>
   );
 }
 
+const percent = { show: (rate: number) => `${rate}%`, isGuarded: true };
+
+/** The three belong together: with another tax, the same rate gives another commission. */
+const RATE_RULES: RecordRules<CommissionRate> = {
+  what: "rate",
+  fields: {
+    first_year_rate: { label: "First year", ...percent },
+    renewal_rate: { label: "Renewal", ...percent },
+    gst_percent: { label: "GST", ...percent }
+  }
+};
+
+/** `rate` is the one that is saved for exactly this, if there is any. */
+export const rateSaver = (rate?: CommissionRate) =>
+  new RecordSaver<CommissionRate>(rate ?? { first_year_rate: null, renewal_rate: null, gst_percent: null }, RATE_RULES);
+
 /** Adds the rate, or changes the one that is there. Premiums that are paid already keep theirs. */
-export async function saveRate(supabase: SupabaseClient, what: RateFor, rate: CommissionRate): Promise<void> {
-  let query = supabase.from("commission_rates").update(rate);
-  for (const [column, value] of Object.entries(what)) query = value === null ? query.is(column, null) : query.eq(column, value);
-  const { data, error } = await query.select("id");
-  if (error) throw error;
-  if (data.length > 0) return;
-  const { error: insertError } = await supabase.from("commission_rates").insert({ ...what, ...rate });
-  if (insertError) throw insertError;
+export async function saveRate(
+  supabase: SupabaseClient,
+  what: RateFor,
+  rate: CommissionRate,
+  { isNew, saver }: { isNew: boolean; saver: RecordSaver<CommissionRate> }
+): Promise<void> {
+  if (isNew) {
+    const { error } = await supabase.from("commission_rates").insert({ ...what, ...rate });
+    if (!error) return;
+    // It is there already, from another device or from a try whose answer was lost. Then it counts what it says.
+    if (error.code !== "23505") throw error;
+  }
+  await saver.save(recordStore<CommissionRate>("commission_rates", what, supabase), rate);
 }
 
 /**

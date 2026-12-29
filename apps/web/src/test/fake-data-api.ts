@@ -21,13 +21,21 @@ export function fakeDataApi(tables: Record<string, Row[]>) {
     functions: {} as Record<string, (values: Row) => unknown>,
     /** While set, every request gets this answer instead. */
     failure: null as { status: number; body: string } | null,
-    /** While true, a new row is saved but the answer never arrives. */
+    /** While true, whatever is asked for is done, but the answer never arrives. */
     losesAnswers: false
   };
 
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://supabase.test");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "public-key");
   vi.stubGlobal("fetch", async (input: string, init: RequestInit) => {
+    const response = answer(input, init);
+    if (api.losesAnswers) throw new TypeError("Failed to fetch");
+    return response;
+  });
+
+  return api;
+
+  function answer(input: string, init: RequestInit): Response {
     const { pathname, searchParams } = new URL(input);
     const headers = new Headers(init.headers);
     const table = pathname.split("/").pop()!;
@@ -53,7 +61,6 @@ export function fakeDataApi(tables: Record<string, Row[]>) {
         return Response.json({ code: "23505", message }, { status: 409 });
       }
       api.tables[table].push(body);
-      if (api.losesAnswers) throw new TypeError("Failed to fetch");
       return new Response(null, { status: 201 });
     }
 
@@ -78,9 +85,7 @@ export function fakeDataApi(tables: Record<string, Row[]>) {
     return new Response(method === "HEAD" ? null : JSON.stringify(wantsOne ? rows[0] : rows), {
       headers: { "content-range": `${offset}-${offset + rows.length - 1}/${isCounted ? found.length : "*"}` }
     });
-  });
-
-  return api;
+  }
 }
 
 function matches(row: Row, name: string, condition: string): boolean {

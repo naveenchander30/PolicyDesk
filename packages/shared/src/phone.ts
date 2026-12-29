@@ -17,3 +17,23 @@ export function whatsAppNumber(typed: string): string | null {
   const complete = number.startsWith("+91") ? /^\+91[1-9]\d{9}$/ : /^\+[1-9]\d{7,14}$/;
   return complete.test(number) ? number : null;
 }
+
+// What people write between the digits of one number.
+const BETWEEN = String.raw`[\s().\-]*`;
+const INDIAN_MOBILE = new RegExp(String.raw`(?<!\d)(?<!\+\d{1,3}${BETWEEN})(?:\+?91${BETWEEN}|0${BETWEEN})?[6-9](?:${BETWEEN}\d){9}(?!\d)`);
+
+/**
+ * The number to call for what an agent has typed, such as "Office 2: 98765 43210 / 98111 22334". It is the first one
+ * that is long enough. Null when there is none. A call shows the number before it is made, so this may guess more than
+ * whatsAppNumber().
+ */
+export function numberToCall(typed: string): string | null {
+  const complete = whatsAppNumber(typed);
+  if (complete) return complete;
+  const plain = typed.replace(/\p{Cf}/gu, "").replace(/\p{Pd}/gu, "-");
+  for (const [part] of plain.matchAll(/\+?\d[\d\s().-]*/g)) {
+    const number = (part.match(INDIAN_MOBILE)?.[0] ?? part).replace(/[^\d+]/g, "");
+    if (/^\+?\d{8,13}$/.test(number)) return number;
+  }
+  return null;
+}

@@ -1,13 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { PaymentFacts } from "@policydesk/shared/payment-correction";
+import { changePayment, factsOf, type PaymentOutcome } from "@policydesk/shared/payment-changes";
+import { asSeen } from "@policydesk/shared/safe-save";
+import { recordStore } from "@/lib/record-store";
 import type { Payment } from "./payment.types";
 
 // These work with the browser's client and the server's.
-
-const FACTS = ["amount_due", "due_date", "status", "amount_paid", "paid_on"] as const;
-
-const factsOf = (payment: Payment) =>
-  Object.fromEntries(FACTS.map((fact) => [fact, payment[fact] ?? null])) as PaymentFacts;
 
 /** One line of what happened to a payment. */
 export type PaymentEvent = {
@@ -23,41 +20,34 @@ export type PaymentEvent = {
   happened_at: string;
 };
 
-/** "changed-meanwhile": the payment is not as the agent saw it any more, or gone. Nothing was saved then. */
-export type Correction = "saved" | "changed-meanwhile";
-
-/** Limits a change to the payment as the agent saw it, so that nobody's work on another device is overwritten. */
-function asSeen<Query extends { eq(column: string, value: unknown): Query; is(column: string, value: null): Query }>(
-  query: Query,
-  seen: Payment
-): Query {
-  return Object.entries(factsOf(seen)).reduce(
-    (narrowed, [fact, value]) => (value === null ? narrowed.is(fact, null) : narrowed.eq(fact, value)),
-    query.eq("id", seen.id)
-  );
-}
-
-/** Corrects a payment. Check the input with checkPayment() first. */
-export async function correctPayment(supabase: SupabaseClient, seen: Payment, input: PaymentFacts): Promise<Correction> {
-  const { data, error } = await asSeen(supabase.from("payments").update(input), seen).select("id");
-  if (error) throw error;
-  return data.length > 0 ? "saved" : "changed-meanwhile";
-}
+const read = (supabase: SupabaseClient, id: string) => () => recordStore<Payment>("payments", { id }, supabase).read();
 
 /**
  * Takes the last change of a payment back, while it is still as `now` says: the payment as it is after the
  * correction. The database does it, because an older payment can have been without a day, which nobody may enter today.
+ * `before` is what it said before the correction.
  */
-export async function undoCorrection(supabase: SupabaseClient, now: Payment): Promise<Correction> {
-  const { data, error } = await supabase.rpc("undo_payment_change", { p_payment_id: now.id, p_seen: factsOf(now) });
-  if (error) throw error;
-  return data === true ? "saved" : "changed-meanwhile";
+export function undoCorrection(supabase: SupabaseClient, now: Payment, before: Payment): Promise<PaymentOutcome> {
+  return changePayment(factsOf(before), {
+    async write() {
+      const { data, error } = await supabase.rpc("undo_payment_change", { p_payment_id: now.id, p_seen: factsOf(now) });
+      if (error) throw error;
+      return data === true;
+    },
+    read: read(supabase, now.id)
+  });
 }
 
-export async function deletePayment(supabase: SupabaseClient, seen: Payment): Promise<Correction> {
-  const { data, error } = await asSeen(supabase.from("payments").delete(), seen).select("id");
-  if (error) throw error;
-  return data.length > 0 ? "saved" : "changed-meanwhile";
+/** "gone" is as good as deleted: an earlier try may have done it, and its answer was lost. */
+export function deletePayment(supabase: SupabaseClient, seen: Payment): Promise<PaymentOutcome> {
+  return changePayment(factsOf(seen), {
+    async write() {
+      const { data, error } = await asSeen(supabase.from("payments").delete().eq("id", seen.id), factsOf(seen)).select("id");
+      if (error) throw error;
+      return data.length > 0;
+    },
+    read: read(supabase, seen.id)
+  });
 }
 
 /** Brings a deleted payment back with its reminders. False when it is there already, or its policy is gone. */

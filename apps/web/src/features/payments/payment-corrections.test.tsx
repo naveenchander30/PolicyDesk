@@ -101,10 +101,45 @@ describe("editing a payment", () => {
     type("Amount received (₹)", "11500");
     await press("Save changes");
 
-    expect(await screen.findByText("This payment was changed in the meantime. Nothing was saved.")).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing was saved, and what you typed is still here. It says now: Amount received: ₹9,000\./)).toBeInTheDocument();
     expect(api.tables.payments[0].amount_paid).toBe(9000);
+    expect(screen.getByLabelText("Amount received (₹)")).toHaveValue("11500");
     expect(push).not.toHaveBeenCalled();
-    expect(refresh).toHaveBeenCalled();
+
+    await press("Load the changes");
+    expect(screen.getByLabelText("Amount received (₹)")).toHaveValue("9000");
+    type("Paid on", "2026-12-07");
+    await press("Save changes");
+    expect(await screen.findByText("Payment corrected.")).toBeInTheDocument();
+    expect(api.tables.payments[0]).toMatchObject({ amount_paid: 9000, paid_on: "2026-12-07" });
+  });
+
+  it("keeps the part that was received when only the due date is corrected", async () => {
+    Object.assign(api.tables.payments[1], { amount_paid: 4000 });
+    show(<PaymentCorrectionForm policy={policy} payment={{ ...open, amount_paid: 4000 }} />);
+    type("Due date", "2027-01-08");
+    await press("Save changes");
+    expect(await screen.findByText("Payment corrected.")).toBeInTheDocument();
+    expect(api.tables.payments[1]).toMatchObject({ due_date: "2027-01-08", amount_paid: 4000, status: "pending" });
+  });
+
+  it("saves once when it is pressed again after a lost answer", async () => {
+    show(<PaymentCorrectionForm policy={policy} payment={paid} />);
+    type("Amount received (₹)", "11500");
+    api.losesAnswers = true;
+    await press("Save changes");
+    expect(await screen.findByText(/Could not reach the server/)).toBeInTheDocument();
+    api.losesAnswers = false;
+    await press("Save changes");
+    expect(await screen.findByText("Payment corrected.")).toBeInTheDocument();
+    expect(api.requests.filter(({ method }) => method === "PATCH")).toHaveLength(1);
+  });
+
+  it("does not offer to undo when nothing was changed", async () => {
+    show(<PaymentCorrectionForm policy={policy} payment={paid} />);
+    await press("Save changes");
+    expect(push).toHaveBeenCalled();
+    expect(screen.queryByText("Payment corrected.")).not.toBeInTheDocument();
   });
 });
 
@@ -134,6 +169,25 @@ describe("deleting a payment", () => {
     api.failure = null;
     await press("Try again");
     expect(await screen.findByText("Deleted ₹12,000 due 1 Jan 2027.")).toBeInTheDocument();
+  });
+
+  it("does not delete a payment that was paid in the meantime, and says what it is now", async () => {
+    Object.assign(api.tables.payments[1], { status: "paid", amount_paid: 12000, paid_on: "2026-12-27" });
+    show(<PaymentList payments={[open]} policy={policy} />);
+    await press(/^Delete/);
+    expect(await screen.findByText(/changed in the meantime.*Payment status: Paid/)).toBeInTheDocument();
+    expect(api.tables.payments).toHaveLength(2);
+  });
+
+  it("does not claim that nothing was deleted when the answer was lost", async () => {
+    api.losesAnswers = true;
+    show(<PaymentList payments={[open]} policy={policy} />);
+    await press(/^Delete/);
+    expect(await screen.findByText(/^Not sure whether ₹12,000 due 1 Jan 2027 was deleted\./)).toBeInTheDocument();
+    api.losesAnswers = false;
+    await press("Try again");
+    expect(await screen.findByText("Deleted ₹12,000 due 1 Jan 2027.")).toBeInTheDocument();
+    expect(api.tables.payments).toHaveLength(1);
   });
 
   it("links to the form of each payment, also of a paid one", () => {

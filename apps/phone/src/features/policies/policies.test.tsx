@@ -1,6 +1,8 @@
 import { screen } from "@testing-library/react-native";
 import { FlatList } from "react-native";
-import { breakDown, openApp, openTab, press, repair, sentWith, tables, type, useTestApp } from "../test-app";
+import {
+  answer, answerAfter, breakDown, goBack, loseAnswers, openApp, openTab, pass, press, repair, sentWith, tables, type, useTestApp,
+} from "../test-app";
 import { AMOUNT_HELP } from "@policydesk/shared/money";
 
 const policy = (other = {}) => ({
@@ -11,6 +13,7 @@ const policy = (other = {}) => ({
   premium_amount: 12000,
   signed_on: "2025-12-15",
   expires_on: "2026-12-14",
+  auto_instalments: false,
   status: "inactive",
   created_at: "2025-12-15T00:00:00Z",
   insurance_types: { name: "Motor" },
@@ -86,21 +89,8 @@ describe("policies", () => {
     // Both dates can be cleared; the expiry date is the last one.
     expect(screen.getByLabelText("Signed on: 15 Dec 2025")).toBeTruthy();
     await press("Save changes");
-    expect(sentWith("PATCH")[0].body).toEqual({
-      client_id: "c1",
-      insurance_type_id: "t1",
-      policy_number: "POL-1",
-      premium_amount: 12000,
-      frequency: null,
-      due_date: null,
-      starts_on: null,
-      signed_on: "2025-12-15",
-      expires_on: null,
-      last_premium_on: null,
-      auto_instalments: false,
-      grace_days: null,
-      status: "inactive",
-    });
+    // Nothing else is sent, so that what another device has changed about the policy stays.
+    expect(sentWith("PATCH")[0].body).toEqual({ expires_on: null });
     expect(screen.getByText("Expires: —")).toBeTruthy();
   });
 
@@ -112,8 +102,69 @@ describe("policies", () => {
     expect(screen.getByText("Premium: —")).toBeTruthy();
     expect(screen.queryByText(/null|undefined|NaN/)).toBeNull();
     await press("Edit");
+    type("Policy number", "POL-1");
     await press("Save changes");
-    expect(sentWith("PATCH")[0].body).toMatchObject({ premium_amount: null, signed_on: null, expires_on: null });
+    expect(sentWith("PATCH")[0]).toMatchObject({ params: { premium_amount: "is.null" }, body: { policy_number: "POL-1" } });
+  });
+
+  it("keeps a premium and a status that were changed while the form was open, and loads them on request", async () => {
+    tables.policies = [policy({ status: "active" })];
+    await openPolicy();
+    await press("Edit");
+    type("Policy number", "POL-9");
+    Object.assign(tables.policies[0], { premium_amount: 1500, status: "inactive" });
+    await press("Save changes");
+    expect(screen.getByText(/^This policy was changed in the meantime\. Nothing was saved, .* Premium: ₹1,500, Policy status: Inactive\.$/)).toBeTruthy();
+    expect(tables.policies[0]).toMatchObject({ premium_amount: 1500, status: "inactive", policy_number: "POL-1" });
+    expect(screen.getByLabelText("Policy number").props.value).toBe("POL-9");
+
+    await press("Load the changes");
+    expect(screen.getByLabelText("Premium (₹)").props.value).toBe("1500");
+    await press("Save changes");
+    expect(tables.policies[0]).toMatchObject({ premium_amount: 1500, status: "inactive", policy_number: "POL-9" });
+  });
+
+  it("saves another frequency once when only the answer was lost", async () => {
+    tables.policies = [policy({ frequency: "monthly", due_date: "2027-01-05" })];
+    await openPolicy();
+    await press("Edit");
+    await press(/^Frequency/);
+    await press("Quarterly");
+    loseAnswers("PATCH policies");
+    await press("Save changes");
+    expect(screen.getByText("Could not reach the server. Check your connection and try again.")).toBeTruthy();
+    repair();
+    // The database moves the first day on when it changes the frequency.
+    tables.policies[0].due_date = "2027-02-05";
+    await press("Save changes");
+    expect(sentWith("PATCH").map(({ body }) => body)).toEqual([{ frequency: "quarterly" }]);
+    expect(tables.policies[0].due_date).toBe("2027-02-05");
+  });
+
+  it("still says how it went when the agent has left the page or its form while it was saving", async () => {
+    const payment = { id: "y1", status: "pending", amount_due: 12000, amount_paid: 0, paid_on: null, due_date: "2026-12-15" };
+    tables.payments = [payment];
+    tables.policies = [policy({ payments: [payment] })];
+    await openPolicy();
+    breakDown("PATCH payments");
+    answerAfter(3);
+    await press("Mark paid");
+    await goBack();
+    await pass(6);
+    expect(screen.queryByText("Add payment")).toBeNull();
+    expect(screen.getByText("Could not mark ₹12,000 from Asha as paid. The database is being repaired.")).toBeTruthy();
+
+    breakDown("PATCH policies");
+    answer();
+    tables.policies[0].payments = [];
+    await press("Asha");
+    await press("Edit");
+    type("Policy number", "POL-9");
+    answerAfter(3);
+    await press("Save changes");
+    await goBack();
+    await pass(6);
+    expect(screen.getByText("The form was closed while it was saving. The database is being repaired.")).toBeTruthy();
   });
 
   it("marks a payment as paid on the policy page, and undoes it", async () => {

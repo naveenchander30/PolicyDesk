@@ -59,7 +59,7 @@ describe("correcting payments", () => {
 
     expect(sentWith("PATCH")[0]).toMatchObject({
       params: { id: "eq.a", amount_due: "eq.12000", due_date: "eq.2026-12-15", status: "eq.pending", paid_on: "is.null" },
-      body: { amount_due: 12500, due_date: "2026-12-15", status: "pending", amount_paid: 0, paid_on: null },
+      body: { amount_due: 12500 },
     });
     expect(screen.queryByText("Edit payment")).toBeNull();
     expect(screen.getByText("Payment corrected.")).toBeTruthy();
@@ -98,7 +98,7 @@ describe("correcting payments", () => {
     await press("Save changes");
     loseAnswers("RPC undo_payment_change");
     await press("Undo");
-    expect(screen.getByText("Not undone. Could not reach the server. Check your connection and try again.")).toBeTruthy();
+    expect(screen.getByText("Not sure whether it was undone. Could not reach the server. Check your connection and try again.")).toBeTruthy();
     repair();
     await press("Try again");
     expect(screen.getByText("Undone. The payment is as before.")).toBeTruthy();
@@ -138,9 +138,25 @@ describe("correcting payments", () => {
     Object.assign(payment, { amount_due: 9000 });
     type("Amount due (₹)", "12,500");
     await press("Save changes");
-    expect(screen.getByText("This payment was changed in the meantime. Nothing was saved.")).toBeTruthy();
+    expect(screen.getByText(/Nothing was saved, and what you typed is still here\. It says now: Amount due: ₹9,000\./)).toBeTruthy();
     expect(payment.amount_due).toBe(9000);
     expect(screen.queryByText("Undo")).toBeNull();
+    expect(screen.getByLabelText("Amount due (₹)")).toHaveProp("value", "12,500");
+    await press("Load the changes");
+    expect(screen.getByLabelText("Amount due (₹)")).toHaveProp("value", "9000");
+    await press("Save changes");
+    expect(screen.queryByText("Edit payment")).toBeNull();
+    // Nothing was corrected, so there is nothing to take back either.
+    expect(screen.queryByText("Payment corrected.")).toBeNull();
+  });
+
+  it("keeps the part that was received when only the due date is corrected", async () => {
+    payment.amount_paid = 4000;
+    await openPolicy();
+    await editPayment();
+    await pickDay("Due date", "2026-12-28");
+    await press("Save changes");
+    expect(payment).toMatchObject({ due_date: "2026-12-28", amount_paid: 4000, status: "pending" });
   });
 
   it("counts as saved when only the answer was lost", async () => {
@@ -178,7 +194,7 @@ describe("correcting payments", () => {
     await editPayment();
     Object.assign(payment, { status: "paid", amount_paid: 12000, paid_on: "2026-12-20" });
     await press("Delete payment");
-    expect(screen.getByText("This payment was changed in the meantime. Nothing was saved.")).toBeTruthy();
+    expect(screen.getByText(/^This payment was changed in the meantime\. Nothing was saved\. It says now: Payment status: Paid/)).toBeTruthy();
     expect(tables.payments).toHaveLength(1);
   });
 

@@ -81,8 +81,19 @@ describe("renewals", () => {
       show();
       row(2).expires_on = "2028-01-15";
       await userEvent.click(screen.getByRole("button", { name: "Bilal does not renew Motor POL-2" }));
-      expect(await screen.findByText(/This policy was changed in the meantime/)).toBeInTheDocument();
+      expect(await screen.findByText("Motor POL-2 of Bilal was changed or deleted in the meantime. Nothing was saved.")).toBeInTheDocument();
       expect(row(2).renewal_closed_for).toBeNull();
+    });
+
+    it("does not claim that nothing was saved when the answer was lost", async () => {
+      show();
+      api.losesAnswers = true;
+      await userEvent.click(screen.getByRole("button", { name: "Bilal does not renew Motor POL-2" }));
+      expect(await screen.findByText(/^Not sure whether Motor POL-2 of Bilal left the list\./)).toBeInTheDocument();
+      api.losesAnswers = false;
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      await userEvent.click(await screen.findByRole("button", { name: "Undo" }));
+      await waitFor(() => expect(row(2).renewal_closed_for).toBeNull());
     });
   });
 });

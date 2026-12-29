@@ -93,7 +93,7 @@ describe("connecting a number", () => {
   });
 
   it.each([
-    [{ numberId: "+91 80000 00001" }, /only digits/],
+    [{ numberId: "+91 00000 00001" }, /only digits/],
     [{ accountId: `${DEMO.accountId}/x` }, /only digits/],
     [{ accessToken: "wrong-token-that-is-long-enough" }, /refused the access token/],
     [{ appSecret: "short" }, /32 characters/],
@@ -195,10 +195,38 @@ describe("connecting a number", () => {
     expect(await problem()).toBeNull();
   });
 
+  it("does not replace a number that another device has connected in the meantime", async () => {
+    await setUp();
+    const other = await connect(ask("POST", { ...connectionForm, numberId: "4040404040", seen: "" }));
+    expect(other.status).toBe(422);
+    expect((await other.json()).error).toMatch(/changed on another device in the meantime/);
+    // The same number again, after a lost answer.
+    expect((await connect(ask("POST", { ...connectionForm, seen: "" }))).status).toBe(200);
+  });
+
+  it("links a chat only while it is linked as the page showed", async () => {
+    await setUp();
+    const talk = await ashaWrites();
+    const [bela] = await app.asA("insert into clients (name, phone) values ('Bela', '9123456780') returning id");
+    const linked = async () => (await app.asA("select client_id from conversations where id = $1", [talk]))[0].client_id;
+    await app.asA("update conversations set client_id = $1 where id = $2", [bela.id, talk]);
+    await expect(linkClient(talk, asha, null)).rejects.toThrow("in the meantime");
+    expect(await linked()).toBe(bela.id);
+    await linkClient(talk, asha, bela.id as string);
+    await linkClient(talk, asha, bela.id as string);
+    expect(await linked()).toBe(asha);
+  });
+
   it("forgets the secrets but keeps conversations when disconnected", async () => {
     await setUp();
     await ashaWrites();
-    expect((await disconnect(ask("DELETE"))).status).toBe(204);
+    expect((await disconnect(ask("DELETE"))).status).toBe(400);
+    // A page that still shows an earlier number must not remove the one that has replaced it.
+    expect((await disconnect(ask("DELETE", { seen: "999" }))).status).toBe(409);
+    expect((await app.db.query("select * from channel_secrets")).rows).toHaveLength(1);
+    expect((await disconnect(ask("DELETE", { seen: connectionForm.numberId }))).status).toBe(204);
+    // Again after a lost answer.
+    expect((await disconnect(ask("DELETE", { seen: connectionForm.numberId }))).status).toBe(204);
     expect((await app.db.query("select * from channel_secrets")).rows).toEqual([]);
     expect(await talks()).toHaveLength(1);
     expect((await app.standIn.writeAs({ from: ASHA, text: "Still there?" }))!.status).toBe(404);
@@ -367,7 +395,7 @@ describe("replying", () => {
     await allow();
     await app.standIn.writeAs({ from: "918888888888", name: "Asha's other phone", text: "STOP" });
     const talk = (await talks())[0].id as string;
-    await linkClient(talk, asha);
+    await linkClient(talk, asha, null);
     expect((await reply(talk, reminderTemplate(["Asha", "x"]))).body.error).toMatch(/asked not to be messaged/);
     expect(app.standIn.sent).toEqual([]);
   });

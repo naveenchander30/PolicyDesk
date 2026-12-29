@@ -140,7 +140,7 @@ describe("families and due lists", () => {
     const id = randomUUID();
     await startFamily(app.session, id, "Rao", bela);
     await startFamily(app.session, id, "Rao", bela);
-    await moveToFamily(app.session, asha, id);
+    await moveToFamily(app.session, asha, id, null);
     expect(await fetchFamilies(app.session)).toMatchObject([{ id, name: "Rao", contact_client_id: bela, members: [{ name: "Asha" }, { name: "Bela" }] }]);
 
     await app.asA("insert into payments (policy_id, amount_due, due_date) values ($1, 100, '2026-12-30'), ($1, 5, '2026-01-01')", [policy]);
@@ -150,8 +150,8 @@ describe("families and due lists", () => {
     expect(group).toMatchObject({ name: "Bela", phone: "2", familyName: "Rao", total: 100 });
     expect(dueMessage(group)).toContain("- Asha, Motor M-1: ₹100");
 
-    await moveToFamily(app.session, bela, null);
-    await expect(chooseContact(app.session, id, bela)).rejects.toMatchObject({ code: "23514" });
+    await moveToFamily(app.session, bela, null, id);
+    await expect(chooseContact(app.session, id, bela, null)).rejects.toMatchObject({ code: "23514" });
     expect(groupDue(await fetchDueList(app.session, range))[0]).toMatchObject({ name: "Asha", familyName: null });
     app.database = () => Response.json({ message: "down" }, { status: 400 });
     await expect(fetchDueList(app.session, range)).rejects.toMatchObject({ message: "down" });

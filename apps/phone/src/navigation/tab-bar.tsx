@@ -2,7 +2,7 @@ import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/text";
 import { useInsets } from "@/lib/insets";
-import { useColors } from "@/theme";
+import { TAB_BAR_HEIGHT, useColors } from "@/theme";
 
 /** The tabs are words, and share the width equally: a fifth one still fits on a small phone. */
 export function TabBar({ state, navigation }: BottomTabBarProps) {
@@ -49,6 +49,6 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: "row", borderTopWidth: 1.5 },
-  tab: { flex: 1, minHeight: 54, alignItems: "center", justifyContent: "center", borderTopWidth: 4, paddingBottom: 4 },
+  tab: { flex: 1, height: TAB_BAR_HEIGHT - 1.5, alignItems: "center", justifyContent: "center", borderTopWidth: 4, paddingBottom: 4 },
   name: { fontSize: 14.5, lineHeight: 20 },
 });

@@ -1,16 +1,17 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { FlatList, Linking, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { dayInIndia, formatDate } from "@policydesk/shared/dates";
 import { errorMessage } from "@policydesk/shared/errors";
 import { formatRupees } from "@policydesk/shared/money";
 import { whatsAppNumber } from "@policydesk/shared/phone";
 import { renewalText } from "@policydesk/shared/renewal";
+import { wasRefused } from "@policydesk/shared/safe-save";
 import { Button } from "@/components/button";
 import { Empty } from "@/components/list-parts";
 import { Loaded, useLoad } from "@/components/load";
+import { useNotices } from "@/components/notices";
 import { Sheet, SheetRow } from "@/components/sheet";
 import { Text } from "@/components/text";
-import { NoticeBar } from "@/features/payments/notice-bar";
 import { withinLimit } from "@/lib/within-limit";
 import { useAppNavigation } from "@/navigation/routes";
 import { COLUMN, EDGE, useColors } from "@/theme";
@@ -23,23 +24,27 @@ export function RenewalList() {
   const load = useLoad(fetchRenewals);
   const colors = useColors();
   const [chosen, setChosen] = useState<Renewal | null>(null);
-  const [notice, setNotice] = useState<{ text: string; undo?: () => void } | null>(null);
-  const closeNotice = useCallback(() => setNotice(null), []);
+  const { show, save } = useNotices();
 
-  async function setClosed(renewal: Renewal, isClosed: boolean) {
+  /** Both ways can be repeated without harm. */
+  function setClosed(renewal: Renewal, isClosed: boolean) {
     const what = `${nameOf(renewal)} of ${renewal.client_name}`;
-    setNotice(null);
-    try {
-      await withinLimit((signal) => closeRenewal(renewal, isClosed, signal));
-      setNotice(
-        isClosed
-          ? { text: `${renewal.client_name} does not renew ${nameOf(renewal)}.`, undo: () => setClosed(renewal, false) }
-          : { text: `${what} is on the list again.` },
-      );
-    } catch (error) {
-      setNotice({ text: `Could not change ${what}. ${errorMessage(error)}` });
-    }
-    load.reload();
+    const undo = () => setClosed(renewal, false);
+
+    save(renewal.policy_id, async () => {
+      try {
+        const isSaved = await withinLimit((signal) => closeRenewal(renewal, isClosed, signal));
+        if (!isSaved) return { text: `${what} was changed or deleted in the meantime. Nothing was saved.` };
+        if (isClosed) return { text: `${renewal.client_name} does not renew ${nameOf(renewal)}.`, undo };
+        return { text: `${what} is on the list again.` };
+      } catch (error) {
+        const retry = () => setClosed(renewal, isClosed);
+        if (wasRefused(error)) return { text: `Could not change ${what}. ${errorMessage(error)}`, retry };
+        // It may have left the list, and nothing else in the app would bring it back.
+        const unsure = `Not sure whether ${what} ${isClosed ? "left the list" : "is on the list again"}.`;
+        return { text: `${unsure} ${errorMessage(error)}`, retry, undo: isClosed ? undo : undefined };
+      }
+    });
   }
 
   async function write(renewal: Renewal) {
@@ -47,7 +52,7 @@ export function RenewalList() {
     try {
       await Linking.openURL(`https://wa.me/${number}?text=${encodeURIComponent(renewalText(renewal))}`);
     } catch {
-      setNotice({ text: "WhatsApp could not be opened on this device." });
+      show({ text: "WhatsApp could not be opened on this device." });
     }
   }
 
@@ -73,7 +78,6 @@ export function RenewalList() {
           onNotRenewing={() => setClosed(chosen, true)}
         />
       ) : null}
-      {notice ? <NoticeBar {...notice} isCovered={false} onClose={closeNotice} /> : null}
     </View>
   );
 }

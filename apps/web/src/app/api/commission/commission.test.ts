@@ -3,7 +3,7 @@
 // Commission and search from the web app's side, with the real database and its access rules.
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyRates, fetchCommission, fetchInsurers, fetchRates, fetchReceived, saveRate } from "@/features/commission/commission";
+import { applyRates, fetchCommission, fetchInsurers, fetchRates, fetchReceived, type RateFor, rateSaver, saveRate } from "@/features/commission/commission";
 import { searchClients } from "@/features/clients/client-search";
 import { readTables } from "@/lib/tables/read-table";
 import { APP, startChatApp } from "@/test/chat-app";
@@ -32,8 +32,13 @@ beforeEach(async () => {
 
 describe("commission", () => {
   it("compares whole months and always says what is missing", async () => {
-    await saveRate(app.session, { insurer_id: insurer, insurance_type_id: null }, { ...rate, first_year_rate: 1 });
-    await saveRate(app.session, { insurer_id: insurer, insurance_type_id: null }, rate);
+    const wrong = { ...rate, first_year_rate: 1 };
+    const what: RateFor = { insurer_id: insurer, insurance_type_id: null };
+    await saveRate(app.session, what, wrong, { isNew: true, saver: rateSaver() });
+    // The same again after a lost answer changes nothing, and another one is not saved over it unseen.
+    await saveRate(app.session, what, wrong, { isNew: true, saver: rateSaver() });
+    await expect(saveRate(app.session, what, rate, { isNew: true, saver: rateSaver() })).rejects.toThrow("First year: 1%");
+    await saveRate(app.session, what, rate, { isNew: false, saver: rateSaver(wrong) });
     expect(await fetchRates(app.session)).toMatchObject([{ ...rate, insurer_id: insurer, policy_id: null }]);
     expect(await applyRates(app.session, "2026-12-01")).toBe(1);
     await app.asA("insert into commission_received (insurer_id, received_on, for_month, amount, tds) values ($1, '2027-01-05', '2026-12-01', 90, 1.8)", [insurer]);

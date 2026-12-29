@@ -49,7 +49,7 @@ describe("payment form", () => {
 
     type("Amount due (₹)", "15,000");
     await save();
-    expect(screen.getByText("Enter a valid due date.")).toBeTruthy();
+    expect(screen.getByText("Enter the day it is due.")).toBeTruthy();
     expect(sentWith("POST")).toEqual([]);
   });
 
@@ -104,6 +104,19 @@ describe("payment form", () => {
       amount_paid: 150000.5,
       paid_on: "2026-12-12",
     });
+  });
+
+  it("refuses a day of payment that has not come yet", async () => {
+    await openForm();
+    await press(/^Policy: /);
+    await press("Asha - Motor POL-1");
+    type("Amount due (₹)", "1000");
+    await pickDay("Due date", "2026-12-20");
+    await turnOnAlreadyPaid();
+    await pickDay("Paid on", "2027-12-20");
+    await save();
+    expect(screen.getByText("The day it was paid cannot be after today.")).toBeTruthy();
+    expect(sentWith("POST")).toEqual([]);
   });
 
   it("keeps what was entered when saving fails", async () => {

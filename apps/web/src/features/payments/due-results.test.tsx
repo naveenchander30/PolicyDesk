@@ -31,6 +31,7 @@ describe("due lists", () => {
     list = [row(1, "Asha Rao", "2026-12-28", rao), row(2, "Bilal", "2026-12-30"), row(3, "Bela Rao", "2027-01-02", rao)];
     api = fakeDataApi({ client_permissions: [] });
     api.functions.due_list = () => list;
+    api.tables.payments = list.map(({ payment_id, due_date, owed }) => ({ id: payment_id, due_date, amount_due: owed, amount_paid: 0, status: "pending" }));
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -59,6 +60,22 @@ describe("due lists", () => {
     expect(screen.getByText("₹3,001.50")).toBeInTheDocument();
     expect(screen.getByText("Printed on 29 Dec 2026")).toBeInTheDocument();
     expect(api.requests.find(({ table }) => table === "due_list")!.body).toEqual({ p_from: range.from, p_until: range.until, p_with_overdue: false });
+  });
+
+  it("does not write about a payment that was paid after the page was opened", async () => {
+    await show({ byPerson: true });
+    Object.assign(api.tables.payments[2], { status: "paid", amount_paid: 1000.5 });
+    await userEvent.click(screen.getByRole("button", { name: "Message Bilal on WhatsApp" }));
+    const text = async (name: string) =>
+      ((await within(screen.getByRole("dialog", { name: `Message ${name}` })).findByRole("textbox")) as HTMLTextAreaElement).value;
+    expect(await text("Bilal")).toContain("₹1,000");
+
+    Object.assign(api.tables.payments[1], { status: "paid", amount_paid: 1000 });
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await userEvent.click(screen.getByRole("button", { name: "Message Bilal on WhatsApp" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Message Bilal" }));
+    expect(await dialog.findByText("Nothing is left to pay here. It was paid or deleted in the meantime.")).toBeInTheDocument();
+    expect(dialog.queryByRole("link", { name: "Open WhatsApp" })).not.toBeInTheDocument();
   });
 
   it("writes one message to the contact of a family, and says first whom it names", async () => {

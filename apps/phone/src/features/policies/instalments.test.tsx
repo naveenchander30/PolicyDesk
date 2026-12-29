@@ -1,7 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { Linking } from "react-native";
 import {
-  answerAfter, breakDown, functions, openApp, openTab, pass, pickDay, press, repair, sentWith, tables, type, useTestApp,
+  answerAfter, breakDown, functions, loseAnswers, openApp, openTab, pass, pickDay, press, repair, sentWith, tables, type, useTestApp,
 } from "../test-app";
 
 const policy = (other = {}) => ({
@@ -88,7 +88,7 @@ describe("instalments", () => {
     expect(screen.getByText("Removes 1 payment not paid yet: ₹1,000 due 5 Jan 2027.")).toBeTruthy();
 
     await press("Save changes");
-    expect(sentWith("PATCH")[0].body).toMatchObject({ auto_instalments: false, frequency: "monthly", policy_number: "POL-1" });
+    expect(sentWith("PATCH")[0].body).toEqual({ auto_instalments: false });
   });
 
   it("says why there is no preview, and still saves", async () => {
@@ -99,6 +99,8 @@ describe("instalments", () => {
     await pass(1);
     expect(screen.getByText("The database is being repaired.")).toBeTruthy();
     expect(screen.queryByText("No payment changes.")).toBeNull();
+    type("Policy number", "POL-9");
+    await pass(1);
     await press("Save changes");
     expect(sentWith("PATCH")).toHaveLength(1);
   });
@@ -430,5 +432,32 @@ describe("policies that end", () => {
     await press("Undo");
     expect(sentWith("PATCH")[1].body).toEqual({ renewal_closed_for: null });
     expect(screen.getByText("Life POL-1 of Asha is on the list again.")).toBeTruthy();
+  });
+
+  it("say so when the answer was lost, with a way to try again and a way back", async () => {
+    await openRenewal("Asha");
+    loseAnswers("PATCH policies");
+    await press("Not renewing");
+    expect(tables.policies[0].renewal_closed_for).toBe("2027-01-10");
+    expect(screen.getByText(/^Not sure whether Life POL-1 of Asha left the list\. Could not reach the server\./)).toBeTruthy();
+    repair();
+    await press("Try again");
+    expect(screen.getByText("Asha does not renew Life POL-1.")).toBeTruthy();
+
+    loseAnswers("PATCH policies");
+    await press("Undo");
+    expect(screen.getByText(/^Not sure whether Life POL-1 of Asha is on the list again\./)).toBeTruthy();
+    repair();
+    await press("Try again");
+    expect(tables.policies[0].renewal_closed_for).toBeNull();
+  });
+
+  it("say in plain words that another device has renewed the policy already", async () => {
+    await openRenewal("Asha");
+    await press("New policy");
+    breakDown("POST policies", 'duplicate key value violates unique constraint "idx_policies_renews"', "23505");
+    await press("Create policy");
+    expect(screen.getByText(/renewed already/)).toBeTruthy();
+    expect(screen.queryByText(/idx_policies_renews/)).toBeNull();
   });
 });

@@ -71,4 +71,22 @@ describe("FamilySection", () => {
     expect(await screen.findByText("You do not have access to this record.")).toBeInTheDocument();
     expect(screen.getByLabelText("Name of the family")).toHaveValue("Rao");
   });
+
+  it("does not move a client whom another device has moved, and leaves no empty family behind", async () => {
+    api.tables.clients[0].family_id = uuid(8);
+    show([]);
+    await press("Add to a family");
+    await press("Start a family");
+    expect(await screen.findByText(/The family of this client was changed in the meantime/)).toBeInTheDocument();
+    expect(api.tables.clients[0].family_id).toBe(uuid(8));
+    expect(api.tables.families.map(({ id }) => id)).toEqual([rao.id]);
+  });
+
+  it("does not replace a contact that was chosen in the meantime", async () => {
+    api.tables.families[0].contact_client_id = uuid(3);
+    show();
+    await press("Make Asha Rao the contact");
+    expect(await screen.findByText(/The contact of this family was changed in the meantime/)).toBeInTheDocument();
+    expect(api.tables.families[0].contact_client_id).toBe(uuid(3));
+  });
 });

@@ -6,10 +6,13 @@ import { checkCommissionReceived, type CommissionReceived } from "@policydesk/sh
 import { dayInIndia, formatDate } from "@policydesk/shared/dates";
 import { errorMessage } from "@policydesk/shared/errors";
 import { formatRupees, parseRupees } from "@policydesk/shared/money";
+import { asSeen, type ChangedMeanwhile, type RecordRules, RecordSaver } from "@policydesk/shared/safe-save";
 import { Field } from "@/components/field";
+import { SaveProblem } from "@/components/save-problem";
 import { useToast } from "@/components/toast-context";
 import { insertOnce } from "@/lib/insert-once";
 import { newId } from "@/lib/new-id";
+import { recordStore } from "@/lib/record-store";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import type { Insurer, ReceivedEntry } from "./commission";
 import { monthText } from "./commission-words";
@@ -23,6 +26,30 @@ type ReceivedListProps = {
 
 const rowOf = ({ id, insurer_id, received_on, for_month, amount, tds, notes }: ReceivedEntry) => ({
   id, insurer_id, received_on, for_month, amount, tds, notes
+});
+
+type ReceivedRow = Omit<ReturnType<typeof rowOf>, "id">;
+
+/** All of it is one sum on a statement of the insurer, so a change to any part has to be looked at first. */
+const RECEIVED_RULES: RecordRules<ReceivedRow> = {
+  what: "entry",
+  fields: {
+    insurer_id: { label: "Insurer", isGuarded: true },
+    for_month: { label: "Month", show: monthText, isGuarded: true },
+    received_on: { label: "Day it came in", show: formatDate, isGuarded: true },
+    amount: { label: "Before TDS", show: formatRupees, isGuarded: true },
+    tds: { label: "TDS", show: formatRupees, isGuarded: true },
+    notes: { label: "Notes", show: String }
+  }
+};
+
+const factsFrom = (row: Partial<ReceivedRow>) => ({
+  insurer_id: row.insurer_id ?? "",
+  for_month: row.for_month ?? "",
+  received_on: row.received_on ?? "",
+  amount: row.amount?.toString() ?? "",
+  tds: row.tds?.toString() ?? "",
+  notes: row.notes ?? ""
 });
 
 /** What the insurers paid, as the agent enters it. */
@@ -41,14 +68,20 @@ export function ReceivedList({ entries, insurers, months }: ReceivedListProps) {
       router.refresh();
     } catch (error) {
       addToast(errorMessage(error), "error");
+      router.refresh();
     }
     setIsBusy(false);
   }
 
   const remove = (entry: ReceivedEntry) =>
     run(async () => {
-      const { error } = await createBrowserSupabaseClient().from("commission_received").delete().eq("id", entry.id);
+      const { id, ...seen } = rowOf(entry);
+      const { data, error } = await asSeen(createBrowserSupabaseClient().from("commission_received").delete().eq("id", id), seen).select("id");
       if (error) throw error;
+      // Gone already is as good as deleted, perhaps by a try whose answer was lost.
+      if (data.length === 0 && (await recordStore("commission_received", { id }).read())) {
+        throw new Error("This entry was changed in the meantime, so it was not deleted.");
+      }
       addToast(`Deleted ${words(entry)}.`, "success", {
         label: "Undo",
         onClick: () => run(async () => {
@@ -122,23 +155,26 @@ function ReceivedForm({ entry, insurers, months, onDone }: ReceivedFormProps) {
   const router = useRouter();
   const { addToast } = useToast();
   const [id] = useState(() => entry?.id ?? newId());
-  const [facts, setFacts] = useState({
-    insurer_id: entry?.insurer_id ?? (insurers.length === 1 ? insurers[0].id : ""),
-    // Insurers mostly pay for the month before.
-    for_month: entry?.for_month ?? months[1],
-    received_on: entry?.received_on ?? dayInIndia(),
-    amount: entry?.amount?.toString() ?? "",
-    tds: entry?.tds?.toString() ?? "",
-    notes: entry?.notes ?? ""
-  });
+  // Insurers mostly pay for the month before.
+  const blank = { insurer_id: insurers.length === 1 ? insurers[0].id : "", for_month: months[1], received_on: dayInIndia() };
+  const [facts, setFacts] = useState(() => factsFrom(entry ?? blank));
   const [problems, setProblems] = useState<Partial<Record<keyof CommissionReceived, string>>>({});
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [saver] = useState(() => entry && new RecordSaver<ReceivedRow>(rowOf(entry), RECEIVED_RULES));
 
   const set = (name: keyof typeof facts) => (event: { target: { value: string } }) => setFacts((before) => ({ ...before, [name]: event.target.value }));
   const amount = parseAmount(facts.amount);
   const isNoTds = /^\s*0*\s*$/.test(facts.tds);
   const tds = isNoTds ? 0 : parseRupees(facts.tds);
+
+  /** Brings what was changed elsewhere into the form. Everything else that was typed stays. */
+  function loadChange(change: ChangedMeanwhile<ReceivedRow>) {
+    saver?.load(change);
+    const now = factsFrom(change.now);
+    setFacts((before) => ({ ...before, ...Object.fromEntries(change.fields.map((field) => [field, now[field]])) }));
+    setError(null);
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -151,10 +187,8 @@ function ReceivedForm({ entry, insurers, months, onDone }: ReceivedFormProps) {
     setError(null);
     try {
       const row = { ...values, notes: facts.notes.trim() || null };
-      if (entry) {
-        const { data, error } = await createBrowserSupabaseClient().from("commission_received").update(row).eq("id", id).select("id");
-        if (error) throw error;
-        if (data.length === 0) throw new Error("This entry was deleted in the meantime.");
+      if (saver) {
+        await saver.save(recordStore("commission_received", { id }), row);
       } else {
         await insertOnce("commission_received", { id, ...row });
       }
@@ -162,7 +196,7 @@ function ReceivedForm({ entry, insurers, months, onDone }: ReceivedFormProps) {
       router.refresh();
       onDone();
     } catch (error) {
-      setError(errorMessage(error));
+      setError(error);
       setIsSaving(false);
     }
   }
@@ -202,7 +236,7 @@ function ReceivedForm({ entry, insurers, months, onDone }: ReceivedFormProps) {
           {(ids) => <input {...ids} type="text" autoComplete="off" value={facts.notes} onChange={set("notes")} disabled={isSaving} />}
         </Field>
       </div>
-      {error && <p className="field-error" role="alert">{error}</p>}
+      <SaveProblem error={error} onLoad={loadChange} />
       <div className="form-actions">
         <button type="submit" disabled={isSaving}>{isSaving ? "Saving..." : "Save"}</button>
         <button type="button" onClick={onDone} disabled={isSaving}>Cancel</button>

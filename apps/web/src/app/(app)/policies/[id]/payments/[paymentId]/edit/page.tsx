@@ -15,6 +15,5 @@ export default async function EditPaymentPage({
   const [policy, payment] = await Promise.all([fetchPolicy(id), fetchPayment(paymentId)]);
   if (!policy || payment?.policy_id !== policy.id) notFound();
 
-  // Loaded again after a change on another device, the form starts over with what there is now.
-  return <PaymentCorrectionForm key={JSON.stringify(payment)} policy={policy} payment={payment} />;
+  return <PaymentCorrectionForm key={paymentId} policy={policy} payment={payment} />;
 }

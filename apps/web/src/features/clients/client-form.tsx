@@ -2,10 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { errorMessage } from "@policydesk/shared/errors";
+import { type ChangedMeanwhile, CLIENT_RULES, RecordSaver, type SavedClient } from "@policydesk/shared/safe-save";
+import { SaveProblem } from "@/components/save-problem";
 import { newId } from "@/lib/new-id";
+import { recordStore } from "@/lib/record-store";
 import { linkClient } from "@/features/messages/message.queries";
-import { createClientFromBrowser, updateClientFromBrowser } from "./client.queries";
+import { createClientFromBrowser } from "./client.queries";
 import { Client } from "./client.types";
 
 export interface ClientFormProps {
@@ -21,26 +23,38 @@ export interface ClientFormProps {
 export function ClientForm({ client, name: knownName, phone: knownPhone, conversationId }: ClientFormProps) {
   const router = useRouter();
   const [newClientId] = useState(newId);
+  const [saver] = useState(() => client && new RecordSaver<SavedClient>(client, CLIENT_RULES));
   const [name, setName] = useState(client?.name || knownName || "");
   const [phone, setPhone] = useState(client?.phone || knownPhone || "");
   const [email, setEmail] = useState(client?.email || "");
   const [notes, setNotes] = useState(client?.notes || "");
   const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const backTo = client ? `/clients/${client.id}` : conversationId ? `/messages/${conversationId}` : "/clients";
+
+  /** Brings what was changed elsewhere into the form. Everything else that was typed stays. */
+  function loadChange(change: ChangedMeanwhile<SavedClient>) {
+    const { now, fields } = change;
+    saver?.load(change);
+    if (fields.includes("name")) setName(now.name);
+    if (fields.includes("phone")) setPhone(now.phone);
+    if (fields.includes("email")) setEmail(now.email ?? "");
+    if (fields.includes("notes")) setNotes(now.notes ?? "");
+    setError(null);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
 
     if (!name.trim()) {
-      setError("Name is required.");
+      setError(new Error("Name is required."));
       return;
     }
 
     if (!phone.trim()) {
-      setError("Phone number is required.");
+      setError(new Error("Phone number is required."));
       return;
     }
 
@@ -53,16 +67,16 @@ export function ClientForm({ client, name: knownName, phone: knownPhone, convers
 
     setIsSaving(true);
     try {
-      if (client) {
-        await updateClientFromBrowser(client.id, input);
+      if (client && saver) {
+        await saver.save(recordStore("clients", { id: client.id }), input);
       } else {
         await createClientFromBrowser(newClientId, input);
-        if (conversationId) await linkClient(conversationId, newClientId);
+        if (conversationId) await linkClient(conversationId, newClientId, null);
       }
       router.push(backTo);
       router.refresh();
     } catch (err) {
-      setError(errorMessage(err));
+      setError(err);
       setIsSaving(false);
     }
   }
@@ -71,7 +85,7 @@ export function ClientForm({ client, name: knownName, phone: knownPhone, convers
     <form method="post" onSubmit={handleSubmit} noValidate>
       <h1>{client ? `Edit ${client.name}` : "Add client"}</h1>
 
-      {error && <p className="field-error" role="alert">{error}</p>}
+      <SaveProblem error={error} onLoad={loadChange} />
 
       <label>
         <span>Name</span>

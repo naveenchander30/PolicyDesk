@@ -117,6 +117,46 @@ describe("PolicyForm", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith(`/policies/${policy.id}`));
   });
 
+  it("keeps what another device has changed, says what, and brings it into the form on request", async () => {
+    render(<PolicyForm client={client} insuranceTypes={[life]} policy={policy} />);
+    type("Policy number", "POL-9");
+    Object.assign(api.tables.policies[0], { premium_amount: 1500, status: "inactive", vehicle_number: "KA 01" });
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText(/Nothing was saved, and what you typed is still here. It says now: Premium: ₹1,500, Policy status: Inactive/)).toBeInTheDocument();
+    expect(api.tables.policies[0]).toMatchObject({ policy_number: "POL-1", premium_amount: 1500, status: "inactive" });
+    expect(screen.getByLabelText("Policy number")).toHaveValue("POL-9");
+
+    await userEvent.click(screen.getByRole("button", { name: "Load the changes" }));
+    expect(screen.getByLabelText("Premium (₹)")).toHaveValue("1500");
+    expect(screen.getByLabelText("Policy number")).toHaveValue("POL-9");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(api.tables.policies[0]).toMatchObject({ policy_number: "POL-9", premium_amount: 1500, status: "inactive", vehicle_number: "KA 01" });
+  });
+
+  it("sends only what was changed, and once when only the answer was lost", async () => {
+    render(<PolicyForm client={client} insuranceTypes={[life]} policy={policy} />);
+    type("Frequency", "quarterly");
+    api.losesAnswers = true;
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect((await screen.findAllByText(/Could not reach the server/)).length).toBeGreaterThan(0);
+    api.losesAnswers = false;
+    // The database moves the first day on when it changes the frequency.
+    api.tables.policies[0].due_date = "2027-02-05";
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(api.requests.filter(({ method }) => method === "PATCH").map(({ body }) => body)).toEqual([{ frequency: "quarterly" }]);
+    expect(api.tables.policies[0].due_date).toBe("2027-02-05");
+  });
+
+  it("says in plain words that the policy was renewed already", async () => {
+    render(<PolicyForm client={client} insuranceTypes={[life]} start={{ ...renewalOf(policy), policy_number: "" }} />);
+    api.failure = { status: 409, body: '{"code":"23505","message":"duplicate key value violates unique constraint \\"idx_policies_renews\\""}' };
+    await userEvent.click(screen.getByRole("button", { name: "Create policy" }));
+    const problem = await screen.findByText(/renewed already/);
+    expect(problem).not.toHaveTextContent("idx_policies_renews");
+  });
+
   it("explains next to each field what is missing", async () => {
     render(<PolicyForm client={client} insuranceTypes={[life]} policy={policy} />);
     type("Premium (₹)", "");

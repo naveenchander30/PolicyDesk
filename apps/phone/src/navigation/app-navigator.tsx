@@ -3,6 +3,7 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { NavigationContainer, type Theme } from "@react-navigation/native";
 import { DARK } from "@policydesk/shared/tokens";
+import { NoticeProvider } from "@/components/notices";
 import TodayScreen from "@/features/dashboard/today-screen";
 import ClientListScreen from "@/features/clients/client-list-screen";
 import ClientDetailScreen from "@/features/clients/client-detail-screen";
@@ -79,13 +80,15 @@ export default function AppNavigator() {
   };
 
   return (
-    <NavigationContainer theme={theme}>
-      <Tab.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
-        <Tab.Screen name="Today" component={TodayTab} />
-        <Tab.Screen name="Clients" component={ClientsTab} />
-        <Tab.Screen name="Policies" component={PoliciesTab} />
-        <Tab.Screen name="Payments" component={PaymentsTab} />
-      </Tab.Navigator>
-    </NavigationContainer>
+    <NoticeProvider>
+      <NavigationContainer theme={theme}>
+        <Tab.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
+          <Tab.Screen name="Today" component={TodayTab} />
+          <Tab.Screen name="Clients" component={ClientsTab} />
+          <Tab.Screen name="Policies" component={PoliciesTab} />
+          <Tab.Screen name="Payments" component={PaymentsTab} />
+        </Tab.Navigator>
+      </NavigationContainer>
+    </NoticeProvider>
   );
 }

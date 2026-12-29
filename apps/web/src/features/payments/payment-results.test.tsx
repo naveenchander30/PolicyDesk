@@ -65,6 +65,13 @@ describe("PaymentResults", () => {
     expect(screen.getAllByRole("button", { name: "Mark paid" })).toHaveLength(5);
   });
 
+  it("shows for paid payments what was received", async () => {
+    fakeDataApi({ payments: [payment(1, "Less", { status: "paid", paid_on: "2026-12-20", amount_paid: 14950 }), payment(2, "No amount", { status: "paid", paid_on: "2026-12-19", amount_paid: null })] });
+    await show("paid");
+    expect(screen.getByText("₹14,950")).toBeInTheDocument();
+    expect(screen.getByText("₹15,000")).toBeInTheDocument();
+  });
+
   it("lists only what is late as overdue", async () => {
     fakeDataApi({ payments: book });
     await show("overdue");

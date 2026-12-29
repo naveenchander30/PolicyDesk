@@ -5,7 +5,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { startChatApp } from "@/test/chat-app";
 import { addMissedInstalments, ensureInstalments, previewInstalments, startInstalmentsOfImport } from "./instalments";
-import { closeRenewal, fetchOpenRenewals, renewalOf, reopenRenewal } from "./renewals";
+import { closeRenewal, fetchOpenRenewals, renewalOf } from "./renewals";
 
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => app.session }));
 const app = await startChatApp();
@@ -107,11 +107,11 @@ describe("renewals", () => {
     expect(others).toEqual([]);
     expect(open).toMatchObject({ policy_id: old.id, client_name: "Asha", insurance_type: "Motor", expires_on: "2027-01-31" });
 
-    await closeRenewal(app.session, open);
+    expect(await closeRenewal(app.session, open, true)).toBe(true);
     expect(await fetchOpenRenewals(app.session, { today: TODAY })).toEqual([]);
-    await reopenRenewal(app.session, open);
+    expect(await closeRenewal(app.session, open, false)).toBe(true);
     expect(await fetchOpenRenewals(app.session, { today: TODAY })).toEqual([open]);
-    await expect(closeRenewal(app.session, { ...open, expires_on: "2027-01-30" })).rejects.toThrow("changed in the meantime");
+    expect(await closeRenewal(app.session, { ...open, expires_on: "2027-01-30" }, true)).toBe(false);
 
     const next = renewalOf(old);
     expect(next).toMatchObject({ starts_on: "2027-02-01", due_date: "2027-02-01", expires_on: null, policy_number: null, renews_policy_id: old.id });

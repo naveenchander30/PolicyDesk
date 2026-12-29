@@ -14,8 +14,10 @@ import { errorMessage } from "@policydesk/shared/errors";
 import { usualGraceDays } from "@policydesk/shared/grace";
 import { AMOUNT_HELP, parseRupees } from "@policydesk/shared/money";
 import { checkPolicy } from "@policydesk/shared/policy-check";
+import { type ChangedMeanwhile, POLICY_RULES, RecordSaver, type SavedPolicy } from "@policydesk/shared/safe-save";
 import { TEXTS } from "@policydesk/shared/texts";
 import { newId } from "@/lib/new-id";
+import { recordStore } from "@/lib/record-store";
 import { fetchClients } from "@/features/clients/client.queries";
 import { Client } from "@/features/clients/client.types";
 import { fetchInsuranceTypes } from "@/features/insurance-types/insurance-type.queries";
@@ -24,7 +26,7 @@ import { useAppRoute } from "@/navigation/routes";
 import { commissionChangesInWords, previewCommission } from "./commission-preview";
 import { addMissedInstalments, previewInstalments } from "./instalments";
 import { policyLabel } from "./policy-label";
-import { createPolicy, fetchPolicy, updatePolicy } from "./policy.queries";
+import { createPolicy, fetchPolicy } from "./policy.queries";
 import type { PolicyInput, PolicyWithDetails } from "./policy.types";
 import { lateInstalmentsWarning, missedInWords, previewInWords } from "./policy-words";
 import { renewalOf } from "./renewals";
@@ -73,23 +75,28 @@ const FREQUENCIES = [
   ...Object.entries(TEXTS.frequency).map(([id, label]) => ({ id, label })),
 ];
 
+/** What the fields show for a policy. */
+const factsFrom = (from: Partial<SavedPolicy>) => ({
+  client_id: from.client_id ?? "",
+  insurance_type_id: from.insurance_type_id ?? "",
+  policy_number: from.policy_number ?? "",
+  premium: from.premium_amount?.toString() ?? "",
+  frequency: from.frequency ?? "",
+  due_date: from.due_date ?? "",
+  starts_on: from.starts_on ?? "",
+  signed_on: from.signed_on ?? "",
+  expires_on: from.expires_on ?? "",
+  last_premium_on: from.last_premium_on ?? "",
+  grace_days: from.grace_days?.toString() ?? "",
+});
+
 function PolicyForm({ clients, types, policy, renewed, forClientId }: Props) {
   const [newPolicyId] = useState(newId);
   const [renewal] = useState(() => renewed && renewalOf(renewed));
+  // The screen reads the policy again whenever the agent comes back to it. The form stays at what it was opened with.
+  const [saver] = useState(() => policy && new RecordSaver<SavedPolicy>(policy, POLICY_RULES));
   const start = policy ?? renewal;
-  const [facts, setFacts] = useState({
-    client_id: start?.client_id ?? forClientId ?? "",
-    insurance_type_id: start?.insurance_type_id ?? "",
-    policy_number: start?.policy_number ?? "",
-    premium: start?.premium_amount?.toString() ?? "",
-    frequency: start?.frequency ?? "",
-    due_date: start?.due_date ?? "",
-    starts_on: start?.starts_on ?? "",
-    signed_on: start?.signed_on ?? "",
-    expires_on: start?.expires_on ?? "",
-    last_premium_on: start?.last_premium_on ?? "",
-    grace_days: start?.grace_days?.toString() ?? "",
-  });
+  const [facts, setFacts] = useState(() => factsFrom(start ?? { client_id: forClientId }));
   const [isAutomatic, setIsAutomatic] = useState(start?.auto_instalments ?? false);
   const [isActive, setIsActive] = useState(start?.status !== "inactive");
   const [addsMissed, setAddsMissed] = useState(false);
@@ -127,8 +134,8 @@ function PolicyForm({ clients, types, policy, renewed, forClientId }: Props) {
   async function save(signal: AbortSignal) {
     const found = problem();
     if (found) throw new Error(found);
-    await (policy
-      ? updatePolicy(policy.id, input, signal)
+    await (policy && saver
+      ? saver.save(recordStore("policies", policy.id, signal), input)
       : createPolicy(newPolicyId, { ...renewal, ...input }, signal));
     // Not only while the preview is there: it may just be asked again. Where nothing was missed, this adds nothing.
     if (policy && addsMissed) {
@@ -136,6 +143,17 @@ function PolicyForm({ clients, types, policy, renewed, forClientId }: Props) {
         throw new Error(`The policy is saved, but the payments from the pause were not added. ${errorMessage(error)}`);
       });
     }
+  }
+
+  /** Brings what was changed elsewhere into the form. Everything else that was typed stays. */
+  function loadChange(change: ChangedMeanwhile<SavedPolicy>) {
+    const { now, fields } = change;
+    saver?.load(change);
+    const names: string[] = fields.map((field) => (field === "premium_amount" ? "premium" : field));
+    const changed = Object.entries(factsFrom(now)).filter(([name]) => names.includes(name));
+    setFacts((before) => ({ ...before, ...Object.fromEntries(changed) }));
+    if (fields.includes("auto_instalments")) setIsAutomatic(now.auto_instalments ?? false);
+    if (fields.includes("status")) setIsActive(now.status !== "inactive");
   }
 
   // Payments change only while the database creates them, or when it stops doing so.
@@ -160,7 +178,7 @@ function PolicyForm({ clients, types, policy, renewed, forClientId }: Props) {
   const usualDays = usualGraceDays(category, facts.frequency);
 
   return (
-    <Form saveLabel={policy ? "Save changes" : "Create policy"} onSave={save}>
+    <Form saveLabel={policy ? "Save changes" : "Create policy"} onSave={save} onLoad={loadChange}>
       {renewed ? (
         <Text color="dim">
           {`Follows ${policyLabel(renewed)}${renewed.expires_on ? `, until ${formatDate(renewed.expires_on)}` : ""}.`}

@@ -1,5 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react-native";
-import { FlatList, Linking } from "react-native";
+import { AppState, FlatList, Linking } from "react-native";
 import {
   answer, answerAfter, breakDown, neverAnswer, openApp, openTab, pass, press, repair, sent, sentWith, tables, type, useTestApp,
 } from "../test-app";
@@ -89,7 +89,7 @@ describe("clients", () => {
     await press("Save changes");
     expect(sentWith("PATCH")[0]).toMatchObject({
       params: { id: "eq.c1" },
-      body: { name: "Asha Patel", phone: "98765 43210", email: null, notes: null },
+      body: { email: null, notes: null },
     });
     expect(screen.getByText("No email")).toBeTruthy();
   });
@@ -227,12 +227,51 @@ describe("clients", () => {
     await press(/^Asha Patel/);
     await press("Phone: 98765 43210");
     await press("Call");
-    expect(openURL).toHaveBeenLastCalledWith("tel:9876543210");
+    expect(openURL).toHaveBeenLastCalledWith("tel:+919876543210");
 
     await press("Phone: 98765 43210");
     await press("Open WhatsApp");
     expect(openURL).toHaveBeenLastCalledWith("https://wa.me/919876543210");
     expect(screen.queryByText("Open WhatsApp")).toBeNull();
+  });
+
+  it.each([
+    ["98765\u201143210", "+919876543210"],
+    ["98765 \u2013 43210", "+919876543210"],
+    ["98765 43210 98111 22334", "9876543210"],
+    ["98765 43210 - 98111 22334", "9876543210"],
+    ["Office 2: 98765 43210", "9876543210"],
+  ])("calls one whole number for %s", async (phone, number) => {
+    tables.clients = [{ ...asha(), phone }];
+    const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    await openClients();
+    await press(/^Asha Patel/);
+    await press(/^Phone: /);
+    await press("Call");
+    expect(openURL).toHaveBeenLastCalledWith(`tel:${number}`);
+  });
+
+  it("keeps what was changed elsewhere while the form was open, also after coming back to the app", async () => {
+    tables.clients = [asha()];
+    const resume = jest.spyOn(AppState, "addEventListener");
+    await openClients();
+    await press("Asha Patel");
+    await press("Edit");
+    type("Name", "Asha P.");
+    type("Email", "new@example.test");
+    Object.assign(tables.clients[0], { name: "Asha Devi" });
+    resume.mock.calls.at(-1)![1]("active");
+    await pass(1);
+    expect(screen.getByLabelText("Name").props.value).toBe("Asha P.");
+    await press("Save changes");
+    expect(screen.getByText(/Nothing was saved, and what you typed is still here\. It says now: Client name: Asha Devi\./)).toBeTruthy();
+    expect(tables.clients[0]).toMatchObject({ name: "Asha Devi", email: asha().email });
+
+    await press("Load the changes");
+    expect(screen.getByLabelText("Name").props.value).toBe("Asha Devi");
+    expect(screen.getByLabelText("Email").props.value).toBe("new@example.test");
+    await press("Save changes");
+    expect(tables.clients[0]).toMatchObject({ name: "Asha Devi", email: "new@example.test" });
   });
 
   it("offers WhatsApp only for one complete number, and says when an app does not open", async () => {

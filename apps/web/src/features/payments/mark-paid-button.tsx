@@ -3,8 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { useToast } from "@/components/toast-context";
-import { ALREADY_PAID, errorMessage } from "@policydesk/shared/errors";
+import { dayInIndia } from "@policydesk/shared/dates";
+import { errorMessage } from "@policydesk/shared/errors";
 import { formatRupees } from "@policydesk/shared/money";
+import { whyNotMarked, whyNotUndone } from "@policydesk/shared/payment-changes";
+import { wasRefused } from "@policydesk/shared/safe-save";
 import { markPaymentPaid, undoMarkPaid } from "./payment.queries";
 import { Payment } from "./payment.types";
 
@@ -36,20 +39,19 @@ export function MarkPaidButton({ payment, clientName, isQuiet, describedBy, onSt
   function handleMarkPaid() {
     onStart?.();
     startSaving(async () => {
+      const paidOn = dayInIndia();
       try {
-        const paidOn = await markPaymentPaid(payment);
-        if (paidOn) {
+        const outcome = await markPaymentPaid(payment, paidOn);
+        if (outcome.state === "saved") {
           onPaid?.();
           addToast(`Marked ${what} as paid.`, "success", { label: "Undo", onClick: () => handleUndo(paidOn) });
         } else {
-          addToast(ALREADY_PAID, "info");
+          addToast(whyNotMarked(outcome, payment), "info");
         }
         router.refresh();
       } catch (error) {
-        // Without an answer from the database it may have been saved all the same.
-        const refused = Boolean((error as { code?: string }).code);
         addToast(
-          refused
+          wasRefused(error)
             ? `Could not mark ${what} as paid. ${errorMessage(error)}`
             : `Not sure whether ${what} was marked as paid. ${errorMessage(error)} Pressing "Mark paid" again is safe.`,
           "error"
@@ -60,15 +62,18 @@ export function MarkPaidButton({ payment, clientName, isQuiet, describedBy, onSt
 
   async function handleUndo(paidOn: string) {
     try {
-      if (await undoMarkPaid(payment, paidOn)) {
+      const outcome = await undoMarkPaid(payment, paidOn);
+      // "already": the answer to an earlier try was lost.
+      if (outcome.state === "saved" || outcome.state === "already") {
         onUndone?.();
         addToast(`Undone. ${what} is unpaid again.`, "success");
       } else {
-        addToast("Not undone, because this payment was changed in the meantime.", "info");
+        addToast(whyNotUndone(outcome), "info");
       }
       router.refresh();
     } catch (error) {
-      addToast(`Could not undo. ${what} is still marked as paid. ${errorMessage(error)}`, "error", {
+      const text = wasRefused(error) ? `Could not undo. ${what} is still marked as paid.` : `Not sure whether ${what} is unpaid again.`;
+      addToast(`${text} ${errorMessage(error)}`, "error", {
         label: "Try again",
         onClick: () => handleUndo(paidOn)
       });

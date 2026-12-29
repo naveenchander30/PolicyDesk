@@ -63,7 +63,7 @@ export function ContactPanel({ talk, client, options }: ContactPanelProps) {
         <PermissionStatus clientId={client.id} permission={client.permission} />
       </section>
 
-      {talk.is_linked && <ClientChoice conversationId={talk.id} options={[]} canUnlink />}
+      {talk.is_linked && <ClientChoice conversationId={talk.id} options={[]} linkedTo={client.id} />}
     </>
   );
 }

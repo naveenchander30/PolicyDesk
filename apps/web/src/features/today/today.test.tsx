@@ -231,6 +231,7 @@ describe("Today", () => {
     const row = screen.getByRole("button", { name: /^Asha/ }).closest("li")!;
     within(row).getByRole("button", { name: "Mark paid" }).focus();
     await userEvent.keyboard("{Enter}");
+    await screen.findByText(/^Marked/);
     rerender(<ToastProvider>{await TodayPage()}</ToastProvider>);
 
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Late" }));

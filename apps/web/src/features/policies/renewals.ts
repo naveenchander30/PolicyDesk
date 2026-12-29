@@ -33,24 +33,23 @@ export async function fetchOpenRenewals(
   );
 }
 
-/** The client does not renew. This counts for this end date only, so a policy that is extended comes up again. */
-export async function closeRenewal(supabase: SupabaseClient, renewal: Pick<OpenRenewal, "policy_id" | "expires_on">): Promise<void> {
-  await setClosedFor(supabase, renewal, renewal.expires_on);
-}
-
-export async function reopenRenewal(supabase: SupabaseClient, renewal: Pick<OpenRenewal, "policy_id" | "expires_on">): Promise<void> {
-  await setClosedFor(supabase, renewal, null);
-}
-
-async function setClosedFor(supabase: SupabaseClient, renewal: Pick<OpenRenewal, "policy_id" | "expires_on">, day: string | null) {
+/**
+ * Notes that the client does not renew, or takes that back. It counts for this end date only, so a policy that is extended
+ * comes up again. Answers false when the policy has another end date by now or is gone: nothing was changed then.
+ */
+export async function closeRenewal(
+  supabase: SupabaseClient,
+  renewal: Pick<OpenRenewal, "policy_id" | "expires_on">,
+  isClosed: boolean
+): Promise<boolean> {
   const { data, error } = await supabase
     .from("policies")
-    .update({ renewal_closed_for: day })
+    .update({ renewal_closed_for: isClosed ? renewal.expires_on : null })
     .eq("id", renewal.policy_id)
     .eq("expires_on", renewal.expires_on)
     .select("id");
   if (error) throw error;
-  if (data.length === 0) throw new Error("This policy was changed in the meantime. Load the list again.");
+  return data.length > 0;
 }
 
 /** What a policy that follows `old` starts with. The agent checks it before it is saved. */

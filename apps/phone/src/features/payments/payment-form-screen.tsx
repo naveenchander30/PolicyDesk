@@ -5,8 +5,9 @@ import { DateField } from "@/components/date-field";
 import { Form } from "@/components/form";
 import { Loaded, useLoad } from "@/components/load";
 import { SwitchField } from "@/components/switch-field";
-import { dayInIndia, isDay } from "@policydesk/shared/dates";
+import { dayInIndia } from "@policydesk/shared/dates";
 import { AMOUNT_HELP, parseRupees } from "@policydesk/shared/money";
+import { checkPayment } from "@policydesk/shared/payment-correction";
 import { newId } from "@/lib/new-id";
 import { fetchPolicies } from "@/features/policies/policy.queries";
 import { policyDetail, policyLabel } from "@/features/policies/policy-label";
@@ -34,8 +35,14 @@ function PaymentForm({ policies, forPolicyId = "" }: { policies: PolicyWithDetai
     const amountDue = parseRupees(amount);
     if (!policyId) throw new Error("Choose a policy.");
     if (amountDue === null) throw new Error(AMOUNT_HELP);
-    if (!isDay(dueDate)) throw new Error("Enter a valid due date.");
-    if (alreadyPaid && !isDay(paidOn)) throw new Error("Enter a valid date for the payment.");
+    const checked = checkPayment({
+      amount_due: amountDue,
+      due_date: dueDate || null,
+      status: alreadyPaid ? "paid" : "pending",
+      amount_paid: alreadyPaid ? amountDue : 0,
+      paid_on: alreadyPaid ? paidOn || null : null,
+    });
+    if ("problems" in checked) throw new Error(Object.values(checked.problems)[0]);
 
     const input: PaymentInput = {
       policy_id: policyId,

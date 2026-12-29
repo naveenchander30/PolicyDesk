@@ -41,4 +41,10 @@ describe("errorMessage", () => {
     expect(errorMessage(undefined)).toBe("Something went wrong. Please try again.");
     expect(errorMessage({})).toBe("Something went wrong. Please try again.");
   });
+
+  it("never shows the database's own words about a record that is there already", () => {
+    const error = (index: string) => ({ code: "23505", message: `duplicate key value violates unique constraint "${index}"` });
+    expect(errorMessage(error("idx_policies_renews"))).toBe("This policy was renewed already. Open it to see the policy that follows.");
+    expect(errorMessage(error("idx_insurers_name"))).toBe("There is already a record like this. Load the page again to see it.");
+  });
 });

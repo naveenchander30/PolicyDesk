@@ -26,7 +26,7 @@ import type { PolicyWithPayments } from "./policy.types";
 export default function PolicyDetailScreen() {
   const { id } = useAppRoute<"PolicyDetail">().params;
   const load = useLoad(useCallback((signal: AbortSignal) => fetchPolicy(id, signal), [id]));
-  const changes = usePaymentChanges(load.reload);
+  const changes = usePaymentChanges();
   const [edited, setEdited] = useState<Payment | null>(null);
 
   return (
@@ -62,7 +62,6 @@ export default function PolicyDetailScreen() {
           onClose={() => setEdited(null)}
         />
       ) : null}
-      {changes.notice}
     </View>
   );
 }

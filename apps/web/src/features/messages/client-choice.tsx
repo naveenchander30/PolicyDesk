@@ -6,10 +6,15 @@ import { errorMessage } from "@policydesk/shared/errors";
 import { linkClient } from "./message.queries";
 import type { ClientOption } from "./message.types";
 
-type ClientChoiceProps = { conversationId: string; options: ClientOption[]; canUnlink?: boolean };
+type ClientChoiceProps = {
+  conversationId: string;
+  options: ClientOption[];
+  /** The client it is linked to by hand, which can be undone. */
+  linkedTo?: string;
+};
 
 /** Links a conversation to a client the agent chooses, or undoes that. */
-export function ClientChoice({ conversationId, options, canUnlink }: ClientChoiceProps) {
+export function ClientChoice({ conversationId, options, linkedTo }: ClientChoiceProps) {
   const router = useRouter();
   const [isSaving, startSaving] = useTransition();
   const [chosen, setChosen] = useState("");
@@ -19,7 +24,7 @@ export function ClientChoice({ conversationId, options, canUnlink }: ClientChoic
     startSaving(async () => {
       setError(null);
       try {
-        await linkClient(conversationId, clientId);
+        await linkClient(conversationId, clientId, linkedTo ?? null);
         router.refresh();
       } catch (error) {
         setError(errorMessage(error));
@@ -47,7 +52,7 @@ export function ClientChoice({ conversationId, options, canUnlink }: ClientChoic
           </div>
         </form>
       )}
-      {canUnlink && (
+      {linkedTo && (
         <button type="button" className="quiet-button" onClick={() => link(null)} disabled={isSaving}>
           Undo this link
         </button>

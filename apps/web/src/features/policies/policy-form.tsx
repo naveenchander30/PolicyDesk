@@ -8,19 +8,22 @@ import { errorMessage } from "@policydesk/shared/errors";
 import { usualGraceDays } from "@policydesk/shared/grace";
 import { AMOUNT_HELP, parseRupees } from "@policydesk/shared/money";
 import { checkPolicy, type PolicyProblems } from "@policydesk/shared/policy-check";
+import { type ChangedMeanwhile, POLICY_RULES, RecordSaver, type SavedPolicy } from "@policydesk/shared/safe-save";
 import { TEXTS } from "@policydesk/shared/texts";
 import { AmountField } from "@/components/amount-field";
 import { Field } from "@/components/field";
-import { type Insurer, previewCommission } from "@/features/commission/commission";
+import { SaveProblem } from "@/components/save-problem";
+import { fetchInsurers, type Insurer, previewCommission } from "@/features/commission/commission";
 import { commissionChangesInWords } from "@/features/commission/commission-words";
 import { InsuranceType } from "@/features/insurance-types/insurance-type.types";
 import { insertOnce } from "@/lib/insert-once";
 import { newId } from "@/lib/new-id";
+import { recordStore } from "@/lib/record-store";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { missedInWords, previewInWords } from "./instalment-words";
 import { addMissedInstalments, previewInstalments } from "./instalments";
 import { type InsurerChoice, InsurerField } from "./insurer-field";
-import { createPolicyFromBrowser, updatePolicyFromBrowser } from "./policy.queries";
+import { createPolicyFromBrowser } from "./policy.queries";
 import { Policy, PolicyInput } from "./policy.types";
 import { usePolicyPreview } from "./use-policy-preview";
 
@@ -32,35 +35,42 @@ export interface PolicyFormProps {
   policy?: Policy;
   /** What a new policy starts with, when it follows another one. */
   start?: PolicyInput;
+  /** The agent came to have the payments created. */
+  startsAutomatic?: boolean;
 }
 
 type Problems = PolicyProblems & { insurance_type_id?: string; grace_days?: string; insurer?: string };
 
 const NEW: Partial<PolicyInput> = { frequency: "monthly" };
 
-export function PolicyForm({ client, insuranceTypes, insurers = [], policy, start }: PolicyFormProps) {
+/** A policy as the form shows it. */
+const factsFrom = (from: Partial<PolicyInput>) => ({
+  insurance_type_id: from.insurance_type_id ?? "",
+  policy_number: from.policy_number ?? "",
+  vehicle_number: from.vehicle_number ?? "",
+  premium: from.premium_amount?.toString() ?? "",
+  due_date: from.due_date ?? "",
+  frequency: from.frequency ?? "",
+  starts_on: from.starts_on ?? "",
+  expires_on: from.expires_on ?? "",
+  last_premium_on: from.last_premium_on ?? "",
+  grace_days: from.grace_days?.toString() ?? "",
+  status: from.status ?? "active"
+});
+
+export function PolicyForm({ client, insuranceTypes, insurers = [], policy, start, startsAutomatic }: PolicyFormProps) {
   const router = useRouter();
   const initial: Partial<PolicyInput> = policy ?? start ?? NEW;
   const [newPolicyId] = useState(newId);
-  const [newInsurerId] = useState(newId);
-  const [facts, setFacts] = useState({
-    insurance_type_id: initial.insurance_type_id ?? "",
-    policy_number: initial.policy_number ?? "",
-    vehicle_number: initial.vehicle_number ?? "",
-    premium: initial.premium_amount?.toString() ?? "",
-    due_date: initial.due_date ?? "",
-    frequency: initial.frequency ?? "",
-    starts_on: initial.starts_on ?? "",
-    expires_on: initial.expires_on ?? "",
-    last_premium_on: initial.last_premium_on ?? "",
-    grace_days: initial.grace_days?.toString() ?? "",
-    status: initial.status ?? "active"
-  });
-  const [isAutomatic, setIsAutomatic] = useState(initial.auto_instalments ?? false);
+  // One id for each name, because a name can be corrected after a try whose answer was lost.
+  const [insurerIds] = useState(() => new Map<string, string>());
+  const [saver] = useState(() => policy && new RecordSaver<SavedPolicy>(policy, POLICY_RULES));
+  const [facts, setFacts] = useState(() => factsFrom(initial));
+  const [isAutomatic, setIsAutomatic] = useState(startsAutomatic || (initial.auto_instalments ?? false));
   const [insurer, setInsurer] = useState<InsurerChoice>({ id: initial.insurer_id ?? "" });
   const [addsMissed, setAddsMissed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [problems, setProblems] = useState<Problems>({});
 
   const backTo = policy ? `/policies/${policy.id}` : `/clients/${client.id}`;
@@ -125,8 +135,33 @@ export function PolicyForm({ client, insuranceTypes, insurers = [], policy, star
     const name = insurer.name.trim();
     const known = insurers.find((other) => other.name.toLowerCase() === name.toLowerCase());
     if (known) return known.id;
-    await insertOnce("insurers", { id: newInsurerId, name });
-    return newInsurerId;
+    const id = insurerIds.get(name.toLowerCase()) ?? newId();
+    insurerIds.set(name.toLowerCase(), id);
+    try {
+      await insertOnce("insurers", { id, name });
+      return id;
+    } catch (reason) {
+      // Added on another device since this page was loaded.
+      const now = (reason as { code?: string }).code === "23505" ? await fetchInsurers(createBrowserSupabaseClient()) : [];
+      const same = now.find((other) => other.name.toLowerCase() === name.toLowerCase());
+      if (!same) throw reason;
+      return same.id;
+    }
+  }
+
+  /** Brings what was changed elsewhere into the form. Everything else that was typed stays. */
+  function loadChange(change: ChangedMeanwhile<SavedPolicy>) {
+    const { now, fields } = change;
+    saver?.load(change);
+    const facts = factsFrom(now);
+    const names = fields.map((field) => (field === "premium_amount" ? "premium" : field));
+    setFacts((before) => ({ ...before, ...Object.fromEntries(Object.entries(facts).filter(([name]) => names.includes(name as never))) }));
+    if (fields.includes("auto_instalments")) setIsAutomatic(now.auto_instalments ?? false);
+    if (fields.includes("insurer_id")) setInsurer({ id: now.insurer_id ?? "" });
+    setProblems({});
+    setError(null);
+    // The other device may have added the insurer or the type as well.
+    router.refresh();
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -139,8 +174,8 @@ export function PolicyForm({ client, insuranceTypes, insurers = [], policy, star
     setIsSaving(true);
     try {
       const saved = { ...input, insurer_id: await saveInsurer() };
-      await (policy
-        ? updatePolicyFromBrowser(policy.id, saved)
+      await (policy && saver
+        ? saver.save(recordStore("policies", { id: policy.id }), saved)
         : createPolicyFromBrowser(newPolicyId, {
             ...saved, client_id: client.id, ...(start?.renews_policy_id && { renews_policy_id: start.renews_policy_id })
           }));
@@ -152,7 +187,7 @@ export function PolicyForm({ client, insuranceTypes, insurers = [], policy, star
       router.push(backTo);
       router.refresh();
     } catch (err) {
-      setError(errorMessage(err));
+      setError(err);
       setIsSaving(false);
     }
   }
@@ -184,7 +219,7 @@ export function PolicyForm({ client, insuranceTypes, insurers = [], policy, star
         </p>
       )}
 
-      {error && <p className="field-error" role="alert">{error}</p>}
+      <SaveProblem error={error} onLoad={loadChange} />
 
       <Field label="Insurance type" error={problems.insurance_type_id}>
         {(ids) => (

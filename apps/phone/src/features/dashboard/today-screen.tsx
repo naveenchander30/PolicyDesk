@@ -33,7 +33,7 @@ const TITLES: Record<Group["key"], string> = { late: "Late", week: "This week", 
 export default function TodayScreen() {
   const load = useLoad(fetchToday);
   const instalments = useNewInstalments({ isLoading: load.loading, reload: load.reload });
-  const marking = usePaymentChanges(load.reload);
+  const marking = usePaymentChanges();
   const colors = useColors();
   const isFocused = useIsFocused();
   const { data } = load;
@@ -82,7 +82,6 @@ export default function TodayScreen() {
           <DueRow row={item} today={data!.today} isLate={section.key === "late"} marking={marking} />
         )}
       />
-      {marking.notice}
     </View>
   );
 }

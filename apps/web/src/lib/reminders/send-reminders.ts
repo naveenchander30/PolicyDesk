@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllRows } from "@/lib/database";
 import { errorMessage } from "@policydesk/shared/errors";
+import { amountOwed } from "@policydesk/shared/payment-status";
 import { conversationWith, deliver } from "@/lib/messages/send-message";
 import { type Access, noteFailure, noteProblem } from "@/lib/whatsapp/connection";
 import { fillIn, type Template } from "@/lib/whatsapp/template-text";
@@ -118,7 +119,7 @@ async function remind(
     const result = await deliver(supabase, access, draft, {
       // The list was made when the run began. The database looks once more whether
       // this client still wants and needs a reminder.
-      record: () => askDatabase("start_reminder", {
+      record: async () => (await saysTheTruth(supabase, payments)) && askDatabase("start_reminder", {
         p_message: { id: messageId, conversation_id: draft.conversationId, body: draft.body, template_name: template.name },
         p_logs: logs
       }),
@@ -145,6 +146,22 @@ async function remind(
   } catch (error) {
     return { clientName, reason: `Not sent, because it could not be recorded. ${errorMessage(error)}` };
   }
+}
+
+/** Whether the payments are still what the text says. One can be paid in part, or get another day, while a run goes on. */
+async function saysTheTruth(supabase: SupabaseClient, payments: ReminderPayment[]): Promise<boolean> {
+  const now = new Map<string, Pick<ReminderPayment, "due_date" | "status" | "amount_due" | "amount_paid">>();
+  // The ids are part of the address of the request, which cannot be endless.
+  for (let i = 0; i < payments.length; i += 100) {
+    const { data, error } = await supabase
+      .from("payments").select("id, status, due_date, amount_due, amount_paid").in("id", payments.slice(i, i + 100).map(({ id }) => id));
+    if (error) throw error;
+    data.forEach((row) => now.set(row.id, row));
+  }
+  return payments.every((seen) => {
+    const row = now.get(seen.id);
+    return row && row.due_date === seen.due_date && amountOwed(row) === amountOwed(seen);
+  });
 }
 
 function nextId(use: string, payment: ReminderPayment): string {

@@ -36,6 +36,7 @@ export function useWhatsAppConnection() {
     save: (form: Record<string, string>, onDone: () => void) =>
       run("saving", () => askServer<ConnectionCheck>("/api/settings/whatsapp", "POST", form), onDone),
     test: () => run("testing", () => askServer<ConnectionCheck>("/api/settings/whatsapp/test", "POST")),
-    disconnect: (onDone: () => void) => run("disconnecting", () => askServer("/api/settings/whatsapp", "DELETE"), onDone)
+    disconnect: (seen: string, onDone: () => void) =>
+      run("disconnecting", () => askServer("/api/settings/whatsapp", "DELETE", { seen }), onDone)
   };
 }

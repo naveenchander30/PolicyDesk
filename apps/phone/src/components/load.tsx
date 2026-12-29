@@ -8,6 +8,13 @@ import { Loading, LoadingLine } from "./loading";
 import { Problem } from "./problem";
 
 export type Load<T> = State<T> & { reload: () => Promise<void> };
+
+/** How to read each screen again that the agent has open now. */
+const openScreens = new Set<() => Promise<void>>();
+
+/** Brings what the agent is looking at up to date, which may be another screen than when something was saved. */
+export const reloadOpenScreens = async () => void (await Promise.all([...openScreens].map((reload) => reload())));
+
 type State<T> = { data?: T; error?: unknown; loading: boolean };
 
 /**
@@ -41,13 +48,17 @@ export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>): Load<T> {
   useFocusEffect(
     useCallback(() => {
       currentLoad.current = load;
+      openScreens.add(reload);
       reload();
 
       // The app may have been in the background for days: other payments are overdue by then.
       const appState = AppState.addEventListener("change", (state) => {
         if (state === "active") reload();
       });
-      return () => appState.remove();
+      return () => {
+        openScreens.delete(reload);
+        appState.remove();
+      };
     }, [load, reload]),
   );
 

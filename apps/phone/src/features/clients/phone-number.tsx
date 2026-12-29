@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
-import { whatsAppNumber } from "@policydesk/shared/phone";
+import { numberToCall, whatsAppNumber } from "@policydesk/shared/phone";
 import { Fact } from "@/components/fact";
 import { Problem } from "@/components/problem";
 import { Sheet, SheetRow } from "@/components/sheet";
@@ -13,7 +13,7 @@ export function PhoneNumber({ phone, client }: { phone: string; client: string }
   const [problem, setProblem] = useState("");
 
   // Agents also write "98765 43210 / 98111 22334" or "98765 43210 (son)". A call goes to the first number.
-  const toCall = phone.match(/\+?\d[\d\s().-]*/)?.[0].replace(/[^\d+]/g, "");
+  const toCall = numberToCall(phone);
   if (!toCall) return <Fact label="Phone" value={phone} />;
   const chat = whatsAppNumber(phone);
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AMOUNT_HELP } from "@policydesk/shared/money";
@@ -167,16 +167,47 @@ describe("forms", () => {
   });
 
   it.each([
-    ["client", <ClientForm key="c" client={client} />, "Save changes"],
-    ["insurance type", <InsuranceTypeForm key="t" type={motor} />, "Save changes"],
-    ["policy", <PolicyForm key="p" client={client} insuranceTypes={[motor]} policy={policy} />, "Save changes"]
-  ])("says why a %s was not saved and lets the agent try again", async (_name, form, button) => {
+    ["client", <ClientForm key="c" client={client} />, "Notes"],
+    ["insurance type", <InsuranceTypeForm key="t" type={motor} />, "Name"],
+    ["policy", <PolicyForm key="p" client={client} insuranceTypes={[motor]} policy={policy} />, "Policy number"]
+  ])("says why a %s was not saved and lets the agent try again", async (_name, form, field) => {
+    const button = "Save changes";
     api.failure = { status: 403, body: '{"code":"42501","message":"permission denied for table"}' };
     render(form);
+    type(field, "Other");
     await press(button);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("You do not have access to this record.");
     expect(screen.getByRole("button", { name: button })).toBeEnabled();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("keeps what another device has changed about a client, and loads it on request", async () => {
+    api.tables.clients = [{ ...client }];
+    render(<ClientForm client={client} />);
+    type("Name", "Asha Rao");
+    type("Email", "asha@example.test");
+    Object.assign(api.tables.clients[0], { name: "Asha Devi", notes: "Prefers calls" });
+    await press("Save changes");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was saved, and what you typed is still here. It says now: Client name: Asha Devi, Notes: Prefers calls.");
+    expect(screen.getByLabelText("Name")).toHaveValue("Asha Rao");
+    expect(api.tables.clients[0]).not.toHaveProperty("email");
+
+    await press("Load the changes");
+    expect(screen.getByLabelText("Name")).toHaveValue("Asha Devi");
+    expect(screen.getByLabelText("Notes")).toHaveValue("Prefers calls");
+    expect(screen.getByLabelText("Email")).toHaveValue("asha@example.test");
+    await press("Save changes");
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(api.tables.clients[0]).toMatchObject({ name: "Asha Devi", notes: "Prefers calls", email: "asha@example.test" });
+  });
+
+  it("does not rename an insurance type that got another name in the meantime", async () => {
+    api.tables.insurance_types = [{ ...motor, name: "Car" }];
+    render(<InsuranceTypeForm type={motor} />);
+    type("Name", "Motor vehicle");
+    await press("Save changes");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Name: Car");
+    expect(api.tables.insurance_types[0].name).toBe("Car");
   });
 });

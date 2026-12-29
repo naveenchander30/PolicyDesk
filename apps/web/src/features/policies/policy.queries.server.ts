@@ -1,7 +1,7 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchAllRows, fetchOne } from "@/lib/database";
 import { instalmentsReady } from "./instalments-ready.server";
-import { PolicyOfClient, PolicyWithDetails, PolicyWithHistory } from "./policy.types";
+import { Policy, PolicyOfClient, PolicyWithDetails, PolicyWithHistory } from "./policy.types";
 
 export async function fetchPoliciesByClient(clientId: string): Promise<PolicyWithHistory[]> {
   await instalmentsReady();
@@ -14,6 +14,12 @@ export async function fetchPoliciesByClient(clientId: string): Promise<PolicyWit
 
   if (error) throw error;
   return data || [];
+}
+
+/** The policy that follows this one, when it was renewed already. */
+export async function fetchFollower(id: string): Promise<Pick<Policy, "id" | "policy_number"> | null> {
+  const supabase = await createServerSupabaseClient();
+  return fetchOne(supabase.from("policies").select("id, policy_number").eq("renews_policy_id", id).maybeSingle());
 }
 
 export async function fetchAllPolicies(): Promise<PolicyWithDetails[]> {

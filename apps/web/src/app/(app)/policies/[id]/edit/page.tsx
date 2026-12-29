@@ -9,13 +9,15 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "Edit policy" };
 
 export default async function EditPolicyPage({
-  params
+  params,
+  searchParams
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ payments?: string | string[] }>;
 }) {
   const { id } = await params;
   const [policy, insuranceTypes, insurers] = await Promise.all([fetchPolicy(id), fetchInsuranceTypes(), fetchInsurers(await createServerSupabaseClient())]);
   if (!policy) notFound();
 
-  return <PolicyForm client={policy.clients} insuranceTypes={insuranceTypes} insurers={insurers} policy={policy} />;
+  return <PolicyForm client={policy.clients} insuranceTypes={insuranceTypes} insurers={insurers} policy={policy} startsAutomatic={(await searchParams).payments === "create"} />;
 }

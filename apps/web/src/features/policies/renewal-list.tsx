@@ -7,10 +7,11 @@ import { formatDate } from "@policydesk/shared/dates";
 import { errorMessage } from "@policydesk/shared/errors";
 import { formatRupees } from "@policydesk/shared/money";
 import { renewalText } from "@policydesk/shared/renewal";
+import { wasRefused } from "@policydesk/shared/safe-save";
 import { useToast } from "@/components/toast-context";
 import { OwnMessageButton } from "@/features/messages/own-message-button";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
-import { closeRenewal, type OpenRenewal, reopenRenewal } from "./renewals";
+import { closeRenewal, type OpenRenewal } from "./renewals";
 
 /** Policies that end soon or ended lately, with the three things that can happen to each. */
 export function RenewalList({ renewals, today }: { renewals: OpenRenewal[]; today: string }) {
@@ -46,25 +47,25 @@ function RenewalRow({ renewal, today }: { renewal: OpenRenewal; today: string })
   const hasEnded = expires_on < today;
   const when = `${hasEnded ? "Ended" : expires_on === today ? "Ends today," : "Ends"} ${formatDate(expires_on)}`;
 
-  async function run(work: typeof closeRenewal, done: () => void) {
+  /** Closing and reopening can both be repeated without harm. */
+  async function setClosed(isClosed: boolean): Promise<void> {
     setIsBusy(true);
+    const undo = { label: "Undo", onClick: () => setClosed(false) };
     try {
-      await work(createBrowserSupabaseClient(), renewal);
-      done();
+      if (!(await closeRenewal(createBrowserSupabaseClient(), renewal, isClosed))) {
+        addToast(`${what} of ${client_name} was changed or deleted in the meantime. Nothing was saved.`, "info");
+      } else if (isClosed) addToast(`${client_name} does not renew ${what}.`, "success", undo);
+      else addToast(`${what} of ${client_name} is on the list again.`, "success");
     } catch (error) {
-      addToast(errorMessage(error), "error");
+      const again = { label: "Try again", onClick: () => setClosed(isClosed) };
+      const text = wasRefused(error)
+        ? `Could not change ${what} of ${client_name}.`
+        : `Not sure whether ${what} of ${client_name} ${isClosed ? "left the list" : "is on the list again"}.`;
+      addToast(`${text} ${errorMessage(error)}`, "error", again);
     }
     setIsBusy(false);
     router.refresh();
   }
-
-  const close = () =>
-    run(closeRenewal, () =>
-      addToast(`${client_name} does not renew ${what}.`, "success", {
-        label: "Undo",
-        onClick: () => run(reopenRenewal, () => addToast(`${what} of ${client_name} is on the list again.`, "success"))
-      })
-    );
 
   return (
     <tr>
@@ -79,7 +80,7 @@ function RenewalRow({ renewal, today }: { renewal: OpenRenewal; today: string })
       <td className="actions">
         <Link href={`/policies/${policy_id}/renew`} aria-label={`Renew ${what} of ${client_name}`}>Renew</Link>
         <OwnMessageButton client={{ id: client_id, name: client_name, phone: client_phone }} payments={[]} text={renewalText(renewal, today)} isShort />
-        <button className="quiet-button" onClick={close} disabled={isBusy} aria-label={`${client_name} does not renew ${what}`}>Not renewing</button>
+        <button className="quiet-button" onClick={() => setClosed(true)} disabled={isBusy} aria-label={`${client_name} does not renew ${what}`}>Not renewing</button>
       </td>
     </tr>
   );

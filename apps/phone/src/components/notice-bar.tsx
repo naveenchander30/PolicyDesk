@@ -15,10 +15,12 @@ type Props = {
   /** Waits while something covers it, so that Undo can be used for the full time afterwards. */
   isCovered: boolean;
   onClose: () => void;
+  /** The height of the tabs below it. */
+  bottom: number;
 };
 
 /** Says how it went, above the tabs, with Undo when there is something to undo. */
-export function NoticeBar({ text, undo, retry, isCovered, onClose }: Props) {
+export function NoticeBar({ text, undo, retry, isCovered, onClose, bottom }: Props) {
   const colors = useColors();
 
   useEffect(() => {
@@ -32,7 +34,7 @@ export function NoticeBar({ text, undo, retry, isCovered, onClose }: Props) {
   }, [text, isCovered, onClose]);
 
   return (
-    <View accessibilityLiveRegion="polite" style={[styles.bar, { backgroundColor: colors.text }]}>
+    <View accessibilityLiveRegion="polite" style={[styles.bar, { backgroundColor: colors.text, bottom }]}>
       <Text variant="strong" color="ground" style={styles.text}>{text}</Text>
       {undo ? <Button title="Undo" onPress={undo} on="bar" /> : null}
       {retry ? <Button title="Try again" onPress={retry} on="bar" /> : null}
@@ -47,7 +49,6 @@ const styles = StyleSheet.create({
   bar: {
     ...COLUMN,
     position: "absolute",
-    bottom: 0,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,

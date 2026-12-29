@@ -47,8 +47,8 @@ let lost: string[];
 export const sentWith = (method: string) => sent.filter((request) => request.method === method);
 
 /** Makes requests such as "GET payments" fail until `repair` is called. */
-export function breakDown(on: string, message = "The database is being repaired.") {
-  failures.push({ on, status: 500, body: { code: "XX000", message } });
+export function breakDown(on: string, message = "The database is being repaired.", code = "XX000") {
+  failures.push({ on, status: 500, body: { code, message } });
 }
 
 /** Makes requests such as "POST payments" reach the server, but not its answer, until `repair` is called. */

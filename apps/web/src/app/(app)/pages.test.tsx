@@ -10,6 +10,7 @@ import NewPolicyPage from "./clients/[id]/policies/new/page";
 import EditInsuranceTypePage from "./insurance-types/[id]/edit/page";
 import EditPolicyPage from "./policies/[id]/edit/page";
 import PolicyPage from "./policies/[id]/page";
+import RenewPolicyPage from "./policies/[id]/renew/page";
 import NewPaymentPage from "./policies/[id]/payments/new/page";
 
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
@@ -56,7 +57,7 @@ const book = () => ({
   channel_connections: [] as Record<string, unknown>[]
 });
 
-const of = (id: string) => ({ params: Promise.resolve({ id }) });
+const of = (id: string, query: { payments?: string } = {}) => ({ params: Promise.resolve({ id }), searchParams: Promise.resolve(query) });
 const show = (page: React.ReactNode) => render(<ToastProvider>{page}</ToastProvider>);
 
 describe("pages", () => {
@@ -83,6 +84,18 @@ describe("pages", () => {
       fakeDataApi(book()).failure = { status: 500, body: JSON.stringify(failure) };
       await expect(Page(of(uuid(1)))).rejects.toMatchObject(failure);
     });
+  });
+
+  it("does not offer to renew a policy that is renewed already, and leads to the next one", async () => {
+    const old = { ...motor, expires_on: "2026-12-31", renews_policy_id: null };
+    fakeDataApi({ ...book(), policies: [old, { ...motor, id: uuid(11), policy_number: "POL-2", renews_policy_id: motor.id }] });
+    show(await PolicyPage(of(motor.id)));
+    expect(screen.queryByRole("link", { name: /^Renew$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Renewed: see POL-2" })).toHaveAttribute("href", `/policies/${uuid(11)}`);
+
+    show(await RenewPolicyPage(of(motor.id)));
+    expect(screen.getByText(/POL-1 was renewed already/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create policy" })).not.toBeInTheDocument();
   });
 
   it("shows on a client's page what is owed, and never a payment that is marked as paid", async () => {

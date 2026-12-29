@@ -36,14 +36,3 @@ export async function fetchPolicy(id: string, signal: AbortSignal): Promise<Poli
 export function createPolicy(id: string, input: PolicyInput, signal: AbortSignal): Promise<void> {
   return insertOnce("policies", { id, ...input }, signal);
 }
-
-export async function updatePolicy(id: string, input: PolicyInput, signal: AbortSignal): Promise<void> {
-  const { data, error } = await supabase
-    .from("policies")
-    .update(input)
-    .eq("id", id)
-    .select("id")
-    .abortSignal(signal);
-  if (error) throw error;
-  if (data.length === 0) throw new Error(MISSING);
-}

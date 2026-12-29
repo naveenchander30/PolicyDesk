@@ -276,6 +276,24 @@ describe("sending reminders", () => {
     expect(await logs()).toHaveLength(1004);
   });
 
+  it("does not send an amount that was paid in part, or a day that was changed, after the run began", async () => {
+    for (const change of ["amount_paid = 500", "due_date = due_date - 1"]) {
+      const [payment] = await payments("ravi");
+      // The payments have been read by the time it looks for the conversation.
+      app.database = (request) => {
+        if (request.url.includes("/conversations")) {
+          app.database = null;
+          app.asA(`update payments set ${change} where id = $1`, [payment]);
+        }
+        return undefined;
+      };
+      expect(await press("ravi")).toEqual({ sent: 0, failed: [], skipped: 1 });
+    }
+    expect(reached).toEqual([]);
+    expect(await press("ravi")).toMatchObject({ sent: 1 });
+    expect(reached[0].values[1]).toContain("11,500");
+  });
+
   it("skips clients who said stop or were never asked", async () => {
     await app.asA("insert into message_permissions (client_id, allowed, source) values ($1, false, 'phone_call')", [ids.asha]);
     await app.admin("delete from message_permissions where client_id = $1", [ids.ravi]);

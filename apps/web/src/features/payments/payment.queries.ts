@@ -1,6 +1,9 @@
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { changePayment, factsOf, paidFacts, type PaymentOutcome } from "@policydesk/shared/payment-changes";
+import type { PaymentFacts } from "@policydesk/shared/payment-correction";
 import { dayInIndia } from "@policydesk/shared/dates";
 import { insertOnce } from "@/lib/insert-once";
+import { recordStore } from "@/lib/record-store";
 import { Payment, PaymentInput } from "./payment.types";
 
 /** `id` belongs to the form, so that saving it twice adds one payment. */
@@ -8,40 +11,17 @@ export function createPaymentFromBrowser(id: string, input: PaymentInput): Promi
   return insertOnce("payments", { id, ...input });
 }
 
-/**
- * Returns the date it recorded, or null when the payment was already marked as
- * paid, for example on the phone. Nothing is changed then.
- */
-export async function markPaymentPaid({ id, amount_due }: Payment): Promise<string | null> {
-  const paidOn = dayInIndia();
-  const supabase = createBrowserSupabaseClient();
-  const { data, error } = await supabase
-    .from("payments")
-    .update({ status: "paid", amount_paid: amount_due, paid_on: paidOn })
-    .eq("id", id)
-    .eq("status", "pending")
-    .select("id");
+const PAID_WITH = ["status", "amount_paid", "paid_on"] as const;
+const paidPart = (facts: PaymentFacts) => Object.fromEntries(PAID_WITH.map((fact) => [fact, facts[fact]])) as Partial<PaymentFacts>;
 
-  if (error) throw error;
-  return data.length > 0 ? paidOn : null;
+/** Changes whether a payment is paid, but only while everything else about it is as the agent saw it, too. */
+function setPaid(id: string, seen: PaymentFacts, wanted: PaymentFacts): Promise<PaymentOutcome> {
+  const store = recordStore<PaymentFacts>("payments", { id }, createBrowserSupabaseClient());
+  return changePayment(wanted, { write: () => store.write(paidPart(wanted), seen), read: () => store.read() });
 }
 
-/**
- * Puts back what the payment said before it was marked as paid on `paidOn`.
- * Returns false when somebody has changed it since; their change is kept.
- */
-export async function undoMarkPaid(
-  { id, status, amount_due, amount_paid, paid_on }: Payment,
-  paidOn: string
-): Promise<boolean> {
-  const supabase = createBrowserSupabaseClient();
-  const { data, error } = await supabase
-    .from("payments")
-    .update({ status, amount_paid, paid_on })
-    .eq("id", id)
-    .match({ status: "paid", amount_paid: amount_due, paid_on: paidOn })
-    .select("id");
+/** Marks a payment as paid today, with the amount that the agent saw. */
+export const markPaymentPaid = (payment: Payment, today = dayInIndia()) => setPaid(payment.id, factsOf(payment), paidFacts(payment, today));
 
-  if (error) throw error;
-  return data.length > 0;
-}
+/** Puts back what the payment said before it was marked as paid on `paidOn`. A later change by somebody else is kept. */
+export const undoMarkPaid = (payment: Payment, paidOn: string) => setPaid(payment.id, paidFacts(payment, paidOn), factsOf(payment));

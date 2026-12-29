@@ -33,6 +33,8 @@ export function FamilySection({ client, families }: FamilySectionProps) {
       router.refresh();
     } catch (error) {
       addToast(errorMessage(error), "error");
+      // The page may be the reason: it can be older than what another device has saved.
+      router.refresh();
     }
     setIsBusy(false);
   }
@@ -65,7 +67,7 @@ export function FamilySection({ client, families }: FamilySectionProps) {
         <button
           className="button button-secondary"
           disabled={isBusy}
-          onClick={() => run((supabase) => moveToFamily(supabase, client.id, null), `${client.name} is not in the family ${family.name} any more.`)}
+          onClick={() => run((supabase) => moveToFamily(supabase, client.id, null, family.id), `${client.name} is not in the family ${family.name} any more.`)}
         >
           Leave the family
         </button>
@@ -84,7 +86,7 @@ export function FamilySection({ client, families }: FamilySectionProps) {
                   className="quiet-button"
                   disabled={isBusy}
                   aria-label={`Make ${member.name} the contact`}
-                  onClick={() => run((supabase) => chooseContact(supabase, family.id, member.id), `${member.name} is the contact now.`)}
+                  onClick={() => run((supabase) => chooseContact(supabase, family.id, member.id, family.contact_client_id), `${member.name} is the contact now.`)}
                 >
                   Make contact
                 </button>
@@ -115,7 +117,7 @@ function FamilyForm({ client, families, isBusy, onCancel, onSave }: FamilyFormPr
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (familyId) return onSave((supabase) => moveToFamily(supabase, client.id, familyId));
+    if (familyId) return onSave((supabase) => moveToFamily(supabase, client.id, familyId, null));
     if (!name.trim()) return setError("Enter a name for the family.");
     onSave((supabase) => startFamily(supabase, newFamilyId, name.trim(), client.id));
   }

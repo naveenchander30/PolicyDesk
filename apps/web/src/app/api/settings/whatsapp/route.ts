@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { asAgent, refuse } from "@/lib/auth/agent";
-import { connect } from "@/lib/whatsapp/connect";
+import { connect, CONNECTION_CHANGED } from "@/lib/whatsapp/connect";
+import { fetchConnection } from "@/lib/whatsapp/connection";
 
 export function POST(request: Request) {
   return asAgent(request, async ({ supabase }) => {
@@ -13,8 +14,11 @@ export function POST(request: Request) {
 /** Forgets the token and the app secret. Conversations stay. */
 export function DELETE(request: Request) {
   return asAgent(request, async ({ supabase }) => {
-    const { error } = await supabase.from("channel_connections").delete().eq("channel", "whatsapp");
+    const body = await request.json().catch(() => null);
+    if (typeof body?.seen !== "string") return refuse(400, "It is not clear which connection to remove.");
+    const { error } = await supabase.from("channel_connections").delete().eq("channel", "whatsapp").eq("external_id", body.seen);
     if (error) throw error;
+    if (await fetchConnection(supabase)) return refuse(409, CONNECTION_CHANGED);
     return new Response(null, { status: 204 });
   });
 }

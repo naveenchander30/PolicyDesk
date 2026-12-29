@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
-import { Field } from "@/components/field";
+import { type ChangedMeanwhile, type RecordRules, RecordSaver } from "@policydesk/shared/safe-save";
 import { TEXTS } from "@policydesk/shared/texts";
-import { errorMessage } from "@policydesk/shared/errors";
+import { Field } from "@/components/field";
+import { SaveProblem } from "@/components/save-problem";
 import { newId } from "@/lib/new-id";
-import { createInsuranceTypeFromBrowser, updateInsuranceTypeFromBrowser } from "./insurance-type.queries";
+import { recordStore } from "@/lib/record-store";
+import { createInsuranceTypeFromBrowser } from "./insurance-type.queries";
 import { InsuranceType } from "./insurance-type.types";
 
 export interface InsuranceTypeFormProps {
@@ -14,20 +16,39 @@ export interface InsuranceTypeFormProps {
   type?: InsuranceType;
 }
 
+type SavedType = Pick<InsuranceType, "name" | "category">;
+
+const RULES: RecordRules<SavedType> = {
+  what: "insurance type",
+  fields: {
+    name: { label: "Name", show: String },
+    category: { label: "Kind", show: (category: keyof typeof TEXTS.category) => TEXTS.category[category] ?? category }
+  }
+};
+
 export function InsuranceTypeForm({ type }: InsuranceTypeFormProps) {
   const router = useRouter();
   const [newTypeId] = useState(newId);
+  const [saver] = useState(() => type && new RecordSaver<SavedType>(type, RULES));
   const [name, setName] = useState(type?.name || "");
   const [category, setCategory] = useState(type?.category || "");
   const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  /** Brings what was changed elsewhere into the form. Everything else that was typed stays. */
+  function loadChange(change: ChangedMeanwhile<SavedType>) {
+    saver?.load(change);
+    if (change.fields.includes("name")) setName(change.now.name);
+    if (change.fields.includes("category")) setCategory(change.now.category ?? "");
+    setError(null);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
 
     if (!name.trim()) {
-      setError("Name is required.");
+      setError(new Error("Name is required."));
       return;
     }
 
@@ -35,11 +56,11 @@ export function InsuranceTypeForm({ type }: InsuranceTypeFormProps) {
 
     setIsSaving(true);
     try {
-      await (type ? updateInsuranceTypeFromBrowser(type.id, input) : createInsuranceTypeFromBrowser(newTypeId, input));
+      await (type && saver ? saver.save(recordStore("insurance_types", { id: type.id }), input) : createInsuranceTypeFromBrowser(newTypeId, input));
       router.push("/insurance-types");
       router.refresh();
     } catch (err) {
-      setError(errorMessage(err));
+      setError(err);
       setIsSaving(false);
     }
   }
@@ -48,7 +69,7 @@ export function InsuranceTypeForm({ type }: InsuranceTypeFormProps) {
     <form method="post" onSubmit={handleSubmit} noValidate>
       <h1>{type ? `Edit ${type.name}` : "Add insurance type"}</h1>
 
-      {error && <p className="field-error" role="alert">{error}</p>}
+      <SaveProblem error={error} onLoad={loadChange} />
 
       <label>
         <span>Name</span>

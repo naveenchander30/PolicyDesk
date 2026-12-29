@@ -79,7 +79,7 @@ export default function PaymentListScreen() {
     return () => run.abort();
   }, [canLoadMore, first, data, view]);
 
-  const marking = usePaymentChanges(load.reload);
+  const marking = usePaymentChanges();
   const record = { title: "Record payment", onPress: () => navigation.navigate("PaymentCreate") };
 
   function show(newView: PaymentView) {
@@ -116,7 +116,6 @@ export default function PaymentListScreen() {
           />
         )}
       </Loaded>
-      {marking.notice}
     </View>
   );
 }

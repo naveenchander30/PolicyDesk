@@ -5,7 +5,12 @@ import { NOT_REGISTERED } from "./reasons";
 import { encrypt, hasServerSecret, isWebhookId, newWebhookId, SECRET_KEY_HELP, serverKeyHash } from "./secrets";
 import { findReminderTemplate, listTemplates, REMINDER_TEMPLATE_MISSING } from "./templates";
 
-export type ConnectionForm = Partial<Record<"numberId" | "accountId" | "accessToken" | "appSecret" | "pin", unknown>>;
+export type ConnectionForm = Partial<Record<"numberId" | "accountId" | "accessToken" | "appSecret" | "pin", unknown>> & {
+  /** The phone number ID that the page showed, or empty for none. Left out, nothing is compared. */
+  seen?: unknown;
+};
+
+export const CONNECTION_CHANGED = "The connection was changed on another device in the meantime. Nothing was saved. Load the page again to see it.";
 
 export type ConnectionCheck = {
   name: string | null;
@@ -35,6 +40,8 @@ export async function connect(supabase: SupabaseClient, form: ConnectionForm): P
   if (pin && !/^\d{6}$/.test(pin)) return { refused: "The PIN has 6 digits." };
 
   const current = await fetchConnection(supabase);
+  // The same number is no contradiction: the answer to an earlier try may have been lost.
+  if (typeof form.seen === "string" && ![form.seen, numberId].includes(current?.external_id ?? "")) return { refused: CONNECTION_CHANGED };
   const webhookId = current && isWebhookId(current.webhook_id) ? current.webhook_id : newWebhookId();
   let token = accessToken;
   if (!accessToken || !appSecret) {

@@ -25,9 +25,9 @@ export async function fetchRenewals(signal: AbortSignal): Promise<Renewal[]> {
 
 /**
  * Notes that the client does not renew, or takes that back. It counts for this end date only, so a policy that is
- * extended comes up again.
+ * extended comes up again. False when the policy has another end date by now, or is gone.
  */
-export async function closeRenewal(renewal: Renewal, isClosed: boolean, signal: AbortSignal): Promise<void> {
+export async function closeRenewal(renewal: Renewal, isClosed: boolean, signal: AbortSignal): Promise<boolean> {
   const { data, error } = await supabase
     .from("policies")
     .update({ renewal_closed_for: isClosed ? renewal.expires_on : null })
@@ -36,7 +36,7 @@ export async function closeRenewal(renewal: Renewal, isClosed: boolean, signal: 
     .select("id")
     .abortSignal(signal);
   if (error) throw error;
-  if (data.length === 0) throw new Error("This policy was changed in the meantime. Nothing was saved.");
+  return data.length > 0;
 }
 
 /** What a policy that follows `old` starts with. The agent checks it before it is saved. */

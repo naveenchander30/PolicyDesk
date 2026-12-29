@@ -71,6 +71,40 @@ describe("MarkPaidButton", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it.each([
+    ["the amount", { amount_due: 15000 }, "Amount due: ₹15,000"],
+    ["the due date", { due_date: "2027-01-10" }, "Due date: 10 Jan 2027"],
+    ["what was received", { amount_paid: 700 }, "Amount received: ₹700"]
+  ])("does not close a payment when %s was changed since the page was opened", async (_name, change, words) => {
+    const api = fakeDataApi({ payments: [{ ...unpaid, ...change }] });
+    show();
+    await markPaid();
+    expect(screen.getByRole("status")).toHaveTextContent(`This payment was changed in the meantime. Nothing was saved. It says now: ${words}.`);
+    expect(api.tables.payments).toEqual([{ ...unpaid, ...change }]);
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("does not call a deleted payment paid", async () => {
+    fakeDataApi({ payments: [] });
+    show();
+    await markPaid();
+    expect(screen.getByRole("status")).toHaveTextContent("This payment was deleted in the meantime.");
+    expect(screen.queryByText(/marked as paid/)).not.toBeInTheDocument();
+  });
+
+  it("counts as undone when only the answer to an earlier Undo was lost", async () => {
+    const api = fakeDataApi({ payments: [{ ...unpaid }] });
+    show();
+    await markPaid();
+    api.losesAnswers = true;
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Not sure whether ₹12,000 from Asha is unpaid again.");
+    api.losesAnswers = false;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Undone. ₹12,000 from Asha is unpaid again.")).toBeInTheDocument();
+    expect(api.tables.payments).toEqual([unpaid]);
+  });
+
   it("says why it failed and can be pressed again", async () => {
     const api = fakeDataApi({ payments: [{ ...unpaid }] });
     api.failure = { status: 503, body: "<html>Service unavailable</html>" };
@@ -112,7 +146,7 @@ describe("MarkPaidButton", () => {
     api.failure = { status: 503, body: "<html>Service unavailable</html>" };
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("₹12,000 from Asha is still marked as paid.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Not sure whether ₹12,000 from Asha is unpaid again.");
 
     api.failure = null;
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));

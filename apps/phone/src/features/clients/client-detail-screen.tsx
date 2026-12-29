@@ -30,7 +30,7 @@ const MOST_ROWS = 5;
 export default function ClientDetailScreen() {
   const { id } = useAppRoute<"ClientDetail">().params;
   const load = useLoad(useCallback((signal: AbortSignal) => fetchClient(id, signal), [id]));
-  const marking = usePaymentChanges(load.reload);
+  const marking = usePaymentChanges();
 
   return (
     <View style={styles.container}>
@@ -51,7 +51,6 @@ export default function ClientDetailScreen() {
           />
         )}
       </Loaded>
-      {marking.notice}
     </View>
   );
 }

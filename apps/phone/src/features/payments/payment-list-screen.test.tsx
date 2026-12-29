@@ -104,6 +104,27 @@ describe("payment list", () => {
     expect(shownDates()).toEqual([]);
   });
 
+  it.each([
+    ["another amount", { amount_due: 15000 }, "Amount due: ₹15,000"],
+    ["another due date", { due_date: "2027-01-10" }, "Due date: 10 Jan 2027"],
+    ["a part that was received", { amount_paid: 700 }, "Amount received: ₹700"],
+  ])("does not close a payment that has %s by now", async (_name, change, words) => {
+    tables.payments = [payment("a", "2026-12-15")];
+    await openList();
+    Object.assign(tables.payments[0], change);
+    await press("Mark paid");
+    expect(screen.getByText(`This payment was changed in the meantime. Nothing was saved. It says now: ${words}.`)).toBeTruthy();
+    expect(tables.payments[0]).toMatchObject({ status: "pending", ...change });
+  });
+
+  it("does not call a deleted payment paid", async () => {
+    tables.payments = [payment("a", "2026-12-15")];
+    await openList();
+    tables.payments = [];
+    await press("Mark paid");
+    expect(screen.getByText(/^This payment was deleted in the meantime\./)).toBeTruthy();
+  });
+
   it("does not undo a change that was made in the meantime", async () => {
     tables.payments = [payment("a", "2026-12-15")];
     await openList();
@@ -111,7 +132,7 @@ describe("payment list", () => {
     Object.assign(tables.payments[0], { amount_paid: 8500, paid_on: "2026-12-20" });
     await press("Undo");
 
-    expect(screen.getByText("Nothing to undo, because this payment was changed in the meantime.")).toBeTruthy();
+    expect(screen.getByText("Not undone, because this payment was changed in the meantime.")).toBeTruthy();
     expect(tables.payments[0]).toMatchObject({ status: "paid", amount_paid: 8500, paid_on: "2026-12-20" });
   });
 
@@ -131,6 +152,11 @@ describe("payment list", () => {
     await press("Undo");
     expect(screen.getByText(/^Not sure whether ₹12,000 from Asha is unpaid again\./)).toBeTruthy();
     expect(shownDates()).toEqual(["Due 15 Dec 2026"]);
+
+    // It is unpaid already, and nobody else has touched it.
+    repair();
+    await press("Undo");
+    expect(screen.getByText("Undone. ₹12,000 from Asha is unpaid again.")).toBeTruthy();
   });
 
   it("says so when marking or undoing fails, and offers Undo again", async () => {

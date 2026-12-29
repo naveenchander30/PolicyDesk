@@ -17,6 +17,8 @@ export type WhatsAppSettingsProps = {
 export function WhatsAppSettings({ connection, webhook, notPossible, isDemo }: WhatsAppSettingsProps) {
   const { save, test, disconnect, busy, error, check } = useWhatsAppConnection();
   const [isAsking, setIsAsking] = useState(false);
+  // What the fields were filled with. They keep it when the page loads something newer.
+  const [seen, setSeen] = useState(connection?.external_id ?? "");
   const needsSecrets = !connection || connection.isUnreadable;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -24,7 +26,10 @@ export function WhatsAppSettings({ connection, webhook, notPossible, isDemo }: W
     const form = event.currentTarget;
     const facts = Object.fromEntries(new FormData(form)) as Record<string, string>;
     // The secrets leave the page as soon as they are saved.
-    save(facts, () => form.reset());
+    save({ ...facts, seen }, () => {
+      setSeen(facts.numberId.trim());
+      form.reset();
+    });
   }
 
   if (notPossible) return <p className="notice is-late" role="alert">{notPossible}</p>;
@@ -115,7 +120,10 @@ export function WhatsAppSettings({ connection, webhook, notPossible, isDemo }: W
             <>
               <p>PolicyDesk forgets the access token and the app secret. Your conversations stay. Remove the address in Meta&apos;s dashboard too.</p>
               <div className="form-actions">
-                <button type="button" onClick={() => disconnect(() => setIsAsking(false))} disabled={!!busy}>
+                <button type="button" onClick={() => disconnect(connection.external_id, () => {
+                  setSeen("");
+                  setIsAsking(false);
+                })} disabled={!!busy}>
                   {busy === "disconnecting" ? "Disconnecting..." : "Disconnect now"}
                 </button>
                 <button type="button" onClick={() => setIsAsking(false)} disabled={!!busy}>Cancel</button>

@@ -4,6 +4,8 @@ const texts = TEXTS.error;
 
 export const ALREADY_PAID = texts.alreadyPaid;
 
+export const RENEWED_ALREADY = texts.renewedAlready;
+
 export const SAVED_DIFFERENTLY = texts.savedDifferently;
 
 const OFFLINE = /failed to fetch|fetch failed|load failed|networkerror|network request failed/i;
@@ -16,8 +18,11 @@ const SERVER_DOWN = /^\s*(<|\{\}\s*$)/;
 // it is retrying, which is not true for the request that failed.
 const DATABASE_DOWN = /^PGRST00\d$/;
 
+const ALREADY_EXISTS = "23505";
+
 const DATABASE_MESSAGES: Record<string, string> = {
   "23503": texts.linked,
+  [ALREADY_EXISTS]: texts.thereAlready,
   "23514": texts.notAllowed,
   "42501": texts.noAccess,
   PGRST301: texts.sessionEnded,
@@ -27,6 +32,11 @@ const DATABASE_MESSAGES: Record<string, string> = {
 /** Turns any failure into a sentence an agent can act on. */
 export function errorMessage(error: unknown): string {
   const { message, code } = (error ?? {}) as { message?: unknown; code?: unknown };
+
+  // A policy can be followed by only one other.
+  if (code === ALREADY_EXISTS && String(message).includes("idx_policies_renews")) {
+    return texts.renewedAlready;
+  }
 
   if (typeof code === "string" && DATABASE_MESSAGES[code]) {
     return DATABASE_MESSAGES[code];

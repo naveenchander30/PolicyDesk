@@ -19,7 +19,7 @@ import { previewInstalments } from "@/features/policies/instalments";
 import { MissedPayments } from "@/features/policies/missed-payments";
 import { PolicyDocuments } from "@/features/policies/policy-documents";
 import { fetchPolicyFiles } from "@/features/policies/policy-files";
-import { fetchPolicy } from "@/features/policies/policy.queries.server";
+import { fetchFollower, fetchPolicy } from "@/features/policies/policy.queries.server";
 import { paymentsToMention, toRemindNow } from "@/lib/messages/own-message";
 import { lastDueDay } from "@/lib/reminders/reminder-rules";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -36,12 +36,13 @@ export default async function PolicyDetailPage({
   if (!policy) notFound();
 
   const supabase = await createServerSupabaseClient();
-  const [payments, files, rates, preview] = await Promise.all([
+  const [payments, files, rates, preview, follower] = await Promise.all([
     fetchPaymentsByPolicy(id),
     fetchPolicyFiles(supabase, id),
     // Commission is only of interest to agents who keep their insurers here.
     policy.insurer_id ? fetchRates(supabase) : [],
-    policy.missed_from ? previewInstalments(supabase, { id }) : null
+    policy.missed_from ? previewInstalments(supabase, { id }) : null,
+    fetchFollower(id)
   ]);
   const today = dayInIndia();
   const current = currentPayment(payments);
@@ -49,7 +50,7 @@ export default async function PolicyDetailPage({
   const words = rosetteInWords(facts, current, today);
 
   const grace = graceOf(policy, payments, today);
-  const canRenew = policy.status === "active" && policy.expires_on && policy.expires_on <= addDays(today, 45);
+  const canRenew = !follower && policy.status === "active" && policy.expires_on && policy.expires_on <= addDays(today, 45);
   const day = (value: string | null | undefined) => value && formatDate(value);
   const optional = [
     ["Insurer", policy.insurers?.name],
@@ -79,6 +80,7 @@ export default async function PolicyDetailPage({
           <div className="panel-actions">
             <OwnMessageButton client={policy.clients} payments={toRemindNow(paymentsToMention(policy, payments), lastDueDay())} />
             <Link href={`/policies/${id}/edit`} className="button button-secondary">Edit policy</Link>
+            {follower && <Link href={`/policies/${follower.id}`} className="button button-secondary">Renewed: see {follower.policy_number || "the next policy"}</Link>}
             {canRenew && <Link href={`/policies/${id}/renew`} className="button button-secondary">Renew</Link>}
           </div>
 

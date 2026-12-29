@@ -1,7 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { fetchRows } from "@/features/fetch-rows";
 import { insertOnce } from "@/features/insert-once";
-import { Client, ClientInput, ClientWithPolicies } from "./client.types";
+import type { Client, ClientInput, ClientWithPolicies } from "./client.types";
 
 const MISSING = "This client no longer exists.";
 
@@ -33,15 +33,4 @@ export async function fetchClient(id: string, signal: AbortSignal): Promise<Clie
 /** `id` belongs to the form, so that saving it twice adds one client. */
 export function createClient(id: string, input: ClientInput, signal: AbortSignal): Promise<void> {
   return insertOnce("clients", { id, ...input }, signal);
-}
-
-export async function updateClient(id: string, input: ClientInput, signal: AbortSignal): Promise<void> {
-  const { data, error } = await supabase
-    .from("clients")
-    .update(input)
-    .eq("id", id)
-    .select("id")
-    .abortSignal(signal);
-  if (error) throw error;
-  if (data.length === 0) throw new Error(MISSING);
 }

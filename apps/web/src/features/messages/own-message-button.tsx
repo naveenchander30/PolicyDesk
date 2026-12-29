@@ -6,7 +6,7 @@ import { errorMessage } from "@policydesk/shared/errors";
 import { ownMessageText, ownWhatsAppLink, type PaymentToMention } from "@/lib/messages/own-message";
 import { LONGEST_TEXT } from "@/lib/messages/message-rules";
 import { whatsAppNumber } from "@/lib/phone";
-import { hasStopped } from "./message.queries";
+import { fetchStillOpen, hasStopped } from "./message.queries";
 import { useOwnMessage } from "./use-own-message";
 
 export type OwnMessageButtonProps = {
@@ -27,24 +27,31 @@ export function OwnMessageButton({ client, payments, text: readyText, note, isSh
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [text, setText] = useState("");
-  const [permission, setPermission] = useState<"checking" | "stopped" | "fine" | { problem: string }>("checking");
+  // The page may be hours old. What was paid since must not be asked for.
+  const [stillOpen, setStillOpen] = useState(payments);
+  const [permission, setPermission] = useState<"checking" | "stopped" | "changed" | "fine" | { problem: string }>("checking");
   const { step, error, isSaving, opened, answer, reset } = useOwnMessage();
   const phone = whatsAppNumber(client.phone);
 
   async function open() {
     reset();
-    setText(readyText ?? ownMessageText(client.name, payments));
     setPermission("checking");
     dialog.current!.showModal();
     try {
-      setPermission((await hasStopped(client.id)) ? "stopped" : "fine");
+      const [isStopped, now] = await Promise.all([hasStopped(client.id), fetchStillOpen(payments)]);
+      const isChanged = payments.some(({ id, owed, due_date }) => !now.some((other) => other.id === id && other.owed === owed && (other.due_date ?? null) === (due_date ?? null)));
+      setStillOpen(now);
+      setText(readyText ?? ownMessageText(client.name, now));
+      // A ready text is about all of the payments, so it cannot be used for the rest of them.
+      const isUseless = isChanged && (readyText !== undefined || now.length === 0);
+      setPermission(isStopped ? "stopped" : isUseless ? "changed" : "fine");
     } catch (error) {
       setPermission({ problem: errorMessage(error) });
     }
   }
 
   // Without an answer the question moves to the top of the page.
-  const handleClose = () => step === "asking" && router.refresh();
+  const handleClose = () => (step === "asking" || permission === "changed") && router.refresh();
 
   return (
     <>
@@ -58,6 +65,13 @@ export function OwnMessageButton({ client, payments, text: readyText, note, isSh
         {!phone && <p role="alert">&quot;{client.phone}&quot; is not a number WhatsApp can use. Correct it on the client&apos;s page.</p>}
         {phone && permission === "checking" && <p role="status">Loading...</p>}
         {phone && permission === "stopped" && <p role="alert">{client.name} asked not to be messaged.</p>}
+        {phone && permission === "changed" && (
+          <p role="alert">
+            {stillOpen.length === 0
+              ? "Nothing is left to pay here. It was paid or deleted in the meantime."
+              : "Some of these payments were paid or changed in the meantime. Close this and press the button again."}
+          </p>
+        )}
         {phone && typeof permission === "object" && <p role="alert">{permission.problem}</p>}
 
         {phone && permission === "fine" && step === "writing" && (
@@ -84,7 +98,7 @@ export function OwnMessageButton({ client, payments, text: readyText, note, isSh
               href={ownWhatsAppLink(phone, text)}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => opened({ clientId: client.id, text, paymentIds: payments.map(({ id }) => id) })}
+              onClick={() => opened({ clientId: client.id, text, paymentIds: stillOpen.map(({ id }) => id) })}
             >
               Open WhatsApp
             </a>
