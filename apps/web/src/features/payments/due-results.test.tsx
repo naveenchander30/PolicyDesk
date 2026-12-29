@@ -26,8 +26,9 @@ const rows = () => screen.getAllByRole("row").slice(1);
 describe("due lists", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date("2026-12-29T06:00:00Z"), toFake: ["Date"] });
-    // jsdom knows the element but not how to open it.
+    // jsdom knows the element but not how to open or close it.
     HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event("close")); };
     list = [row(1, "Asha Rao", "2026-12-28", rao), row(2, "Bilal", "2026-12-30"), row(3, "Bela Rao", "2027-01-02", rao)];
     api = fakeDataApi({ client_permissions: [] });
     api.functions.due_list = () => list;
