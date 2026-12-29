@@ -27,7 +27,8 @@ export function useNewInstalments({ isLoading, reload }: { isLoading: boolean; r
       for (;;) {
         const some = await withinLimit(createSomeInstalments);
         if (isGone.current) return;
-        if (some === 0) break;
+        // Any answer but a number of payments ends it too. Asking again without end would freeze the app.
+        if (!(some > 0)) break;
         sum += some;
         setCreated(sum);
         setState("creating");

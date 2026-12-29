@@ -152,6 +152,17 @@ describe("instalments", () => {
     expect(screen.getAllByText("₹700").length).toBeGreaterThan(0);
   });
 
+  it("does not go on asking when the answer is not a number", async () => {
+    let asked = 0;
+    functions.ensure_instalments = () => {
+      if (++asked > 5) breakDown("RPC ensure_instalments");
+      return null;
+    };
+    await openApp();
+    expect(asked).toBe(1);
+    expect(screen.getByText("Active policies")).toBeTruthy();
+  });
+
   it("does not say that nothing is late when the creation failed, only once it is known", async () => {
     tables.payments = [];
     breakDown("RPC ensure_instalments");
