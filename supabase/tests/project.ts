@@ -8,10 +8,10 @@ import { uuid_ossp } from "@electric-sql/pglite/contrib/uuid_ossp";
 export type Row = Record<string, unknown>;
 export type Run = (sql: string, params?: unknown[]) => Promise<Row[]>;
 
-export const readFile = (path: string) => readFileSync(join(__dirname, "..", path), "utf8");
+export const readFile = (path: string) => readFileSync(join(import.meta.dirname, "..", path), "utf8");
 
 /** Every migration, in the order of their numbers. */
-export const MIGRATIONS = readdirSync(join(__dirname, "../migrations"))
+export const MIGRATIONS = readdirSync(join(import.meta.dirname, "../migrations"))
   .sort()
   .map((name) => readFile(`migrations/${name}`));
 
@@ -38,7 +38,7 @@ export async function startPostgres() {
       drop schema if exists public, auth, storage cascade;
       create schema public authorization project_admin;
       create schema auth;
-      create table auth.users (id uuid primary key default gen_random_uuid(), email text);
+      create table auth.users (id uuid primary key default gen_random_uuid(), email text, created_at timestamptz default now());
       create function auth.uid() returns uuid language sql stable as
         $$ select (current_setting('request.jwt.claims', true)::jsonb ->> 'sub')::uuid $$;
       grant usage on schema public, auth to anon, authenticated, project_admin;

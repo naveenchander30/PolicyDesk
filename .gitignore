@@ -6,6 +6,8 @@ npm-debug.log*
 
 # Web app
 .next
+.next-demo
+.next-real
 out
 next-env.d.ts
 tsconfig.tsbuildinfo
@@ -18,3 +20,6 @@ test-results/
 apps/phone/android
 apps/phone/ios
 dist
+
+# Copies of the records that the setup makes
+policydesk-backup-*.sql

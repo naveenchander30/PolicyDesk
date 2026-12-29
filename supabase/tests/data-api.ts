@@ -2,7 +2,7 @@
 // Postgres in project.ts. The app's real queries then run against the real
 // tables, functions and access rules.
 
-import { type Row, type startPostgres } from "./project";
+import type { Row, startPostgres } from "./project.ts";
 
 type Project = Pick<Awaited<ReturnType<typeof startPostgres>>, "db">;
 export type Caller = { role: "anon" | "authenticated"; id?: string };
