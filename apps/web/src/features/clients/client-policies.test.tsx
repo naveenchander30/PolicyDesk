@@ -76,7 +76,7 @@ describe("ClientPolicies", () => {
 
   it("does not invent a history", () => {
     show([policy([])]);
-    expect(screen.getByRole("article")).toHaveTextContent("No full year paid yet. No payments recorded.");
+    expect(screen.getByRole("article")).toHaveTextContent("No full year recorded yet, only a dot in the middle. No payments recorded.");
     expect(screen.getByText("Nothing is recorded yet.")).toBeInTheDocument();
   });
 

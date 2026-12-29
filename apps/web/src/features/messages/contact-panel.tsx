@@ -52,7 +52,7 @@ export function ContactPanel({ talk, client, options }: ContactPanelProps) {
             <li key={id}>
               <Rosette facts={facts} typeName={typeName} size={44} />
               <Link href={`/policies/${id}`}>{name}</Link>
-              <i>{facts.years === 0 ? "no full year paid" : `${facts.years} ${facts.years === 1 ? "year" : "years"} paid`}</i>
+              <i>{facts.years === 0 ? "no full year recorded" : `${facts.years} ${facts.years === 1 ? "year" : "years"} paid`}</i>
             </li>
           ))}
         </ul>

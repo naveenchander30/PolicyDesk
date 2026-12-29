@@ -93,7 +93,7 @@ describe("rosette", () => {
     expect(bands(rosette(facts({ years: 7 }), "Health", 270))).toHaveLength(21);
     expect(bands(rosette(facts({ years: 7 }), "Health", 270)).at(-1)!.year).toBe(7);
     expect(bands(rosette(facts({ years: 7 }), "Health", 54))).toHaveLength(5);
-    expect(bands(rosette(facts({ years: 0 }), "Health", 54))).toHaveLength(0);
+    expect(bands(rosette(facts({ years: 0 }), "Health", 54)).filter(({ year }) => year)).toHaveLength(0);
   });
 
   it("closes the ring in the colour of the insurance once it is paid", () => {
@@ -121,8 +121,43 @@ describe("rosette", () => {
 
   it("marks a policy without any payment with a dashed line", () => {
     const drawing = rosette(facts({ years: 0, ring: "none" }), "Motor", 54);
-    expect(drawing.strokes).toHaveLength(1);
-    expect(drawing.strokes[0]).toMatchObject({ isDashed: true, color: "dim" });
+    expect(drawing.strokes.filter(({ part }) => part === "ring")).toEqual([expect.objectContaining({ isDashed: true, color: "dim" })]);
+  });
+
+  it("has a seed in the middle until a year is paid, which claims no year", () => {
+    for (const size of [40, 270]) {
+      for (const state of ["late", "upcoming", "paid", "none"] as const) {
+        const { strokes } = rosette(facts({ years: 0, ring: state, daysLate: 6 }), "Health", size);
+        const inside = strokes.filter(({ part }) => part === "band");
+        expect(inside.every(({ detail, color, year }) => detail === "seed" && color === "health" && year === undefined)).toBe(true);
+        // Solid: the middle, a square, reaches at least as far as the hole of the ring around it.
+        const [middle, around] = inside;
+        const distances = points(around.d).map(([x, y]) => Math.hypot(x, y));
+        expect(points(middle.d)).toEqual([[-middle.width / 2, 0], [middle.width / 2, 0]]);
+        expect(Math.max(...distances) - around.width / 2).toBeLessThan(middle.width / 2);
+        // Far smaller than the innermost band of any drawing with years.
+        expect(Math.max(...distances) + around.width / 2).toBeLessThan(20);
+      }
+      expect(rosette(facts({ years: 1, ring: "late" }), "Health", size).strokes.some(({ detail }) => detail)).toBe(false);
+    }
+  });
+
+  it("shows the whole ring as a thin line behind an open one when there is no band around it", () => {
+    for (const state of ["late", "upcoming"] as const) {
+      const { strokes } = rosette(facts({ years: 0, ring: state, daysLate: 25 }), "Life", 40);
+      const [rest, open] = strokes.slice(-2);
+      expect(rest).toMatchObject({ part: "ring", detail: "rest", color: "dim" });
+      expect(rest.d.endsWith("z")).toBe(true);
+      expect(rest.width).toBeLessThan(open.width / 2);
+      expect(open.detail).toBeUndefined();
+      // The open part lies exactly on it.
+      const whole = points(rest.d).map(([x, y]) => Math.hypot(x, y));
+      for (const [x, y] of points(open.d)) {
+        expect(Math.hypot(x, y)).toBeLessThanOrEqual(Math.max(...whole) + 0.1);
+        expect(Math.hypot(x, y)).toBeGreaterThanOrEqual(Math.min(...whole) - 0.1);
+      }
+    }
+    expect(rosette(facts({ years: 0, ring: "paid" }), "Life", 40).strokes.some(({ detail }) => detail === "rest")).toBe(false);
   });
 
   it("has as many waves as the insurance says, and stays inside the drawing", () => {
@@ -168,7 +203,7 @@ describe("in words", () => {
     expect(words([paid("2024-12-22") as never, paid("2025-12-22") as never])).toBe(
       "2 years paid, one band each. The outer ring is closed: ₹12,000 is paid."
     );
-    expect(words([])).toBe("No full year paid yet. No payments recorded.");
+    expect(words([])).toBe("No full year recorded yet, only a dot in the middle. No payments recorded.");
   });
 
   it("names what is still owed when a part was paid", () => {

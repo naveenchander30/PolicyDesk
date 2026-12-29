@@ -20,7 +20,7 @@ export const TEXTS = {
     daysLate: "{days} days late",
     dueToday: "Due today",
     due: "Due {day}",
-    noYear: "No full year paid yet.",
+    noYear: "No full year recorded yet, only a dot in the middle.",
     oneYear: "1 year paid, one band each.",
     years: "{years} years paid, one band each.",
     single: "One premium for the whole policy.",

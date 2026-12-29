@@ -6,7 +6,7 @@ import { amountOwed, paymentState } from "./payment-status";
 import { fill, TEXTS } from "./texts";
 
 // A rosette is the drawing of one policy, like the engraved pattern on a bond. It has one band for every year that is
-// paid, and an outer ring for the current premium. Everything here returns numbers, path data and words, so that the
+// paid, and an outer ring for the current premium. Before the first full year it has a seed in the middle. Everything here returns numbers, path data and words, so that the
 // web app can put them in an <svg> and the phone app can hand them to its own drawing library.
 
 type RecordedPayment = {
@@ -32,12 +32,17 @@ export type PolicyFacts = {
 
 export type Stroke = {
   d: string;
-  /** Lines of a band, or the outer ring. */
+  /** The inside, with a band for every paid year, or the outer ring. */
   part: "band" | "ring";
+  /**
+   * Only in a drawing without a paid year. "seed" is the dot in the middle, in the place of the bands. "rest" is the
+   * whole ring as a thin line behind the open one, which without any band would look like a loose stroke.
+   */
+  detail?: "seed" | "rest";
   color: LineColor | "late" | "dim";
   /** In units of the drawing, which is always 200 wide. */
   width: number;
-  /** The year this line belongs to, counted from 1. The ring has none. */
+  /** The year this line belongs to, counted from 1. The ring and the seed have none. */
   year?: number;
   isDashed?: boolean;
 };
@@ -108,6 +113,9 @@ const RING_RADIUS = 88;
 // How far the waves of a ring go in and out, as a part of its radius.
 const WAVE = 0.115;
 const SMALL_BANDS = 5;
+// The seed is solid, so that nobody counts it as a band. Drawings consist only of lines, so it is one wide ring, and a
+// line as wide as it is long that fills its middle.
+const SEED = { radius: 10, width: 11, middle: 12 };
 
 /**
  * The drawing itself. `size` is how large it will be on screen: a small mark has at most five bands of one line each,
@@ -138,6 +146,15 @@ export function rosette(facts: PolicyFacts, typeName: string, size: number): Ros
   }
 
   const gap = ringGap(facts);
+  if (bands === 0) {
+    const middle = new PathWriter(-SEED.middle / 2, 0);
+    middle.curveTo(-SEED.middle / 6, 0, SEED.middle / 6, 0, SEED.middle / 2, 0);
+    strokes.push(
+      { d: middle.d, part: "band", detail: "seed", color, width: SEED.middle },
+      { d: wavyRing(SEED.radius, waves, 0), part: "band", detail: "seed", color, width: SEED.width }
+    );
+    if (gap > 0) strokes.push({ d: wavyRing(RING_RADIUS, waves, 0), part: "ring", detail: "rest", color: "dim", width: 0.7 * pixel });
+  }
   strokes.push({
     d: wavyRing(RING_RADIUS, waves, lines * turn, gap),
     part: "ring",

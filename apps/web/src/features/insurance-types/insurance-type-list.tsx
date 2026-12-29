@@ -27,7 +27,7 @@ export function InsuranceTypeList({ types }: InsuranceTypeListProps) {
   return (
     <>
       <div className="page-header with-action">
-        <p>Each type has its own pattern. Every policy of that type is drawn with it.</p>
+        <p>Each type has its own pattern. Every policy of that type is drawn with it, with one band for each paid year. A dot in the middle means that no full year is recorded yet.</p>
         <Link href="/insurance-types/new" className="button">Add insurance type</Link>
       </div>
       <div className="table-wrap">

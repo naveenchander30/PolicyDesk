@@ -33,7 +33,7 @@ export function Rosette({ facts, typeName, size, draws = false }: RosetteProps) 
   const openRing = useMemo(() => before && rosette(before, typeName, size), [before, typeName, size]);
 
   function animation(stroke: Stroke, i: number): { className?: string; style?: CSSProperties } {
-    if (openRing && stroke.part === "ring") {
+    if (openRing && stroke.part === "ring" && !stroke.detail) {
       const color = openRing.strokes.at(-1)!.color;
       return { className: "closes", style: { "--gap": openRing.gap, "--was": `var(--${color})` } as CSSProperties };
     }
@@ -49,7 +49,7 @@ export function Rosette({ facts, typeName, size, draws = false }: RosetteProps) 
     <svg className="rosette" viewBox={viewBox} width={size} height={size} aria-hidden="true">
       {strokes.map((stroke, i) => (
         <path
-          key={stroke.part === "ring" ? "ring" : i}
+          key={stroke.part === "ring" ? (stroke.detail ?? "ring") : i}
           d={stroke.d}
           stroke={`var(--${stroke.color})`}
           strokeWidth={stroke.width.toFixed(2)}
