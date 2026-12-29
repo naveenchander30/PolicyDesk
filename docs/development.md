@@ -46,7 +46,7 @@ None of them need Docker or a Supabase project.
 npm run test:real -w policydesk-web
 ```
 
-This needs Docker and about 3 GB for images. It starts Supabase's Postgres, sign-in, data API and Storage with a mailbox that catches every mail, runs the app against them, and removes the containers again. It checks what a stand-in cannot prove: the files of policies and chats, the mail for a forgotten password, and the payments that the database creates at night. It uses the ports 3160 to 3167, or eight others from `REAL_PORT` on. With `REAL_MAIL=supabase` it tries the mail that Supabase sends by itself instead of PolicyDesk's own.
+This needs Docker and about 4.5 GB for images. It starts Supabase's Postgres, sign-in, data API and Storage with a mailbox that catches every mail, runs the app against them, and removes the containers again. It checks what a stand-in cannot prove: the files of policies and chats, the mail for a forgotten password, and the payments that the database creates at night. It uses the ports 3160 to 3167, or eight others from `REAL_PORT` on. With `REAL_MAIL=supabase` it tries the mail that Supabase sends by itself instead of PolicyDesk's own.
 
 ### One part only
 
