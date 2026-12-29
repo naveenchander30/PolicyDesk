@@ -21,7 +21,7 @@ Then you can open it from any computer, and the Android app can find it. These s
 
 Open the address, sign in, and go to **More > Phone app** to connect your phone.
 
-Netlify's own build tool builds this folder without a change. Nobody has deployed it with a real Netlify account yet, so a button there may have another name.
+Checked with Netlify's own build tool. The names of the buttons come from Netlify's documentation, so one may look different on the page.
 
 ## Update
 

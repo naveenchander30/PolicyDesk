@@ -170,7 +170,7 @@ test("a picture from WhatsApp is kept in the folder, and goes with its conversat
 
   await page.bringToFront();
   await page.goto("/messages");
-  await page.getByRole("navigation", { name: "Conversations" }).getByRole("link").first().click();
+  await page.getByRole("navigation", { name: "Conversations" }).getByRole("listitem").getByRole("link").first().click();
   const picture = page.getByRole("img", { name: /Picture from the client/ });
   await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   await expect.poll(() => inFolder("message-files")).toHaveLength(1);
