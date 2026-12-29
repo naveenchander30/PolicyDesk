@@ -38,7 +38,8 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
     await reloadOpenScreens();
     setSavingId(null);
   }, []);
-  const close = useCallback(() => setNotice(null), []);
+  // Only the notice that is meant. The time of an earlier one can end just when the next one has come.
+  const close = useCallback(() => setNotice((shown) => (shown === notice ? null : shown)), [notice]);
   const uncover = useCallback(() => setNotice((shown) => shown && { ...shown, cover: undefined }), []);
   const value = useMemo(() => ({ show: setNotice, savingId, save }), [savingId, save]);
 
