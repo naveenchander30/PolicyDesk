@@ -301,7 +301,7 @@ const escape = (text: string) => text.replace(/[&<>"]/g, (mark) => `&#${mark.cha
 
 /** Starts the stand-in on this computer only. */
 export async function startStandIn(port: number, options: Omit<Options, "url"> = {}) {
-  const url = `http://localhost:${port}`;
+  const url = `http://127.0.0.1:${port}`;
   const standIn = createStandIn({ url, ...options });
   const server = createServer(async (incoming, outgoing) => {
     const parts: Buffer[] = [];
@@ -316,7 +316,7 @@ export async function startStandIn(port: number, options: Omit<Options, "url"> =
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
-    server.listen(port, "localhost", resolve);
+    server.listen(port, "127.0.0.1", resolve);
   });
   return { ...standIn, url, stop: () => new Promise((resolve) => server.close(resolve)) };
 }

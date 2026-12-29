@@ -1,7 +1,7 @@
 /* ── Messages: the list, the chat and the client each scroll on their own ── */
 .app-main:has(.messages-page) {
   display: flex;
-  height: calc(100dvh - var(--bar));
+  height: calc(100dvh - var(--bar) - var(--mark));
   min-height: 560px;
   flex-direction: column;
   padding: 0;
@@ -614,12 +614,12 @@
   .has-chat .conversations {
     position: sticky;
     top: var(--bar);
-    height: calc(100dvh - var(--bar));
+    height: calc(100dvh - var(--bar) - var(--mark));
     grid-row: 1 / 3;
   }
 
   .has-chat .chat {
-    height: calc(100dvh - var(--bar));
+    height: calc(100dvh - var(--bar) - var(--mark));
     min-height: 480px;
   }
 
@@ -669,7 +669,7 @@
   }
 
   .has-chat .chat {
-    height: calc(100dvh - var(--bar) - var(--tabs));
+    height: calc(100dvh - var(--bar) - var(--mark) - var(--tabs));
     min-height: 420px;
   }
 

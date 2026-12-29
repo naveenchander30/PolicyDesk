@@ -1,23 +1,17 @@
-import { type KeyObject, generateKeyPairSync, sign, verify } from "node:crypto";
-import { createServer } from "node:http";
+import { answerRenewals as answer, startSupabase } from "../demo/supabase";
 import { startStandIn } from "../demo/whatsapp";
-import { createDataApi } from "../../../supabase/tests/data-api";
 import { MIGRATIONS, startPostgres } from "../../../supabase/tests/project";
 
-// A stand-in for a Supabase project. Signing in and checking tokens work like
-// the real thing. The data is in a real Postgres with the real tables and access
-// rules, and starts with a few fixed rows. There is no Storage.
+// The demo's stand-in for a Supabase project, with a few fixed rows.
+
+export { createToken, PUBLIC_KEY } from "../demo/supabase";
 
 /** The app is at this port, the stand-ins for Supabase and WhatsApp at the next two. */
 export const FIRST_PORT = Number(process.env.E2E_PORT ?? 3130);
 const PORT = FIRST_PORT + 1;
-const KEY_ID = "test-key";
-const REFRESH_TOKEN = "refresh";
-const RENEWALS_PATH = "/renewals";
 
-export const SUPABASE_URL = `http://localhost:${PORT}`;
-export const WHATSAPP_URL = `http://localhost:${FIRST_PORT + 2}`;
-export const PUBLIC_KEY = "public-key-of-the-stand-in";
+export const SUPABASE_URL = `http://127.0.0.1:${PORT}`;
+export const WHATSAPP_URL = `http://127.0.0.1:${FIRST_PORT + 2}`;
 export const AGENT = { id: "a0000000-0000-4000-8000-000000000001", email: "agent@example.test", password: "right-password" };
 /** Starts without any records, and shares none with the other tests. */
 export const NEW_AGENT = { id: "a0000000-0000-4000-8000-000000000002", email: "new@example.test", password: "another-password" };
@@ -75,114 +69,19 @@ async function startDatabase() {
       await asAgent(`insert into ${table} (${columns}) select ${columns} from jsonb_populate_record(null::${table}, $1)`, [row]);
     }
   }
-  return { db: project.db, api: createDataApi(project) };
+  return project;
 }
 
-const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-
-export function createToken(claims: object, privateKey: KeyObject) {
-  const content = `${encode({ alg: "ES256", typ: "JWT", kid: KEY_ID })}.${encode(claims)}`;
-  const signature = sign("sha256", Buffer.from(content), { key: privateKey, dsaEncoding: "ieee-p1363" });
-  return `${content}.${signature.toString("base64url")}`;
-}
-
-function isGenuine(token: string, publicKey: KeyObject) {
-  const [header, claims, signature] = token.split(".");
-  return verify(
-    "sha256",
-    Buffer.from(`${header}.${claims}`),
-    { key: publicKey, dsaEncoding: "ieee-p1363" },
-    Buffer.from(signature ?? "", "base64url")
-  );
-}
-
-/** Makes the stand-in stop or start answering when a session has to be renewed. Signing in keeps working. */
-export async function answerRenewals(answered: boolean) {
-  await fetch(SUPABASE_URL + RENEWALS_PATH, { method: "POST", body: JSON.stringify({ answered }) });
-}
+export const answerRenewals = (answered: boolean) => answer(SUPABASE_URL, answered);
 
 /** Playwright calls this before the tests, and the function it returns afterwards. */
 export default async function startFakeSupabase() {
-  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  let renewalsAnswered = true;
-  const { db, api } = await startDatabase();
+  const project = await startDatabase();
+  const supabase = await startSupabase({ port: PORT, project, accounts: AGENTS });
   const whatsApp = await startStandIn(FIRST_PORT + 2, { delayMs: 200, isNew: true });
-  const userOf = ({ id, email }: { id: string; email: string }) => ({ id, aud: "authenticated", role: "authenticated", email, created_at });
-  const refreshTokenOf = ({ id }: { id: string }) => (id === AGENT.id ? REFRESH_TOKEN : `${REFRESH_TOKEN}-${id}`);
-
-  const server = createServer(async (request, response) => {
-    const { pathname, searchParams } = new URL(request.url!, SUPABASE_URL);
-    let body = "";
-    for await (const chunk of request) body += chunk;
-
-    function answer(status: number, content?: unknown, headers = {}) {
-      response.writeHead(status, {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers": request.headers["access-control-request-headers"] ?? "*",
-        "Access-Control-Allow-Methods": "*",
-        "Content-Type": "application/json",
-        ...headers
-      });
-      response.end(content === undefined ? undefined : JSON.stringify(content));
-    }
-
-    if (request.method === "OPTIONS") return answer(204);
-
-    if (pathname === "/auth/v1/.well-known/jwks.json") {
-      return answer(200, { keys: [{ ...publicKey.export({ format: "jwk" }), kid: KEY_ID, alg: "ES256", use: "sig" }] });
-    }
-
-    if (pathname === RENEWALS_PATH) {
-      renewalsAnswered = JSON.parse(body).answered;
-      return answer(204);
-    }
-
-    if (pathname === "/auth/v1/token") {
-      const { email, password, refresh_token } = JSON.parse(body);
-      const isRenewal = searchParams.get("grant_type") === "refresh_token";
-      const agent = AGENTS.find((one) => (isRenewal ? refresh_token === refreshTokenOf(one) : email === one.email && password === one.password));
-      if (isRenewal && !renewalsAnswered) return; // The request stays open, as when a server is stuck.
-      if (!agent) {
-        if (isRenewal) {
-          return answer(400, { code: 400, error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" });
-        }
-        return answer(400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
-      }
-      const expires_in = 3600;
-      const expires_at = Math.floor(Date.now() / 1000) + expires_in;
-      const access_token = createToken({ sub: agent.id, role: "authenticated", exp: expires_at }, privateKey);
-      return answer(200, { access_token, token_type: "bearer", expires_in, expires_at, refresh_token: refreshTokenOf(agent), user: userOf(agent) });
-    }
-
-    const token = request.headers.authorization?.replace("Bearer ", "") ?? "";
-    const isVisitor = token === PUBLIC_KEY;
-    if (!isVisitor && !isGenuine(token, publicKey)) return answer(401, { message: "Not a token of this project" });
-
-    const agent = isVisitor ? null : AGENTS.find(({ id }) => id === JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).sub)!;
-    if (agent && pathname === "/auth/v1/user") return answer(200, userOf(agent));
-    if (agent && pathname === "/auth/v1/logout") return answer(204);
-    if (!pathname.startsWith("/rest/v1/")) return answer(404, { message: "Not part of the stand-in" });
-
-    const reply = await api.handle(
-      new Request(new URL(request.url!, SUPABASE_URL), {
-        method: request.method,
-        headers: request.headers as Record<string, string>,
-        body: body || undefined
-      }),
-      agent ? { role: "authenticated", id: agent.id } : { role: "anon" }
-    );
-    response.writeHead(reply.status, {
-      ...Object.fromEntries(reply.headers),
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Expose-Headers": "Content-Range"
-    });
-    response.end(request.method === "HEAD" ? undefined : await reply.text());
-  });
-
-  await new Promise<void>((resolve) => server.listen(PORT, "localhost", resolve));
   return async () => {
-    server.close();
+    await supabase.stop();
     await whatsApp.stop();
-    await db.close();
+    await project.db.close();
   };
 }

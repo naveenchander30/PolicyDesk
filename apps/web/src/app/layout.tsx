@@ -3,6 +3,7 @@ import { DARK, LIGHT } from "@policydesk/shared/tokens";
 import "./globals.css";
 import "./messages.css";
 import { fontVariables } from "./fonts/fonts";
+import { DemoMark } from "@/components/demo-mark";
 import { ToastProvider } from "@/components/toast-context";
 import { THEME_CSS } from "@/lib/theme";
 
@@ -34,6 +35,7 @@ export default function RootLayout({
         <style dangerouslySetInnerHTML={{ __html: THEME_CSS }} />
       </head>
       <body>
+        <DemoMark />
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

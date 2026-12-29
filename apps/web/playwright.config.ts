@@ -25,6 +25,6 @@ export default defineConfig({
     timezoneId: "Asia/Kolkata",
     screenshot: "only-on-failure",
     // Only this computer is reachable, so the tests also run without internet.
-    launchOptions: { args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost"] }
+    launchOptions: { args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"] }
   }
 });

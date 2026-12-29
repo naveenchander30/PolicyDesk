@@ -9,6 +9,8 @@
     "supabase"
   ],
   "scripts": {
+    "demo": "node --experimental-strip-types --disable-warning=ExperimentalWarning apps/web/demo/index.ts",
+    "start": "node --experimental-strip-types --disable-warning=ExperimentalWarning apps/web/start/index.ts",
     "setup": "node --experimental-strip-types --disable-warning=ExperimentalWarning supabase/setup/index.ts",
     "one-file": "node --experimental-strip-types --disable-warning=ExperimentalWarning supabase/setup/one-file.ts",
     "dev:web": "npm run dev -w policydesk-web --",

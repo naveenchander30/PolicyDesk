@@ -19,11 +19,11 @@ type TouchedFields = {
   password: boolean;
 };
 
-export function AuthForm() {
+export function AuthForm({ account = null }: { /** Filled in already, in the demo. */ account?: { email: string; password: string } | null }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState(account?.email ?? "");
+  const [password, setPassword] = useState(account?.password ?? "");
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [touched, setTouched] = useState<TouchedFields>({ email: false, password: false });
   const [isLoading, setIsLoading] = useState(false);
