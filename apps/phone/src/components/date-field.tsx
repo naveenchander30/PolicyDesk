@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Platform, StyleSheet, useColorScheme, View } from "react-native";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { dayInIndia, formatDate, isDay } from "@policydesk/shared/dates";
+import { TEXTS } from "@policydesk/shared/texts";
 import { Button } from "./button";
 import { FieldButton } from "./field-button";
 import { TextField } from "./text-field";
@@ -27,7 +28,7 @@ function toDay(moment: Date): string {
     .join("-");
 }
 
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MONTHS = TEXTS.months.map((month) => month.toLowerCase());
 
 /** "28/12/2026", "28-12-2026" and "28 Dec 2026" as "2026-12-28". Null for anything that is not one full date. */
 export function readDay(typed: string): string | null {

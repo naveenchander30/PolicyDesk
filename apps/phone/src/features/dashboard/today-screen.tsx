@@ -1,8 +1,8 @@
-import { memo, useCallback, useRef, useState, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { Pressable, RefreshControl, SectionList, StyleSheet, useWindowDimensions, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useIsFocused } from "@react-navigation/native";
-import { dayInIndia, formatDate, formatDay } from "@policydesk/shared/dates";
+import { formatDate, formatDay } from "@policydesk/shared/dates";
 import { errorMessage } from "@policydesk/shared/errors";
 import { formatRupees } from "@policydesk/shared/money";
 import { dueInWords } from "@policydesk/shared/rosette";
@@ -17,42 +17,22 @@ import { Sheet, SheetRow } from "@/components/sheet";
 import { Text } from "@/components/text";
 import { MarkPaidButton, type Marking } from "@/features/payments/payment-row";
 import { usePaymentChanges } from "@/features/payments/use-payment-changes";
-import { ensureInstalments } from "@/features/policies/instalments";
 import { useInsets } from "@/lib/insets";
 import { signOut } from "@/lib/supabase";
-import { withinLimit } from "@/lib/within-limit";
 import { useAppNavigation } from "@/navigation/routes";
 import { COLUMN, EDGE, FONTS, useColors } from "@/theme";
 import { Figures } from "./figures";
 import { RibbonChart } from "./ribbon-chart";
 import { fetchToday, type Today, type TodayRow } from "./today.queries";
+import { useNewInstalments } from "./use-new-instalments";
 
 type Group = Today["groups"][number];
 
 const TITLES: Record<Group["key"], string> = { late: "Late", week: "This week", later: "Later" };
 
-// Shorter than a page may take to load, so that the page still opens when this gets no answer.
-const INSTALMENTS_LIMIT_MS = 6_000;
-
-/** Today, after the payments that are due by now were created. That happens once a day while the app is open. */
-function useToday() {
-  const createdOn = useRef("");
-  return useLoad(
-    useCallback(async (signal: AbortSignal) => {
-      const today = dayInIndia();
-      if (createdOn.current !== today) {
-        await withinLimit(ensureInstalments, undefined, INSTALMENTS_LIMIT_MS).then(
-          () => (createdOn.current = today),
-          () => (createdOn.current = ""),
-        );
-      }
-      return { ...(await fetchToday(signal)), mayMissPayments: createdOn.current !== today };
-    }, []),
-  );
-}
-
 export default function TodayScreen() {
-  const load = useToday();
+  const load = useLoad(fetchToday);
+  const instalments = useNewInstalments({ isLoading: load.loading, reload: load.reload });
   const marking = usePaymentChanges(load.reload);
   const colors = useColors();
   const isFocused = useIsFocused();
@@ -74,18 +54,11 @@ export default function TodayScreen() {
           <>
             <Stage data={data} />
             <Loaded load={load}>
-              {({ stats, renewals, today, mayMissPayments }) => (
+              {({ stats, renewals, today }) => (
                 <>
                   {isNew ? <FirstSteps /> : <Figures stats={stats} />}
                   <View style={styles.column}>
-                    {mayMissPayments ? (
-                      <View style={styles.problem}>
-                        <Problem
-                          message="New instalments could not be created. Payments may be missing here."
-                          onRetry={load.reload}
-                        />
-                      </View>
-                    ) : null}
+                    <NewInstalments {...instalments} />
                     <Renewals renewals={renewals} today={today} onRetry={load.reload} />
                   </View>
                 </>
@@ -109,6 +82,27 @@ export default function TodayScreen() {
         )}
       />
       {marking.notice}
+    </View>
+  );
+}
+
+/** Says so while the sums of this page are not complete. */
+function NewInstalments({ state, created, retry }: ReturnType<typeof useNewInstalments>) {
+  if (state === "ready") return null;
+  if (state === "failed") {
+    return (
+      <View style={styles.problem}>
+        <Problem message="New instalments could not be created. Payments may be missing here." onRetry={retry} />
+      </View>
+    );
+  }
+  return (
+    <View style={styles.problem}>
+      {/* Read out once. The count changes too often for that. */}
+      <Text accessibilityLiveRegion="polite">
+        Creating the new payments of your policies. The sums here are not complete yet.
+      </Text>
+      <Text color="dim">{`${created.toLocaleString("en-IN")} created so far.`}</Text>
     </View>
   );
 }

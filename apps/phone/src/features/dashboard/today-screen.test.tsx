@@ -82,8 +82,7 @@ describe("today", () => {
     answerAfter(5);
     switchTo("active");
     expect(shownFigures()).toContain("Overdue payments: 1");
-    // The instalments of the new day are created first, then everything is read.
-    await pass(10);
+    await pass(5);
     expect(shownFigures()).toContain("Overdue payments: 2");
     // Only the open screen reads again: its five figures, what is owed and the three parts of the list.
     expect(sentWith("GET")).toHaveLength(requests + 9);
