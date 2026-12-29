@@ -40,6 +40,9 @@ export async function sql(text: string): Promise<string> {
   return result;
 }
 
+/** With REAL_MAIL=supabase the sign-in server sends its own mail, as in a free project without a mail server. */
+export const HAS_OWN_TEXT = process.env.REAL_MAIL !== "supabase";
+
 /** Playwright calls this before the tests, and the function it returns afterwards. */
 export default async function startServers() {
   let backend: Backend | null = null;
@@ -60,7 +63,7 @@ export default async function startServers() {
     await backend?.stop();
   };
   try {
-    backend = await startBackend({ port: BACKEND_PORT, siteUrl: APP_URL, recoveryMail: RECOVERY_MAIL });
+    backend = await startBackend({ port: BACKEND_PORT, siteUrl: APP_URL, recoveryMail: HAS_OWN_TEXT ? RECOVERY_MAIL : undefined });
     await backend.sql("create extension if not exists pg_cron");
     for (const { email, password } of [AGENT, OTHER]) {
       const { error } = await asOwner().auth.admin.createUser({ email, password, email_confirm: true });

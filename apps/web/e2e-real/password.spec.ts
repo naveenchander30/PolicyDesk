@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { APP_URL, asOwner, MAIL_URL } from "./servers";
+import { APP_URL, asOwner, HAS_OWN_TEXT, MAIL_URL } from "./servers";
 
 const NEW_PASSWORD = "a-new-password-of-mine";
 
@@ -33,6 +33,7 @@ async function choosePassword(page: Page) {
 }
 
 test("the emailed link works in another browser, once, and also after a scanner has opened it", async ({ browser }) => {
+  test.skip(!HAS_OWN_TEXT, "This is about PolicyDesk's own mail.");
   const email = "forgetful@example.test";
   await askForLink(browser, email);
   const link = await linkFor(email);
@@ -59,4 +60,22 @@ test("the emailed link works in another browser, once, and also after a scanner 
   await later.getByLabel("Password").fill(NEW_PASSWORD);
   await later.getByRole("button", { name: "Log in" }).click();
   await expect(later).toHaveURL("/today");
+});
+
+test("the link of Supabase's own mail works in the browser that asked for it, and says so in another", async ({ browser }) => {
+  test.skip(HAS_OWN_TEXT, "Only with REAL_MAIL=supabase.");
+  const email = "forgetful-too@example.test";
+  const page = await askForLink(browser, email);
+  const link = await linkFor(email);
+  expect(link).toContain("/auth/v1/verify?");
+  await page.goto(link);
+  await expect(page).toHaveURL("/reset-password");
+  await choosePassword(page);
+  await expect(page.getByText(`The password for ${email} is changed.`)).toBeVisible();
+
+  const second = "forgetful-again@example.test";
+  await askForLink(browser, second);
+  const elsewhere = await (await browser.newContext()).newPage();
+  await elsewhere.goto(await linkFor(second));
+  await expect(elsewhere).toHaveURL("/forgot-password?problem=link");
 });
