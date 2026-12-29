@@ -5,6 +5,8 @@ export const TEXTS = {
   amountHelp: "Enter an amount in rupees, like 15000 or 15,000.50.",
   error: {
     alreadyPaid: "This payment was already marked as paid.",
+    renewedAlready: "This policy was renewed already. Open it to see the policy that follows.",
+    thereAlready: "There is already a record like this. Load the page again to see it.",
     savedDifferently: "This was already saved when you pressed the button before, with other details. Go back to see it.",
     notResponding: "The server is not responding. Try again in a few minutes.",
     sessionEnded: "Your session has ended. Sign in again.",
@@ -13,6 +15,17 @@ export const TEXTS = {
     noAccess: "You do not have access to this record.",
     unknown: "Something went wrong. Please try again.",
     offline: "Could not reach the server. Check your connection and try again."
+  },
+  saving: {
+    gone: "This {what} was deleted in the meantime. Nothing was saved.",
+    changed: "This {what} was changed in the meantime. Nothing was saved, and what you typed is still here. It says now: {facts}.",
+    load: "Load the changes",
+    empty: "empty",
+    on: "on",
+    off: "off",
+    client: "another client",
+    automatic: "Create the payments for me",
+    graceDays: "Days to pay late"
   },
   rosette: {
     noDueDate: "No due date",
@@ -45,7 +58,12 @@ export const TEXTS = {
     dateWrong: "This is not a day in the calendar.",
     receivedMissing: "Enter the amount that was received.",
     paidOnMissing: "Enter the day it was paid.",
-    paidOnLater: "The day it was paid cannot be after today."
+    paidOnLater: "The day it was paid cannot be after today.",
+    coveredAlready: "{amount} was received already, so nothing is left to pay. Enter a higher amount, or mark it as paid.",
+    changed: "This payment was changed in the meantime. Nothing was saved. It says now: {facts}.",
+    gone: "This payment was deleted in the meantime. Nothing was saved.",
+    notUndone: "Not undone, because this payment was changed in the meantime.",
+    notUndoneGone: "Not undone, because this payment was deleted in the meantime."
   },
   frequency: {
     monthly: "Monthly",
@@ -168,6 +186,12 @@ export const TEXTS = {
     phoneUnusable: "WhatsApp cannot use this phone number. It is saved as written.",
     emailOdd: "This does not look like an email address. It is saved as written.",
     samePhone: "{name} has the same phone number. This becomes a separate client.",
+    idOfClient: "The ID in this row belongs to {name}, {phone}. Empty the ID, or correct the row.",
+    idOfPolicy: "The ID in this row belongs to {name}, {policy}. Empty the ID, or correct the row.",
+    renamedClient: "The ID belongs to {name}, {phone}, so this is the same client with other details.",
+    renamedPolicy: "The ID belongs to {name}, {policy}, so this is the same policy with another name for the client.",
+    policyNumbered: "policy {number}",
+    policyUnnumbered: "a policy without a number",
     clientThere: "This client is already in PolicyDesk and is not changed.",
     clientInFile: "This is the same client as in row {row}.",
     clientByName: "Found by name only: {name}, {phone}.",

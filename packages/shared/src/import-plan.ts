@@ -218,6 +218,21 @@ export function planImport(
       if (!isGood(record)) problem(fill(texts.dependsOnRow, { row: record.row!.number }));
     }
 
+    // A row that was copied still has the IDs of the row it was copied from. What it says about the client or the policy
+    // then contradicts them, and a payment would land on somebody else. One thing may be new since the export, such as
+    // the name of a client.
+    const isNamed = (client: Client, name: string | null, phone: string | null) =>
+      (!name || nameKey(client.name) === nameKey(name)) && (!phone || phoneKey(client.phone) === phoneKey(phone));
+    /** Whether the row names another client than the one with its ID. */
+    const namesOther = (client: Known<Client>, name: string | null, phone: string | null) =>
+      !isNamed(client, name, phone) &&
+      (phone ? clientsByPhone.get(phoneKey(phone)) : clientsByName.get(nameKey(name!))).some((other) => other !== client && isNamed(other, name, phone));
+    const isNumbered = (policy: Policy, policyNumber: string) => policy.policy_number !== null && keyOf(policy.policy_number) === keyOf(policyNumber);
+    const wordsFor = (policy: Known<Policy>) => ({
+      name: clientsById.get(policy.client_id)!.name,
+      policy: policy.policy_number ? fill(texts.policyNumbered, { number: policy.policy_number }) : texts.policyUnnumbered
+    });
+
     /** The client this row names: a known one, or a new one. Null when that is not clear, with the problem noted. */
     function findOrAddClient(): Known<Client> | null {
       const name = text("clientName", 200);
@@ -226,7 +241,20 @@ export function planImport(
       const notesOfClient = kind === "clients" ? take("notes", readNotes(cell("notes"))) : null;
 
       const exact = clientsById.get(id("clientId") ?? "");
-      if (exact && isGood(exact)) return exact;
+      if (exact && isGood(exact)) {
+        const isPhone = phone !== null && isNamed(exact, null, phone);
+        const ownsPolicy = kind === "policies" && policiesByNumber.get(keyOf(textOf(cell("policyNumber")))).some(({ client_id }) => client_id === exact.id);
+        // A list of clients only says that this one is there, so another phone number does no harm.
+        const isSameName = kind === "clients" && name !== null && isNamed(exact, name, null);
+        if (!isNamed(exact, name, phone)) {
+          if (namesOther(exact, name, phone) || !(isPhone || ownsPolicy || isSameName)) {
+            problem(fill(texts.idOfClient, { name: exact.name, phone: exact.phone }));
+            return null;
+          }
+          notes.push(fill(texts.renamedClient, { name: exact.name, phone: exact.phone }));
+        }
+        return exact;
+      }
       need("clientName", name);
       if (kind === "clients") need("phone", phone);
       if (!name || !isClear("phone")) return null;
@@ -297,6 +325,16 @@ export function planImport(
       const type = types.get(keyOf(typeName));
       const sameNumber = policyNumber ? policiesByNumber.get(keyOf(policyNumber)).filter(isGood) : [];
       const exact = policiesById.get(id("policyId") ?? "");
+      if (exact && isGood(exact)) {
+        const isSame = policyNumber ? isNumbered(exact, policyNumber) : !type || exact.insurance_type_id === type.id;
+        const isNewClient = client.row?.number === number;
+        if (!isSame || (exact.client_id !== client.id && !(isNewClient && policyNumber))) return problem(fill(texts.idOfPolicy, wordsFor(exact)));
+        if (exact.client_id !== client.id) {
+          // The client was only given another name, so there is no new one to add.
+          adds.length = 0;
+          notes.splice(0, notes.length, fill(texts.renamedPolicy, wordsFor(exact)));
+        }
+      }
       const known =
         (exact && isGood(exact) ? exact : undefined) ??
         (policyNumber
@@ -366,7 +404,19 @@ export function planImport(
       const typeName = text("insuranceType", 100);
       const policyNumber = code("policyNumber");
       const exact = policiesById.get(id("policyId") ?? "");
-      if (exact) return exact;
+      if (exact) {
+        const owner = clientsById.get(exact.client_id)!;
+        const typeOfRow = types.get(keyOf(typeName ?? ""));
+        const isSame = policyNumber ? isNumbered(exact, policyNumber) : !typeOfRow || exact.insurance_type_id === typeOfRow.id;
+        const isThere = paymentsById.get(id("paymentId") ?? "")?.policy_id === exact.id;
+        const isRenamed = policyNumber || (phone && isNamed(owner, null, phone)) || (isThere && isNamed(owner, name, null));
+        if (!isSame || (!isNamed(owner, name, phone) && (namesOther(owner, name, phone) || !isRenamed))) {
+          problem(fill(texts.idOfPolicy, wordsFor(exact)));
+          return null;
+        }
+        if (!isNamed(owner, name, phone)) notes.push(fill(texts.renamedPolicy, wordsFor(exact)));
+        return exact;
+      }
       if (!isClear("policyNumber") || !isClear("phone")) return null;
 
       const isOfClient = ({ client_id }: Policy) => {
