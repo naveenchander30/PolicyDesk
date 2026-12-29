@@ -1,8 +1,7 @@
 # How long a premium can be paid late
 
-The usual rules that PolicyDesk starts from, looked up on 28 December 2026. They
-are guidance for the agent and no promise of cover: the policy document and the
-insurer decide. An agent can set other days for a policy (`policies.grace_days`).
+The rules PolicyDesk starts from. The policy document decides, so an agent can set other days for a policy
+(`policies.grace_days`).
 
 | Kind | Paid monthly | Quarterly, half-yearly, yearly | Single premium |
 |---|---|---|---|
@@ -18,23 +17,19 @@ including 16 December.
 
 ## Sources
 
-- **Life:** the policyholder site of the regulator IRDAI,
-  <https://www.policyholder.gov.in/web/guest/life3>: 15 days for monthly and 30
-  days for yearly, half-yearly and quarterly payment, from the first unpaid
-  premium. Read directly. The policies of LIC say "one month but not less than 30
-  days" for the longer frequencies, so a premium can have a day more there.
-  PolicyDesk shows 30 days, the shorter of the two.
-- **Health:** IRDAI, Master Circular on Health Insurance Business of 29 May 2024:
-  15 days for monthly and 30 days for quarterly, half-yearly and annual
-  instalments. Cover goes on in that time when the premium is paid in
-  instalments during the policy period. Otherwise the policy decides. The
-  regulator's site refused the download, so this is from a search excerpt of the
-  circular, and [Star Health](https://www.starhealth.in/health-insurance/grace-period-in-health-insurance/)
-  gives the same days. Insurers differ on what is covered in between, which is
-  why no text in PolicyDesk speaks about cover in the grace period.
+IRDAI is the regulator of insurance in India. "The circular" is its Master Circular on Protection of Policyholders'
+Interests, 2024 (Ref. IRDAI/PP&GR/CIR/MISC/117/9/2024, 5 September 2024;
+[copy of the text](https://taxguru.in/wp-content/uploads/2024/09/IRDAI-Strengthens-measures-to-empower-the-Policyholders.pdf)).
+
+- **Life:** the circular, Section 1, Part A "Life Insurance Policies", "Grace Period for payment of premium": 15 days
+  from the due date for monthly instalments, 30 days for quarterly, half-yearly and annual ones, in policies that are
+  not paid with a single premium. The policies of LIC say "one month but not less than 30 days" for the longer
+  frequencies, so a premium can have a day more there. PolicyDesk shows 30 days, the shorter of the two.
+- **Health:** the circular, Section 1, Part B "Health Insurance Policies", under the same heading: the same days. When
+  the premium is paid in instalments during the policy period, cover goes on in that time. Otherwise it follows the
+  terms of the policy, which is why no text in PolicyDesk speaks about cover in the grace period.
 - **Motor:** cover ends with the policy. A no-claim bonus is lost when the policy
   is not renewed within 90 days, and a late renewal can need an inspection:
-  <https://www.tataaig.com/disclaimers/motor>. Read directly.
+  <https://www.tataaig.com/disclaimers/motor>.
 
-Somebody who knows the business should confirm this table before agents rely on
-it. It lives in one place: `usualGraceDays()` in `packages/shared/src/grace.ts`.
+The table lives in one place in the code: `usualGraceDays()` in `packages/shared/src/grace.ts`.
