@@ -370,6 +370,9 @@ button:disabled::after,
 .brand-mark {
   width: 30px;
   height: 30px;
+}
+
+.brand-mark path {
   fill: currentColor;
 }
 
