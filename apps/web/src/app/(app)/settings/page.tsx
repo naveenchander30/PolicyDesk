@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { headers } from "next/headers";
 import { PasswordSettings } from "@/features/settings/password-settings";
 import { WhatsAppHelp } from "@/features/settings/whatsapp-help";
 import { WhatsAppSettings } from "@/features/settings/whatsapp-settings";
-import { publicHost } from "@/lib/origin";
+import { ownOrigin } from "@/lib/origin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchCheckedConnection } from "@/lib/whatsapp/connection";
 import { demoUrl } from "@/lib/whatsapp/graph";
@@ -30,13 +31,15 @@ export default async function SettingsPage() {
         connection={saved && withoutWebhook(saved)}
         webhook={
           saved && isPossible
-            ? { address: `${await ownOrigin()}/api/webhooks/whatsapp/${saved.webhook_id}`, verifyToken: verifyToken(saved.webhook_id) }
+            ? { address: `${ownOrigin(await headers())}/api/webhooks/whatsapp/${saved.webhook_id}`, verifyToken: verifyToken(saved.webhook_id) }
             : null
         }
         notPossible={isPossible ? null : SECRET_KEY_HELP}
         isDemo={demoUrl() !== null}
       />
       <WhatsAppHelp />
+      <h2>Phone</h2>
+      <p>The Android app shows the same clients and payments. <Link href="/phone">Connect a phone</Link></p>
       <h2>Password</h2>
       <p>You are signed in as {data?.claims.email}. Changing the password signs out your other devices.</p>
       <PasswordSettings email={data?.claims.email ?? ""} />
@@ -46,12 +49,4 @@ export default async function SettingsPage() {
 
 function withoutWebhook<T extends { webhook_id: string }>({ webhook_id: _, ...rest }: T) {
   return rest;
-}
-
-/** The address of this site as the browser sees it. */
-async function ownOrigin(): Promise<string> {
-  const list = await headers();
-  const host = publicHost(list) ?? "localhost";
-  const isLocal = /^(localhost|127\.0\.0\.1)(:|$)/.test(host);
-  return `${list.get("x-forwarded-proto")?.split(",")[0] ?? (isLocal ? "http" : "https")}://${host}`;
 }

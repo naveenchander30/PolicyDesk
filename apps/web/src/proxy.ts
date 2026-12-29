@@ -7,8 +7,9 @@ import { OUTAGE_PAGE } from "@/lib/outage-page";
 // Left alone, the library keeps trying for 25 seconds when Supabase is down.
 const LONGEST_WAIT_MS = 5000;
 
-// For agents who forgot their password. Neither page shows anything private.
-const OPEN_PAGES = ["/forgot-password", "/reset-password"];
+// For agents who forgot their password, and for connecting a phone, where nobody is signed in yet. None of these pages
+// shows anything private.
+const OPEN_PAGES = ["/forgot-password", "/reset-password", "/phone"];
 
 function giveUpAfter(ms: number) {
   return new Promise<{ data: null; error: AuthRetryableFetchError }>((resolve) => {

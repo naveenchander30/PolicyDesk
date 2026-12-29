@@ -2103,6 +2103,109 @@ dialog::backdrop {
   opacity: 0.6;
 }
 
+/* ── Connecting a phone ── */
+.phone-page {
+  display: grid;
+  max-width: 1080px;
+  align-content: start;
+  gap: 32px 72px;
+  margin: 0 auto;
+  padding: 28px var(--gutter) 72px;
+}
+
+.phone-page h1,
+.phone-page .brand,
+.phone-page .notice,
+.phone-other {
+  grid-column: 1 / -1;
+}
+
+.phone-page .brand {
+  min-height: 44px;
+  justify-self: start;
+}
+
+.phone-page strong {
+  overflow-wrap: anywhere;
+}
+
+.phone-code svg {
+  display: block;
+  width: 100%;
+  border: 1.5px solid var(--text);
+  /* A scanner needs dark squares on a light ground, in the dark theme too. */
+  background: #fff;
+}
+
+.phone-code path {
+  fill: #000;
+}
+
+.phone-code figcaption {
+  margin-top: 12px;
+  color: var(--dim);
+}
+
+.phone-steps {
+  border-top: 1.5px solid var(--text);
+  counter-reset: step;
+  list-style: none;
+}
+
+.phone-steps li {
+  position: relative;
+  border-bottom: 1px solid var(--rule);
+  padding: 18px 0 22px 44px;
+  counter-increment: step;
+}
+
+.phone-steps li::before {
+  position: absolute;
+  left: 0;
+  color: var(--dim);
+  content: counter(step);
+  font: italic 1.375rem / 1.3 var(--serif);
+}
+
+.phone-steps h2 {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+}
+
+.phone-steps .button {
+  margin-top: 14px;
+}
+
+.phone-other {
+  max-width: 76ch;
+  color: var(--dim);
+}
+
+.phone-page .on-phone {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  .phone-page:has(.phone-code) {
+    grid-template-columns: 280px 1fr;
+  }
+}
+
+/* A phone shows the buttons in place of a code for itself. */
+@media (max-width: 760px) {
+  .phone-page .on-computer {
+    display: none;
+  }
+
+  .phone-page .on-phone {
+    display: revert;
+  }
+
+  .phone-page .button.on-phone {
+    display: inline-flex;
+  }
+}
+
 /* ── Start and sign-in ── */
 .public-page {
   display: flex;

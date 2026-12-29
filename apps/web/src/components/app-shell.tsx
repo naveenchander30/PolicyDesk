@@ -37,6 +37,7 @@ const moreLinks = [
   { href: "/commission", label: "Commission" },
   { href: "/insurance-types", label: "Insurance types" },
   { href: "/import", label: "Import and export" },
+  { href: "/phone", label: "Phone app" },
   { href: "/settings", label: "Settings" },
 ];
 
