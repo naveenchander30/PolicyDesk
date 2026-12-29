@@ -23,3 +23,6 @@ dist
 
 # Copies of the records that the setup makes
 policydesk-backup-*.sql
+
+# Netlify
+.netlify

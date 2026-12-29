@@ -1,0 +1,7 @@
+# For Netlify, when it builds the web app from GitHub (docs/online.md). A build never touches the database.
+[build]
+  command = "npm run build -w policydesk-web"
+  publish = "apps/web/.next"
+
+[build.environment]
+  NODE_VERSION = "22"
