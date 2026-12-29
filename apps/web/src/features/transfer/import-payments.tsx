@@ -102,7 +102,7 @@ export function ImportPayments({ importId }: { importId: string }) {
                         Not paid
                       </button>
                     )}
-                    <Link className="quiet-button" href={`/policies/${policy.id}/edit`} aria-label={`Edit the policy of ${policy.clients.name}`}>
+                    <Link className="quiet-button" href={`/policies/${policy.id}/edit?payments=create`} aria-label={`Edit the policy of ${policy.clients.name}`}>
                       {why.isLate ? "Paid: set the next date" : "Edit"}
                     </Link>
                   </li>

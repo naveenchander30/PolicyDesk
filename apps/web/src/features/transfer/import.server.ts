@@ -257,7 +257,15 @@ export async function runImport(
   return { changed: (await prepare(supabase, file, choices)).preview };
 }
 
-export type PastImport = { id: string; file_name: string; added: ImportResult; created_at: string; undone_at: string | null };
+export type PastImport = {
+  id: string;
+  file_name: string;
+  added: ImportResult;
+  created_at: string;
+  undone_at: string | null;
+  /** Its active policies that have no payments, and for which none are created. */
+  withoutPayments: number;
+};
 
 /** Latest first. */
 export async function fetchImports(supabase: SupabaseClient): Promise<PastImport[]> {
@@ -268,7 +276,20 @@ export async function fetchImports(supabase: SupabaseClient): Promise<PastImport
     .order("id")
     .limit(50);
   if (error) throw error;
-  return data;
+  if (data.length === 0) return [];
+
+  const waiting = await fetchAllRows<{ import_id: string; payments: { id: string }[] }>((from, to) =>
+    supabase
+      .from("policies")
+      .select("import_id, payments(id)", { count: "exact" })
+      .in("import_id", data.map(({ id }) => id))
+      .eq("auto_instalments", false)
+      .eq("status", "active")
+      .limit(1, { referencedTable: "payments" })
+      .order("id")
+      .range(from, to)
+  );
+  return data.map((row) => ({ ...row, withoutPayments: waiting.filter(({ import_id, payments }) => import_id === row.id && payments.length === 0).length }));
 }
 
 /** What was done with imported records since the import. */

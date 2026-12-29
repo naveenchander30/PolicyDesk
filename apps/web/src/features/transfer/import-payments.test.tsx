@@ -1,8 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "@/components/toast-context";
 import { fakeDataApi, uuid } from "@/test/fake-data-api";
+import type { PastImport } from "./import.server";
 import { ImportPayments } from "./import-payments";
+import { PastImports } from "./past-imports";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -42,7 +45,7 @@ describe("ImportPayments", () => {
     expect(screen.getAllByRole("listitem").map((item) => item.querySelector("p")!.textContent)).toEqual([
       "The due date has passed", "The due date has passed", "Missing: how often it is paid"
     ]);
-    expect(screen.getByRole("link", { name: "Edit the policy of Joseph" })).toHaveAttribute("href", `/policies/${uuid(14)}/edit`);
+    expect(screen.getByRole("link", { name: "Edit the policy of Joseph" })).toHaveAttribute("href", `/policies/${uuid(14)}/edit?payments=create`);
   });
 
   it("adds premiums as late only when the agent says that they are not paid", async () => {
@@ -91,5 +94,16 @@ describe("ImportPayments", () => {
 
     await press("Create the coming payments");
     expect(await screen.findByText(/created for 151 policies/)).toBeInTheDocument();
+  });
+
+  it("can also be reached later, from the earlier imports, until every policy has payments", async () => {
+    cleanup();
+    const past = { id: uuid(1), file_name: "book.csv", added: { clients: 5, policies: 5 }, created_at: "2026-12-20T06:00:00Z", undone_at: null } as unknown as PastImport;
+    render(<ToastProvider><PastImports imports={[{ ...past, withoutPayments: 4 }, { ...past, id: uuid(2), file_name: "old.csv", withoutPayments: 0 }]} /></ToastProvider>);
+    expect(screen.getByText("4 policies have no payments yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /old\.csv.*payments|Payments.*old\.csv/ })).not.toBeInTheDocument();
+    await press("Payments for the policies of book.csv");
+    await press("Create the coming payments");
+    expect(await screen.findByText(/Payments are created for 1 policy\./)).toBeInTheDocument();
   });
 });

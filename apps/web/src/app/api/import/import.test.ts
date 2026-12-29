@@ -65,7 +65,8 @@ describe("importing", () => {
     expect(again.isReady).toBe(false);
 
     const { imports } = await (await listRoute(new Request(APP))).json();
-    expect(imports).toMatchObject([{ id, file_name: "book.csv", undone_at: null }]);
+    // The step after an import can also be done later, for as long as there are policies without payments.
+    expect(imports).toMatchObject([{ id, file_name: "book.csv", undone_at: null, withoutPayments: 3 }]);
     expect((await undo(id)).status).toBe(204);
     expect([await count("clients"), await count("policies"), await count("insurance_types")]).toEqual([1, 0, 0]);
   });
