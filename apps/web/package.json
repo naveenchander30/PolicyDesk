@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:real": "playwright test --config playwright.real.config.ts",
     "demo:whatsapp": "node --experimental-strip-types demo/whatsapp.ts",
     "typecheck": "tsc --noEmit"
   },
