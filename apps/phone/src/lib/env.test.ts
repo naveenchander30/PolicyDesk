@@ -14,6 +14,10 @@ describe("getSupabaseEnv", () => {
     });
   });
 
+  it("has none in an app that is told its server on the phone", () => {
+    expect(getSupabaseEnv({ EXPO_PUBLIC_SUPABASE_URL: "", EXPO_PUBLIC_SUPABASE_ANON_KEY: "" })).toBeNull();
+  });
+
   it("throws a clear error when the Supabase URL is missing", () => {
     expect(() =>
       getSupabaseEnv({

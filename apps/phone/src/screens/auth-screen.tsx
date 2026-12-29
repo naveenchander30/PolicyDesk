@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { KeyboardAvoidingView, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { errorMessage } from "@policydesk/shared/errors";
@@ -23,7 +23,7 @@ type FormErrors = {
   submit?: string;
 };
 
-export function AuthScreen() {
+export function AuthScreen({ server }: { server?: ReactNode }) {
   const colors = useColors();
   const { top, bottom } = useInsets();
   const { width } = useWindowDimensions();
@@ -124,6 +124,7 @@ export function AuthScreen() {
               <Button title="Log in" onPress={handleSubmit} isBusy={submitting} />
               <Button title="Forgot your password?" onPress={() => setHasForgotten(true)} isQuiet />
               <Text color="dim">No account yet? Contact your agency admin.</Text>
+              {server}
             </>
           )}
         </View>

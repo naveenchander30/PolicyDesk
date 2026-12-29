@@ -15,9 +15,12 @@ function readPublicEnv(): EnvSource {
   };
 }
 
-export function getSupabaseEnv(source: EnvSource = readPublicEnv()): SupabaseEnv {
+/** The project that this app was built for. Null in an app that is told its server on the phone. */
+export function getSupabaseEnv(source: EnvSource = readPublicEnv()): SupabaseEnv | null {
   const url = source.EXPO_PUBLIC_SUPABASE_URL?.trim();
   const anonKey = source.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
+
+  if (!url && !anonKey) return null;
 
   if (!url) {
     throw new Error("Missing EXPO_PUBLIC_SUPABASE_URL");

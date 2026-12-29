@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { View, StyleSheet } from "react-native";
 import { supabase } from "@/lib/supabase";
 import { AuthScreen } from "@/screens/auth-screen";
@@ -13,7 +13,12 @@ const LONGEST_WAIT_MS = 10_000;
 
 type GateState = "checking" | "unreachable" | "signed-in" | "signed-out";
 
-export function AuthGate() {
+type Props = {
+  /** Shown below the login form: which server this is, and the way to another one. */
+  server?: ReactNode;
+};
+
+export function AuthGate({ server }: Props) {
   const [state, setState] = useState<GateState>("checking");
   const colors = useColors();
 
@@ -47,7 +52,7 @@ export function AuthGate() {
   }, [state]);
 
   if (state === "signed-in") return <AppNavigator />;
-  if (state === "signed-out") return <AuthScreen />;
+  if (state === "signed-out") return <AuthScreen server={server} />;
 
   return (
     <View style={[styles.center, { backgroundColor: colors.ground }]}>
@@ -59,10 +64,11 @@ export function AuthGate() {
           onRetry={() => setState("checking")}
         />
       )}
+      {state === "unreachable" ? server : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: "center", padding: EDGE },
+  center: { flex: 1, justifyContent: "center", padding: EDGE, gap: 24 },
 });

@@ -3,7 +3,7 @@ import { useFonts } from "expo-font";
 import { StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
-import { AuthGate } from "@/components/auth-gate";
+import { ServerGate } from "@/components/server-gate";
 import { FONTS, useColors } from "@/theme";
 import medium from "./assets/fonts/HankenGrotesk-Medium.ttf";
 import bold from "./assets/fonts/HankenGrotesk-Bold.ttf";
@@ -24,7 +24,7 @@ export default function App() {
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <View style={[styles.root, { backgroundColor: colors.ground }]}>
           {/* Without its fonts the app is less pretty, but works. */}
-          {hasFonts || fontProblem ? <AuthGate /> : null}
+          {hasFonts || fontProblem ? <ServerGate /> : null}
         </View>
         <StatusBar style="auto" />
       </SafeAreaProvider>

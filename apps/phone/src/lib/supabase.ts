@@ -1,9 +1,8 @@
 import { AppState, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createClient } from "@supabase/supabase-js";
-import { getSupabaseEnv } from "@/lib/env";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getSupabaseEnv, type SupabaseEnv } from "@/lib/env";
 
-const env = getSupabaseEnv();
 const isBrowser = Platform.OS === "web";
 
 const AUTH_REQUEST_LIMIT_MS = 15_000;
@@ -79,39 +78,48 @@ async function endSessionOnServer(input: RequestInfo | URL, init?: RequestInit):
  */
 const answerWithoutSession = () => reply(401, { code: "NOT_SENT", message: "Network request failed" });
 
-async function fetchFromProject(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+async function fetchFromProject(anonKey: string, input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = String(input);
   if (url.includes("/auth/v1/token?grant_type=refresh_token")) return renewSession(input, init);
   if (url.includes("/auth/v1/logout")) return endSessionOnServer(input, init);
   if (url.includes("/auth/v1/")) return fetchWithLimit(AUTH_REQUEST_LIMIT_MS, input, init);
 
-  const isSignedIn = new Headers(init?.headers).get("Authorization") !== `Bearer ${env.anonKey}`;
+  const isSignedIn = new Headers(init?.headers).get("Authorization") !== `Bearer ${anonKey}`;
   return isSignedIn ? fetch(input, init) : answerWithoutSession();
 }
 
 /**
  * The one connection the whole app shares. A second one would not know that the
- * agent has signed in.
+ * agent has signed in. It is there before any screen that uses it is shown.
  */
-export const supabase = createClient(env.url, env.anonKey, {
-  auth: {
-    // A browser keeps the session in its own storage.
-    storage: isBrowser ? undefined : AsyncStorage,
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: false,
-  },
-  global: { fetch: fetchFromProject },
-});
+export let supabase: SupabaseClient;
+
+/** Connects the app to a project, in place of the one before. */
+export function openProject({ url, anonKey }: SupabaseEnv) {
+  supabase?.auth.stopAutoRefresh();
+  supabase = createClient(url, anonKey, {
+    auth: {
+      // A browser keeps the session in its own storage.
+      storage: isBrowser ? undefined : AsyncStorage,
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+    },
+    global: { fetch: (input, init) => fetchFromProject(anonKey, input, init) },
+  });
+}
+
+const builtFor = getSupabaseEnv();
+if (builtFor) openProject(builtFor);
 
 // Timers stop while a phone app is in the background, so the session has to be
 // renewed when the agent comes back to it.
 if (!isBrowser) {
   AppState.addEventListener("change", (state) => {
     if (state === "active") {
-      supabase.auth.startAutoRefresh();
+      supabase?.auth.startAutoRefresh();
     } else {
-      supabase.auth.stopAutoRefresh();
+      supabase?.auth.stopAutoRefresh();
     }
   });
 }
