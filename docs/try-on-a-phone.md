@@ -4,7 +4,7 @@ This takes about twenty minutes. You need the phone, the computer with this fold
 
 ## Once
 
-1. **Database.** Run the files in `supabase/migrations` in your Supabase project, in the order given in the [README](../README.md#1-set-up-the-database), up to and including `008`. Without the later ones, policies cannot be saved.
+1. **Database.** Run the files in `supabase/migrations` in your Supabase project, in the order given in the [README](../README.md#1-set-up-the-database), all of them up to `012`. Without the last ones, clients and policies cannot be opened or saved.
 2. **An account to play with.** In Supabase, under Authentication > Users, add a second user, for example `test@` your own domain. Every agent sees only their own records, so nothing you do with it touches your real clients.
 3. **Settings.** Copy `apps/phone/.env.example` to `apps/phone/.env.local`. Fill in the project URL and the public key ("anon" or "publishable"). Supabase shows both when you press "Connect" at the top of your project. Never use the secret key here.
 4. **Packages.** In this folder, run `npm ci`.

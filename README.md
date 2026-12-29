@@ -1,46 +1,49 @@
 # PolicyDesk
 
-PolicyDesk helps independent insurance agents in India keep track of clients, policies and premium payments: who owes what, what is overdue, and who should be reminded.
+PolicyDesk is for independent insurance agents in India. It shows who owes what, what is late, and who to remind.
 
-It is one product with two apps that share one Supabase database:
+It has two apps on one Supabase database: a **web app** for the desk (`apps/web`) and a **phone app** for the way (`apps/phone`).
 
-- **Web app** (`apps/web`): the full tool for the desk, with insurance types, WhatsApp messages and payment reminders. Built with **Next.js 16** (App Router) and plain CSS.
-- **Phone app** (`apps/phone`): clients, policies and payments on the go. Built with **Expo 56**.
+![Today in the web app: the money that is late, and the days on which more is due](docs/images/today.png)
 
-## Features
+![Three screens of the phone app: Today, a payment that was just marked as paid, and a client](docs/images/phone.png)
+
+## What it does
 
 | | Web | Phone |
 |---|---|---|
-| **Sign-in** | Email and password. Each agent sees only their own records | The same account. The app stays signed in after it is closed. Signing out affects this phone only and works without a connection |
-| **Passwords** | "Forgot your password?" sends a link to choose a new one. An agent who knows the current one changes it in Settings | "Forgot your password?" sends the same link. The new password is chosen in the browser |
-| **Today** | What is late and what is due in the next 30 days, day by day, with "Mark paid" beside each payment. Every policy is a drawing: one band for each full year paid (a dot in the middle before the first one), and an outer ring that closes when the current payment is paid. Late payments are sorted by how many days are usually left to pay them. Below are overdue and pending payments, paid this month, clients and active policies, each linked to its list | The same, with the next two weeks as a line that swells on the days when money is due. A payment that is marked as paid fills the screen for a moment. Late payments say how many days are usually left to pay them, and a line points to policies that end soon |
-| **Import and export** | Reads your own Excel or CSV file, finds the columns, and shows every row with its problems before anything is saved. One button takes an import back. Everything can be exported again as Excel or CSV | Only in the web app |
-| **Clients** | Add, edit, search by name, phone, policy or vehicle number. The list starts with what is due next. Delete a client after seeing exactly what goes. Put clients together as a family, with one contact | Every client with what they owe, and a list of the late ones. Search by name, email, phone number or policy number. Press a phone number to call or to open WhatsApp. Every policy of a client is a drawing, with its payments |
-| **Policies** | Add and edit, linked to a client, an insurance type and an insurer. PolicyDesk can create the payments from the premium and how often it is paid, and shows them before you save. Policies that end soon are listed for renewal, and PDFs are kept with their policy | Add and edit, with a status filter, the preview of the payments, and the list for renewal |
-| **Payments** | Unpaid, overdue and paid lists. "Mark paid" records the full amount and today's date, and can be undone for a few seconds. Payments can be corrected and deleted, with a history of every change | The same. Pressing a payment opens its policy. There, payments can be corrected, deleted and brought back |
-| **Due lists** | This or next week or month, by day or by person, to print or to send to yourself | Only in the web app |
-| **Commission** | What each insurer should pay by your rates, next to what came in, month by month | Only in the web app |
-| **Insurance types** | Add and rename the categories you sell, such as Motor or Health | Only in the web app |
-| **Message on WhatsApp** | On clients, policies, payments and reminders. Opens your own WhatsApp with a ready text, then asks whether you sent it. Needs no setup | Only in the web app |
-| **Messages** | Chat with clients over a connected WhatsApp Business number: text, pictures and documents, with the client's open payments beside the chat | Only in the web app |
-| **Reminders** | Today says how many clients can be reminded. The list behind it shows who would be messaged and what they would be told, 50 at a time, then sends to the ones shown on your click over the connected number | Only in the web app |
-| **Settings** | Connect, test and disconnect the WhatsApp Business number, with help for each step at Meta | Only in the web app |
+| **Today** | What is late and what is due in the next 30 days, with "Mark paid" beside each payment. Late payments are sorted by how many days are usually left to pay them | The same. The late payments are sorted by date |
+| **Clients** | Add, edit and delete. Search by name, phone, policy or vehicle number. Families with one contact | Add and edit. Search by name, email, phone or policy number. Shows the family. Calls, or opens WhatsApp |
+| **Policies** | Add, edit and renew, with insurer and vehicle number. PDF files are kept with the policy | Add, edit and renew |
+| **Payments** | Entered by hand, or created from the premium and how often it is paid. Correct, delete and bring back, with a history of every change | The same |
+| **Import and export** | Reads your own Excel or CSV file and shows every problem before anything is saved. An import can be taken back. Everything can be exported | – |
+| **Due lists** | This or next week or month, by day or by person, to print or to send to yourself | – |
+| **Commission** | What each insurer should pay by your rates, next to what came in | Only a warning in the policy form, when a change there alters what to expect |
+| **WhatsApp, without setup** | Opens your own WhatsApp with a ready text | Opens the chat. For a policy that ends soon, with a ready text |
+| **WhatsApp Business number** | A chat with each client, and reminders to many clients after you have seen who gets what | – |
+| **Insurance types** | Add and rename | – |
+| **Password** | "Forgot your password?" sends a link. Can be changed in Settings | "Forgot your password?" sends the same link, which opens the web app |
 
-Amounts are in rupees, and every date is a day in India. There is no sign-up page: accounts are created in Supabase. The time that is left to pay late is a guide to the usual rules in India (`docs/grace-periods.md`) and can be set for each policy. It never says that somebody is insured.
+Every policy is a drawing. It has one band for each full year paid, or a dot in the middle before the first one, and an outer ring that closes when the current payment is paid.
 
-The phone app cannot show or save records without a connection. In a browser it does not use the address bar: Back leaves the app, and a reload opens Today again.
+Each agent sees only their own records. Amounts are in rupees, and every date is a day in India. The time that is left to pay late is a guide to the usual rules ([docs/grace-periods.md](docs/grace-periods.md)) and can be set for each policy. It never says that somebody is insured.
 
-## Tech stack
+The phone app needs a connection to show or save records. There are no accounts for staff yet ([docs/staff-accounts.md](docs/staff-accounts.md)).
 
-| Layer | Web | Phone |
+| A client | A chat | An import |
 |---|---|---|
-| Framework | Next.js 16 App Router | Expo 56 (React Native) |
-| Screens | Plain CSS | Own components, React Navigation (bottom tabs + native stacks) |
-| Testing | Vitest + React Testing Library, Playwright for the browser | Jest + React Native Testing Library |
+| ![A client with a drawing of each policy](docs/images/client.png) | ![A chat, with the open payments beside it](docs/images/chat.png) | ![An import, with the problems found in the file](docs/images/import.png) |
 
-Both use Supabase for sign-in (email/password) and the database (PostgreSQL). The database rules are tested with PGlite.
+## Not tested for real yet
 
-## Getting started
+The tests cover both apps and the database rules. These parts have only run against stand-ins, so try them before you rely on them:
+
+- **WhatsApp with Meta.** Sending, receiving and reminders were tried with a stand-in for WhatsApp, not with a real number.
+- **A real phone.** The phone app was tried in a browser, and its tests run as Android and as iOS. [Try the app on an Android phone](docs/try-on-a-phone.md) lists what to look at.
+- **Supabase Storage.** Received pictures and the PDF files of policies were only tested with a stand-in for the file folders.
+- **Password mail.** The pages behind the link are tested, but no mail was sent.
+
+## Setup
 
 You need Node.js 22.13 or newer (with Node.js 24, at least 24.3) and a [Supabase](https://supabase.com) project. Install everything once, in this folder:
 
@@ -74,7 +77,7 @@ Do not stop after `001`: on many projects its tables are open to anyone who has 
 
 All these files can safely be run again, also one of them alone. From `002` on, each one either finishes completely or changes nothing.
 
-**If agents already use the apps:** bring out the new web and phone apps together with `003`. Older phone apps cannot mark payments as paid after it. Run `004` before you bring out this version of the web app, which reads its tables on most pages. `004` changes nothing for the phone app.
+**If agents already use the apps:** run all files up to `012` first, then bring out the new web and phone apps on the same day. Both need all of them. Older phone apps cannot mark payments as paid after `003`.
 
 **If the tables already have records:** back them up first, then follow the same steps. With one user account, `002` gives it every existing record. With several accounts, or none, it stops with a message, because it cannot know whose the records are. Create the missing account if there is none. If there are several, add this line above everything else in the file, with the right email, and run it again:
 
@@ -155,8 +158,9 @@ npm run test:e2e
 
 `npm test` runs the tests of every part:
 
-- The phone app's tests run twice, once as the Android app and once as the iOS app. They need no phone.
-- The database tests run the real migration files in a Postgres inside the test process, and a second agent then tries to reach the records of the first.
+- The web app and the shared rules, with Vitest.
+- The phone app, with Jest. Its tests run twice, once as the Android app and once as the iOS app. They need no phone.
+- The database. The tests run the real migration files in a Postgres inside the test process, and a second agent then tries to reach the records of the first.
 
 None of them need Docker or a Supabase project.
 
@@ -164,7 +168,7 @@ None of them need Docker or a Supabase project.
 
 To run a command for one part only, add `-w` and its name: `policydesk-web`, `policydesk-app`, `@policydesk/shared` or `@policydesk/database`.
 
-## Project structure
+## Structure
 
 ```
 apps/web/
