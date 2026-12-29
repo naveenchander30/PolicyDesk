@@ -139,7 +139,7 @@ function inOrder(rows: Row[], order = ""): Row[] {
 function selected(rows: Row[], select: string): unknown {
   return JSON.parse(JSON.stringify(rows), (key, value) => {
     const isJoined = value !== null && typeof value === "object" && key in tables;
-    return isJoined && !select.includes(`${key}(`) ? undefined : value;
+    return isJoined && !new RegExp(`\\b${key}(!\\w+)?\\(`).test(select) ? undefined : value;
   });
 }
 

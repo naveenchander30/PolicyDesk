@@ -16,11 +16,15 @@ export function fetchClients(signal: AbortSignal): Promise<Client[]> {
 export async function fetchClient(id: string, signal: AbortSignal): Promise<ClientWithPolicies> {
   const { data, error } = await supabase
     .from("clients")
-    .select("*, policies(*, insurance_types(name, category), payments(*))")
+    .select(
+      // Families and clients are linked twice, by the members and by the contact.
+      "*, policies(*, insurance_types(name, category), payments(*)), " +
+        "families!clients_family_id_fkey(name, contact_client_id, clients!clients_family_id_fkey(id, name))",
+    )
     .eq("id", id)
     .order("created_at", { referencedTable: "policies", ascending: false })
     .abortSignal(signal)
-    .maybeSingle();
+    .maybeSingle<ClientWithPolicies>();
   if (error) throw error;
   if (!data) throw new Error(MISSING);
   return data;

@@ -16,6 +16,7 @@ import { PolicyDrawing } from "@/features/policies/policy-drawing";
 import { policyLabel } from "@/features/policies/policy-label";
 import { useAppNavigation, useAppRoute } from "@/navigation/routes";
 import { dueInWords } from "@policydesk/shared/rosette";
+import { TEXTS } from "@policydesk/shared/texts";
 import { COLUMN, EDGE, useColors } from "@/theme";
 import { fetchClient } from "./client.queries";
 import { ClientWithPolicies } from "./client.types";
@@ -58,8 +59,18 @@ export default function ClientDetailScreen() {
 const sum = (amounts: (number | null)[]) => amounts.reduce<number>((total, amount) => total + (amount ?? 0), 0);
 const owed = (payments: Payment[]) => formatRupees(sum(payments.map(amountOwed)));
 
+/** "Rao, with Bela, Kiran. Contact: Bela" */
+function familyInWords(client: ClientWithPolicies): string | null {
+  const family = client.families;
+  if (!family) return null;
+  const others = family.clients.filter(({ id }) => id !== client.id).map(({ name }) => name).sort();
+  const contact = family.clients.find(({ id }) => id === family.contact_client_id);
+  return `${family.name}${others.length > 0 ? `, with ${others.join(", ")}` : ""}${contact ? `. Contact: ${contact.name}` : ""}`;
+}
+
 function ClientFacts({ client }: { client: ClientWithPolicies }) {
   const navigation = useAppNavigation<"ClientDetail">();
+  const family = familyInWords(client);
   const late = client.policies
     .flatMap(({ payments }) => payments)
     .filter((payment) => paymentState(payment) === "overdue");
@@ -71,6 +82,7 @@ function ClientFacts({ client }: { client: ClientWithPolicies }) {
       <View style={styles.facts}>
         <PhoneNumber phone={client.phone} client={client.name} />
         <Text selectable color={client.email ? "text" : "dim"}>{client.email ?? "No email"}</Text>
+        {family ? <Fact label="Family" value={family} /> : null}
         {client.notes ? <Fact label="Notes" value={client.notes} /> : null}
       </View>
       <View style={styles.actions}>
@@ -102,7 +114,7 @@ function PolicySection({ policy, client, marking, draws }: SectionProps) {
       <Pressable accessibilityRole="button" onPress={open} style={({ pressed }) => pressed && styles.pressed}>
         <Text variant="heading" style={styles.link}>{policyLabel(policy)}</Text>
         <Text variant="quiet" color="dim">
-          Premium {formatRupees(policy.premium_amount)}, {policy.status}
+          Premium {formatRupees(policy.premium_amount)}, {TEXTS.policyStatus[policy.status].toLowerCase()}
         </Text>
       </Pressable>
       <PolicyDrawing policy={policy} draws={draws} />

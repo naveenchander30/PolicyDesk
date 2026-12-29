@@ -115,6 +115,21 @@ describe("clients", () => {
     expect(request).toMatchObject({ table: "clients", params: { id: "eq.c1" } });
   });
 
+  it("says who belongs to the family of a client and who is its contact", async () => {
+    const family = { name: "Patel", contact_client_id: "c2", clients: [{ id: "c1", name: "Asha Patel" }, { id: "c2", name: "Ravi Patel" }] };
+    tables.clients = [{ ...asha(), families: family }];
+    await openClients();
+    await press("Asha Patel");
+    expect(screen.getByText("Family: Patel, with Ravi Patel. Contact: Ravi Patel")).toBeTruthy();
+  });
+
+  it("says nothing about a family when there is none", async () => {
+    tables.clients = [asha()];
+    await openClients();
+    await press("Asha Patel");
+    expect(screen.queryByText(/^Family/)).toBeNull();
+  });
+
   it("lists every client when there are more than 1,000", async () => {
     tables.clients = Array.from({ length: 2300 }, (_, i) => ({ id: `c${i}`, name: `Client ${i}`, created_at: "2026-12-01" }));
     await openClients();

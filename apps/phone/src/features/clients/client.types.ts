@@ -12,7 +12,16 @@ export interface Client {
 
 export type ClientInput = Pick<Client, "name" | "phone" | "email" | "notes">;
 
+/** Put together in the web app. */
+export interface Family {
+  name: string;
+  /** Who is told about the payments of all. */
+  contact_client_id: string | null;
+  clients: Pick<Client, "id" | "name">[];
+}
+
 export interface ClientWithPolicies extends Client {
+  families: Family | null;
   policies: (Policy & {
     insurance_types: { name: string; category: string | null };
     payments: Payment[];
