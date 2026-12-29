@@ -14,4 +14,7 @@ test-results/
 
 # Phone app
 .expo
+# Made by "expo prebuild".
+apps/phone/android
+apps/phone/ios
 dist

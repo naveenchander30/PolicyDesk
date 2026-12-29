@@ -2,6 +2,7 @@
   "expo": {
     "name": "PolicyDesk",
     "slug": "policydesk",
+    "scheme": "policydesk",
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -16,10 +17,28 @@
         "foregroundImage": "./assets/icon-foreground.png",
         "monochromeImage": "./assets/icon-foreground.png",
         "backgroundColor": "#131114"
-      }
+      },
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE"
+      ]
     },
     "plugins": [
-      "@react-native-community/datetimepicker",
+      [
+        "@react-native-community/datetimepicker",
+        {
+          "android": {
+            "datePicker": {
+              "colorAccent": {
+                "light": "#131114",
+                "dark": "#f1eee7"
+              }
+            }
+          }
+        }
+      ],
       "expo-font",
       "expo-system-ui",
       [
@@ -33,11 +52,17 @@
             "backgroundColor": "#1a171b"
           }
         }
-      ]
+      ],
+      "./plugins/with-android-network.js"
     ],
     "ios": {
       "bundleIdentifier": "com.policydesk.app",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
     },
     "web": {
       "favicon": "./assets/icon.png"
