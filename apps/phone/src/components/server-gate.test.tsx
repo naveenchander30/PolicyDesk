@@ -143,7 +143,7 @@ describe("choosing the server", () => {
     ["nobody.example.com", {}, "nobody.example.com does not answer. Check the address and your connection."],
     [HOME, { status: 404, body: "Not found" }, "There is no PolicyDesk at policydesk.example.com, or it is too old for this app."],
     [HOME, { body: { app: "something" } }, "There is no PolicyDesk at policydesk.example.com, or it is too old for this app."],
-    [HOME, { status: 503, body: {} }, "policydesk.example.com has a problem at the moment. Try again later."],
+    [HOME, { status: 503, body: {} }, "policydesk.example.com has a problem. Try again later, or tell the person who set it up."],
     [HOME, { body: { ...answerOf("home"), version: 2 } }, "This app is too old for policydesk.example.com. Install the newest one."],
     [HOME, { body: { ...answerOf("home"), publicKey: "sb_secret_1" } }, "policydesk.example.com gives a secret key to everybody, so it is not safe to use. Tell the person who set it up."],
     [HOME, { body: { ...answerOf("home"), supabaseUrl: "http://192.168.1.5:54321" } }, "policydesk.example.com keeps its records where this phone cannot reach them."],

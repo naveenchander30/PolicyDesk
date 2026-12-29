@@ -3,7 +3,7 @@
 You need the address at which you open PolicyDesk in the browser, and your email and password. The computer is not needed.
 
 1. **Install.** On the phone, open the [newest release](https://github.com/naveenchander30/PolicyDesk/releases/latest), press `PolicyDesk.apk` and install it. Android asks once whether the browser may install apps.
-2. **Connect.** Open PolicyDesk and enter the address, for example `policydesk.example.com`. Or open the page "Phone" of your PolicyDesk in the phone's browser and press "Open in PolicyDesk". The app shows the address and connects only after "Yes, connect".
+2. **Connect.** Open PolicyDesk and enter the address, for example `policydesk.example.com`. Or open "Phone app" in the menu of your PolicyDesk, in the browser of the phone, and press "Open in PolicyDesk". The app shows the address and connects only after "Yes, connect".
 3. **Sign in** with the same email and password as in the browser.
 
 The app is not in the Play Store, so it does not update itself. Install a newer file over the old one: you stay signed in.
@@ -28,7 +28,7 @@ These eight things could not be tried without a real phone. For each one, note "
 5. **Large letters and less movement.** Set the letters to the largest size and switch on "Remove animations". Is every word still there, and does the drawing appear at once?
 6. **Speed.** Open a client, and scroll quickly through Clients and Payments. Does anything stutter or stay empty? An older, cheaper phone tells us the most.
 7. **Small things.** Is the ₹ sign there everywhere? Can you read the calendar in dark? Change between light and dark while the app is open: does all of it change? On a client's page, press the phone number: do "Call" and "Open WhatsApp" open the right app with the right number?
-8. **Icon and link.** Is the icon whole in the shape your phone cuts it to? With "Themed icons" switched on, does it take the colour of the others? Open the page "Phone" in the browser of the phone and press "Open in PolicyDesk": does the app open and ask before it connects? Press it again while you are signed in: does the app stay as it is?
+8. **Icon and link.** Is the icon whole in the shape your phone cuts it to? With "Themed icons" switched on, does it take the colour of the others? Open "Phone app" in the web app, in the browser of the phone, and press "Open in PolicyDesk": does the app open and ask before it connects? Press it again while you are signed in: does the app stay as it is?
 
 To try these, use a second account. In Supabase, under Authentication > Users, add one, for example `test@` your own domain. Every agent sees only their own records, so nothing you do with it touches your real clients.
 

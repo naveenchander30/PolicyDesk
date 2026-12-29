@@ -94,7 +94,7 @@ export function ConnectScreen({ offered, current, onConnected, onCancel }: Props
             <View style={styles.words}>
               <Text variant="title" accessibilityRole="header">Connect</Text>
               <Text color="dim">
-                Enter the address at which you open PolicyDesk in the browser. Or open the page “Phone” there and scan its code with the camera.
+                Enter the address at which you open PolicyDesk in the browser. Or open “Phone app” there and scan the code with the camera.
               </Text>
             </View>
             <TextField

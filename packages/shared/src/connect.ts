@@ -1,4 +1,4 @@
-// How the phone app finds its server. The web app answers `GET /api/connect` with a `Connection`, and its page "Phone"
+// How the phone app finds its server. The web app answers `GET /api/connect` with a `Connection`, and its page "Phone app"
 // opens the phone app with a link that holds the web app's own address.
 
 import { TEXTS } from "./texts";

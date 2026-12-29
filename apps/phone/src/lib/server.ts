@@ -34,7 +34,7 @@ export async function findServer(typed: string, signal: AbortSignal): Promise<Se
   if (response.url && !response.url.startsWith(`${origin}/`)) {
     throw new Error(`${host} leads to another address. Enter the one that the browser shows in the end.`);
   }
-  if (response.status >= 500) throw new Error(`${host} has a problem at the moment. Try again later.`);
+  if (response.status >= 500) throw new Error(`${host} has a problem. Try again later, or tell the person who set it up.`);
 
   const answer = (await response.json().catch(() => null)) as Partial<Connection> | null;
   if (!response.ok || answer?.app !== "policydesk") throw nothingThere;
