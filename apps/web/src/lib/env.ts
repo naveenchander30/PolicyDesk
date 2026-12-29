@@ -20,11 +20,11 @@ export function getSupabaseEnv(source: EnvSource = readPublicEnv()): SupabaseEnv
   const anonKey = source.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
 
   if (!url) {
-    throw new Error("Missing NEXT_PUBLIC_SUPABASE_URL");
+    throw new Error("Missing NEXT_PUBLIC_SUPABASE_URL in apps/web/.env.local. Run: npm run setup");
   }
 
   if (!anonKey) {
-    throw new Error("Missing NEXT_PUBLIC_SUPABASE_ANON_KEY");
+    throw new Error("Missing NEXT_PUBLIC_SUPABASE_ANON_KEY in apps/web/.env.local. Run: npm run setup");
   }
 
   return {
