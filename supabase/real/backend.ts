@@ -126,15 +126,20 @@ export async function startBackend({ port, siteUrl, recoveryMail }: { port: numb
     request.pipe(upstream);
   });
 
-  async function stop() {
-    gateway.closeAllConnections();
-    gateway.close();
+  async function remove() {
     const parts = Object.keys(IMAGES).map((part) => `${name}-${part}`);
     await docker("rm", "-f", "-v", ...parts).catch(() => {});
     await docker("network", "rm", name).catch(() => {});
   }
+  async function stop() {
+    gateway.closeAllConnections();
+    gateway.close();
+    await remove();
+  }
 
   try {
+    // A run that was killed could not clean up after itself.
+    await remove();
     await docker("network", "create", name);
     await start("db", { POSTGRES_PASSWORD: password, JWT_SECRET: secret }, null, 5432);
     await until("Postgres", async () => (await sql("select 1 from pg_roles where rolname = 'supabase_storage_admin'", { as: "supabase_admin" })) === "1");
