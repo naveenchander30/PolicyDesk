@@ -48,4 +48,4 @@ npm start -w policydesk-web -- --hostname 127.0.0.1 --port 3000
 
 Put a web server in front that passes on the original host and protocol in the headers `X-Forwarded-Host` and `X-Forwarded-Proto`.
 
-Set `SITE_URL` to the address when you build, if other apps should show a picture for a link to it.
+On your own server or on Vercel, set `SITE_URL` to the address when you build, if other apps should show a picture for a link to it.

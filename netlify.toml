@@ -1,6 +1,7 @@
 # For Netlify, when it builds the web app from GitHub (docs/online.md). A build never touches the database.
 [build]
-  command = "npm run build -w policydesk-web"
+  # Netlify knows the site's address as URL. The picture for a link to PolicyDesk needs it.
+  command = "SITE_URL=${SITE_URL:-$URL} npm run build -w policydesk-web"
   publish = "apps/web/.next"
 
 [build.environment]
