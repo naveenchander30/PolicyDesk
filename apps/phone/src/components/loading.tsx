@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Animated, Easing, Platform, StyleSheet, View } from "react-native";
 import { prefersReducedMotion } from "@/lib/motion";
 import { useColors } from "@/theme";
-import { EMPTY, Rosette } from "./rosette";
+import { EmptyRing } from "./rosette";
 
 const useNativeDriver = Platform.OS !== "web";
 
@@ -26,7 +26,7 @@ export function Loading() {
       <Animated.View
         style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }}
       >
-        <Rosette facts={EMPTY} typeName="Health" size={72} />
+        <EmptyRing size={72} />
       </Animated.View>
     </View>
   );

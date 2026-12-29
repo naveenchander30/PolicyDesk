@@ -59,8 +59,19 @@ export const Rosette = memo(function Rosette({ facts, typeName, size, draws = fa
   );
 });
 
-/** An empty dotted ring, for places where there is nothing to draw yet. */
-export const EMPTY: PolicyFacts = { years: 0, ring: "none", daysLate: 0 };
+/** An empty dotted ring, for places where there is no policy. The seed belongs to a policy, so it is left out. */
+export function EmptyRing({ size }: { size: number }) {
+  const colors = useColors();
+  const { viewBox, strokes } = rosette({ years: 0, ring: "none", daysLate: 0 }, "Health", size);
+  const { d, color, width } = strokes.find(({ part }) => part === "ring")!;
+  return (
+    <View aria-hidden style={{ width: size, height: size }}>
+      <Svg width={size} height={size} viewBox={viewBox}>
+        <Path d={d} fill="none" stroke={colors[color]} strokeWidth={width} strokeDasharray={[2, 9]} />
+      </Svg>
+    </View>
+  );
+}
 
 export function LogoMark({ size, color }: { size: number; color: string }) {
   return (

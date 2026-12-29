@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useInsets } from "@/lib/insets";
 import { COLUMN, EDGE, useColors } from "@/theme";
 import { Button } from "./button";
-import { EMPTY, Rosette } from "./rosette";
+import { EmptyRing } from "./rosette";
 import { Text } from "./text";
 
 type Action = { title: string; onPress: () => void };
@@ -48,7 +48,7 @@ export function Choices<T>({ choices, value, onChange }: ChoicesProps<T>) {
 export function Empty({ text, action, children }: { text: string; action?: Action; children?: ReactNode }) {
   return (
     <View style={styles.empty}>
-      <Rosette facts={EMPTY} typeName="Health" size={104} />
+      <EmptyRing size={104} />
       <Text variant="name" style={styles.centered}>{text}</Text>
       {children}
       {action ? <Button {...action} /> : null}
