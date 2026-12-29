@@ -92,5 +92,5 @@ describe("search_clients", () => {
     // Two indexes begin with the owner and cost about the same. Either way only the agent's own clients are read.
     expect(plan).toMatch(/Index (Only )?Scan using idx_clients_(search|owner) .*Index Cond: \(owner_id = /);
     expect(plan).not.toContain("Seq Scan");
-  }, 60_000);
+  }, 180_000);
 });

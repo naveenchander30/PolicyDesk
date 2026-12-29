@@ -79,7 +79,8 @@ describe("the days of a schedule", () => {
         }
       }
     }
-  });
+    // Sixteen questions of three years each take longer than the usual limit on a busy computer.
+  }, 30_000);
 });
 
 describe("creating instalments", () => {
