@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { CLIENT, INSURANCE_TYPE, POLICY } from "./fake-supabase";
+import { CLIENT, INSURANCE_TYPE, POLICY, SUPABASE_URL } from "./fake-supabase";
 import { signIn } from "./sign-in";
 
 const MAIN_PAGES = ["/today", "/clients", "/policies", "/payments", "/messages", "/insurance-types"];
@@ -137,7 +137,7 @@ for (const width of [360, 390, 820]) {
 test("no page asks another server for its fonts", async ({ page }) => {
   const elsewhere: string[] = [];
   page.on("request", (request) => {
-    if (new URL(request.url()).hostname !== "localhost") elsewhere.push(request.url());
+    if (!["localhost", new URL(SUPABASE_URL).hostname].includes(new URL(request.url()).hostname)) elsewhere.push(request.url());
   });
   await open(page, "/today");
 
