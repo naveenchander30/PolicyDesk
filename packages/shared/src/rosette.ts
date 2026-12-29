@@ -209,8 +209,8 @@ function wavyRing(radius: number, waves: number, phase: number, gap = 0): string
   return gap === 0 ? `${path.d}z` : path.d;
 }
 
-/** The mark next to the product's name: three rings with six waves, in the same 200 wide space as a rosette. */
-export const LOGO_RINGS = [34, 60, 88].map((radius, i) => wavyRing(radius, 6, i * 0.4));
+/** Three rings with six waves that turn while something is loading, in the same 200 wide space as a rosette. */
+export const LOADING_RINGS = [34, 60, 88].map((radius, i) => wavyRing(radius, 6, i * 0.4));
 
 /** "6 days late", or "Due 4 Jan 2027" while it is not. */
 export function dueInWords(dueDate: string | null | undefined, today: string = dayInIndia()): string {

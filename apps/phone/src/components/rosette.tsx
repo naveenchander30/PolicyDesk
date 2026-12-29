@@ -1,7 +1,8 @@
 import { memo, useMemo } from "react";
 import { View } from "react-native";
 import { G, Path, Svg, type GProps } from "react-native-svg";
-import { LOGO_RINGS, rosette, type PolicyFacts, type Stroke } from "@policydesk/shared/rosette";
+import { rosette, type PolicyFacts, type Stroke } from "@policydesk/shared/rosette";
+import { LOGO } from "@policydesk/shared/logo";
 import { useProgress } from "@/lib/motion";
 import { useColors } from "@/theme";
 
@@ -77,9 +78,7 @@ export function LogoMark({ size, color }: { size: number; color: string }) {
   return (
     <View aria-hidden>
       <Svg width={size} height={size} viewBox="-100 -100 200 200">
-        {LOGO_RINGS.map((d) => (
-          <Path key={d} d={d} fill="none" stroke={color} strokeWidth={8} />
-        ))}
+        <Path d={LOGO} fill={color} />
       </Svg>
     </View>
   );

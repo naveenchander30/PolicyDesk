@@ -8,12 +8,12 @@ export function Brand() {
   const { stageText } = useColors();
   return (
     <View style={styles.row}>
-      <LogoMark size={26} color={stageText} />
+      <LogoMark size={30} color={stageText} />
       <Text variant="subheading" color="stageText">PolicyDesk</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 9 },
+  row: { flexDirection: "row", alignItems: "center", gap: 5 },
 });
