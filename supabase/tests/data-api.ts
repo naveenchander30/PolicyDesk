@@ -174,12 +174,13 @@ export function createDataApi({ db }: Project) {
     }
 
     const wantsRows = wish.includes("return=representation");
+    // Before the transaction, which would wait for itself: this may ask the database how two tables belong together.
+    const { row } = await selection(table, "t", query.get("select") ?? "*", new URLSearchParams());
     return as(caller, async (run) => {
       if (!wantsRows) {
         await run(sql);
         return answer(request.method === "POST" ? 201 : 204);
       }
-      const { row } = await selection(table, "t", query.get("select") ?? "*", new URLSearchParams());
       const rows = await run(`with t as (${sql} returning t.*) select ${row} as row from t`);
       return answerRows(request, rows.map((item) => item.row), {}, request.method === "POST" ? 201 : 200);
     });
