@@ -35,6 +35,7 @@ async function network(input: RequestInfo | URL): Promise<Response> {
       access_token: "access", refresh_token: "refresh", token_type: "bearer", expires_in: 3600, user: { id: "agent-1" },
     }), { headers: { "content-type": "application/json" } });
   }
+  if (url.includes("/auth/v1/settings")) return new Response(JSON.stringify({ external: { email: true, google: false } }));
   if (url.includes("/rest/v1/rpc/ensure_instalments")) return new Response("0");
   if (url.includes("supabase.co")) return new Response("[]", { headers: { "content-range": "*/0" } });
   const answer = answers[url.replace("/api/connect", "")];

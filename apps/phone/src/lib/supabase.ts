@@ -94,8 +94,12 @@ async function fetchFromProject(anonKey: string, input: RequestInfo | URL, init?
  */
 export let supabase: SupabaseClient;
 
+/** The project that `supabase` is connected to. */
+export let project: SupabaseEnv;
+
 /** Connects the app to a project, in place of the one before. */
-export function openProject({ url, anonKey }: SupabaseEnv) {
+export function openProject(next: SupabaseEnv) {
+  const { url, anonKey } = (project = next);
   supabase?.auth.stopAutoRefresh();
   supabase = createClient(url, anonKey, {
     auth: {
@@ -106,6 +110,17 @@ export function openProject({ url, anonKey }: SupabaseEnv) {
       detectSessionInUrl: false,
     },
     global: { fetch: (input, init) => fetchFromProject(anonKey, input, init) },
+  });
+}
+
+/**
+ * A connection only for the way through Google. The other one cannot be used: it would tie the mail for a
+ * forgotten password to this phone too, and that link is opened in a browser.
+ */
+export function openGoogleClient(storageKey: string): SupabaseClient {
+  return createClient(project.url, project.anonKey, {
+    auth: { flowType: "pkce", storage: isBrowser ? undefined : AsyncStorage, storageKey, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: (input, init) => fetchWithLimit(AUTH_REQUEST_LIMIT_MS, input, init) },
   });
 }
 

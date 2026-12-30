@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { Linking } from "react-native";
 import App from "../../App";
 
 // These tests run the whole app: the real login form, gate, screens and Supabase
@@ -25,8 +26,26 @@ jest.mock("@/lib/supabase", () => ({
   get supabase() {
     return mockSupabaseModule.supabase;
   },
+  get project() {
+    return mockSupabaseModule.project;
+  },
+  openGoogleClient: (storageKey: string) => mockSupabaseModule.openGoogleClient(storageKey),
   signOut: () => mockSupabaseModule.signOut(),
 }));
+
+// The phone's own generator and hash, played by Node's.
+jest.mock("expo-crypto", () => {
+  const { webcrypto } = jest.requireActual("node:crypto");
+  return {
+    CryptoDigestAlgorithm: { SHA256: "SHA-256" },
+    getRandomValues: (array: Uint32Array) => webcrypto.getRandomValues(array),
+    digest: (algorithm: string, data: Uint8Array) => webcrypto.subtle.digest(algorithm, data),
+  };
+});
+
+/** What the project allows, and what it knows about the code that Google's answer brings. */
+let ways: { email: boolean; google: boolean };
+let challenge: string | null;
 
 let network: "working" | "failing" | "silent" | "cannot renew";
 let acceptedRefreshToken: string;
@@ -40,7 +59,9 @@ function reply(status: number, body: unknown, headers: Record<string, string> = 
 function newSession(expiresInSeconds: number) {
   acceptedRefreshToken = `refresh-${Math.random()}`;
   return {
-    access_token: `access-${Math.random()}`,
+    // The library reads when it ends.
+    access_token: [{ alg: "HS256" }, { sub: "agent-1", exp: Math.floor(Date.now() / 1000) + expiresInSeconds, id: Math.random() }, ""]
+      .map((part) => part && Buffer.from(JSON.stringify(part)).toString("base64url")).join(".") + "c2lnbmF0dXJl",
     refresh_token: acceptedRefreshToken,
     token_type: "bearer",
     expires_in: expiresInSeconds,
@@ -71,7 +92,15 @@ async function fakeServer(input: RequestInfo | URL, init?: RequestInit): Promise
     return new Response(null, { status: 204 });
   }
 
+  if (url.pathname === "/auth/v1/settings") return reply(200, { external: ways });
+  if (url.pathname === "/auth/v1/user") return reply(200, { id: "agent-1", email: EMAIL });
+
   const sent = JSON.parse(String(init?.body));
+  if (url.searchParams.get("grant_type") === "pkce") {
+    const { createHash } = jest.requireActual("node:crypto");
+    const isSame = challenge === createHash("sha256").update(sent.code_verifier).digest("base64url");
+    return isSame && sent.auth_code === "from-google" ? reply(200, newSession(3600)) : reply(400, { code: "bad_code_verifier", message: "code challenge does not match" });
+  }
   const accepted =
     url.searchParams.get("grant_type") === "password"
       ? sent.email === EMAIL && sent.password === PASSWORD
@@ -104,6 +133,10 @@ const loginIsShown = () => screen.queryByRole("header", { name: "Log in" }) !== 
 const appIsShown = () => screen.queryAllByText("Policies").length > 0;
 
 async function signIn(email: string, password: string) {
+  // The form is not there when the server did not answer before.
+  const again = screen.queryByRole("button", { name: "Try again" });
+  if (again) fireEvent.press(again);
+  await pass(1);
   fireEvent.changeText(screen.getByLabelText("Email"), email);
   fireEvent.changeText(screen.getByLabelText("Password"), password);
   fireEvent.press(screen.getByRole("button", { name: "Log in" }));
@@ -121,12 +154,81 @@ describe("signing in and staying signed in", () => {
     network = "working";
     dataRequestTokens = [];
     signOutScopes = [];
+    ways = { email: true, google: false };
+    challenge = null;
   });
 
   afterEach(() => {
     closeApp();
     jest.useRealTimers();
     jest.restoreAllMocks();
+  });
+
+  describe("with Google", () => {
+    let listeners: Set<(event: { url: string }) => void>;
+    let opened: URL[];
+    const comeBack = async (query: string) => {
+      act(() => listeners.forEach((listener) => listener({ url: `policydesk://signed-in?${query}` })));
+      await pass(1);
+    };
+
+    beforeEach(() => {
+      ways = { email: false, google: true };
+      listeners = new Set();
+      opened = [];
+      jest.spyOn(Linking, "getInitialURL").mockResolvedValue(null);
+      jest.spyOn(Linking, "addEventListener").mockImplementation((_type, listener) => {
+        listeners.add(listener);
+        return { remove: () => listeners.delete(listener) } as never;
+      });
+      jest.spyOn(Linking, "openURL").mockImplementation(async (url) => void opened.push(new URL(url)));
+    });
+
+    async function openGoogle() {
+      startApp();
+      await pass(1);
+      expect(screen.queryByLabelText("Password")).toBeNull();
+      await act(async () => fireEvent.press(screen.getByRole("button", { name: "Continue with Google" })));
+      // Working out the hash takes real time.
+      for (let i = 0; i < 50 && opened.length === 0; i++) await act(() => jest.requireActual("node:timers/promises").setImmediate());
+      challenge = opened[0].searchParams.get("code_challenge");
+    }
+
+    it("opens the browser, and the app with the answer", async () => {
+      await openGoogle();
+      expect(opened[0].searchParams.get("redirect_to")).toBe("policydesk://signed-in");
+      expect(opened[0].searchParams.get("code_challenge_method")).toBe("s256");
+      await comeBack("code=from-google");
+      expect(appIsShown()).toBe(true);
+      expect([...mockPhoneStorage.keys()].filter((key) => key.includes("google"))).toEqual([]);
+
+      closeApp();
+      startApp();
+      await pass(1);
+      expect(appIsShown()).toBe(true);
+    });
+
+    it("lets nobody in with an account that is not connected, or a code this phone did not ask for", async () => {
+      await openGoogle();
+      await comeBack("error=access_denied&error_code=signup_disabled&error_description=Signups+not+allowed");
+      expect(screen.getByText(/^This Google account may not use PolicyDesk\./)).toBeTruthy();
+
+      await comeBack("code=from-somebody-else");
+      expect(screen.getByText("Signing in with Google was not finished. Try again.")).toBeTruthy();
+      expect(appIsShown()).toBe(false);
+    });
+  });
+
+  it("asks again how to sign in when the server did not answer", async () => {
+    network = "failing";
+    startApp();
+    await pass(1);
+    expect(screen.getByText(UNREACHABLE)).toBeTruthy();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    network = "working";
+    fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    await pass(1);
+    expect(screen.getByLabelText("Password")).toBeTruthy();
   });
 
   it("opens the app after the right password, and again after a restart", async () => {

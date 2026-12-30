@@ -5,19 +5,31 @@ import { AuthScreen } from "./auth-screen";
 
 const mockReset = jest.fn();
 jest.mock("@/lib/supabase", () => ({
+  project: { url: "https://project.supabase.co", anonKey: "public-key" },
   supabase: { auth: { resetPasswordForEmail: (email: string) => mockReset(email) } },
 }));
 
+// auth-gate.test.tsx tries it with the whole app.
+jest.mock("@/lib/google-sign-in", () => ({ isNewAnswer: () => false }));
+
+const show = async () => {
+  render(<AuthScreen />);
+  await act(() => jest.advanceTimersByTimeAsync(10));
+};
+
 describe("AuthScreen", () => {
   // Stops the drawing above the form, which nothing here waits for.
-  beforeEach(() => jest.useFakeTimers());
+  beforeEach(() => {
+    jest.useFakeTimers();
+    globalThis.fetch = jest.fn(async () => new Response(JSON.stringify({ external: { email: true, google: false } })));
+  });
   afterEach(() => {
     screen.unmount();
     jest.useRealTimers();
   });
 
-  it("renders login controls", () => {
-    render(<AuthScreen />);
+  it("renders login controls", async () => {
+    await show();
 
     expect(screen.getByRole("header", { name: "Log in" })).toBeTruthy();
     expect(screen.getByLabelText("Email")).toBeTruthy();
@@ -25,15 +37,15 @@ describe("AuthScreen", () => {
     expect(screen.getByText("No account yet? Contact your agency admin.")).toBeTruthy();
   });
 
-  it("lets the phone fill in a saved password", () => {
-    render(<AuthScreen />);
+  it("lets the phone fill in a saved password", async () => {
+    await show();
 
     expect(screen.getByLabelText("Password")).toHaveProp("autoComplete", "current-password");
     expect(screen.getByLabelText("Password")).toHaveProp("textContentType", "password");
   });
 
-  it("shows validation messages when submitted empty", () => {
-    render(<AuthScreen />);
+  it("shows validation messages when submitted empty", async () => {
+    await show();
 
     fireEvent.press(screen.getByRole("button", { name: "Log in" }));
 
@@ -45,7 +57,7 @@ describe("AuthScreen", () => {
     const LINK_SENT = /^If there is an account with this email address, a link to choose a new password is on its way\./;
 
     async function send(email = "asha@example.com") {
-      render(<AuthScreen />);
+      await show();
       fireEvent.changeText(screen.getByLabelText("Email"), email);
       fireEvent.press(screen.getByRole("button", { name: "Forgot your password?" }));
       await act(async () => fireEvent.press(screen.getByRole("button", { name: "Send link" })));
@@ -81,9 +93,9 @@ describe("AuthScreen", () => {
       expect(mockReset).toHaveBeenCalledTimes(1);
     });
 
-    it("goes back to the log in form with the phone's own Back", () => {
+    it("goes back to the log in form with the phone's own Back", async () => {
       const listen = jest.spyOn(BackHandler, "addEventListener");
-      render(<AuthScreen />);
+      await show();
       fireEvent.press(screen.getByRole("button", { name: "Forgot your password?" }));
       const [, back] = listen.mock.lastCall!;
       act(() => expect(back()).toBe(true));
