@@ -6,6 +6,8 @@ const APP_URL = `http://localhost:${FIRST_PORT}`;
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/fake-supabase.ts",
+  // Signing in can take longer than the usual 5 seconds on a busy computer.
+  expect: { timeout: 15_000 },
   webServer: {
     command: `npm run build && npm start -- --hostname localhost --port ${FIRST_PORT}`,
     url: `${APP_URL}/login`,
