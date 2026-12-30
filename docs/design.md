@@ -6,7 +6,7 @@ Both follow the light or dark setting of the device. Their colours are in `packa
 
 The drawings are worked out in `packages/shared/src/rosette.ts` (one policy) and `ribbon.ts` (money by day). They return SVG paths and a description in words for screen readers, and need no browser. The phone app draws them with `react-native-svg`. An insurance type always gets the same pattern from its name.
 
-The logo is a line that rises as the stem of a P and runs round as the ring of a policy's drawing. Its path is in `packages/shared/src/logo.ts`, its files are in `brand/`, and `node brand/render.mjs` makes every icon and picture from them. Set `SITE_URL` when you build the app, so that the picture has a full address.
+The logo is one line without an end that weaves through itself in five loops, as the engraved lines on a bond do. Its path is in `packages/shared/src/logo.ts`, its files are in `brand/`, and `node brand/render.mjs` makes every icon and picture from them. Set `SITE_URL` when you build the app, so that the picture has a full address.
 
 A phone needs one font file for each weight, so the ones in `apps/phone/assets/fonts/` were cut from the variable fonts of the web app. Hanken Grotesk has no rupee sign; the one in these files comes from Inter, which has the same licence.
 
