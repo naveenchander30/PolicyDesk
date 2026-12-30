@@ -87,7 +87,7 @@ describe("the setup", () => {
     expect(api.created).toMatchObject({ name: "PolicyDesk", organization_slug: "my-org", region_selection: { type: "specific", code: "ap-south-1" } });
     expect(said).toContain("It costs nothing.");
     expect(Object.values((await project.db.query<Row>(WHICH_HAVE_RUN)).rows[0])).toEqual(FILES.map(() => true));
-    expect(api.signIn).toMatchObject({ disable_signup: true, uri_allow_list: "http://localhost:3000/api/auth/callback" });
+    expect(api.signIn).toMatchObject({ disable_signup: true, password_min_length: 10, uri_allow_list: "http://localhost:3000/api/auth/callback" });
     // Nobody else can be the first account.
     expect(api.asked.indexOf(`PATCH /v1/projects/${REF}/config/auth`)).toBeLessThan(api.asked.indexOf("POST /auth/v1/admin/users"));
     expect(await one("select string_agg(name || '=' || category, ',' order by name) from insurance_types")).toBe("Health=health,Life=life,Motor=motor,Two-wheeler=motor");
@@ -118,6 +118,12 @@ describe("the setup", () => {
     expect(api.queries.filter((query) => /create table|insert into/i.test(query) && query.startsWith("begin"))).toEqual([]);
     // Free projects refuse the text of the mail each time, and nothing else is sent.
     expect(api.asked.filter((request) => !request.startsWith("GET") && !request.endsWith("/query"))).toEqual([`PATCH /v1/projects/${REF}/config/auth`]);
+  });
+
+  it("keeps a stricter rule for passwords", async () => {
+    api.signIn.password_min_length = 14;
+    await run([...ACCOUNT, TYPES]);
+    expect(api.signIn.password_min_length).toBe(14);
   });
 
   it("changes nothing with --check and says what is wrong in words", async () => {

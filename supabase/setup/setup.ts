@@ -12,6 +12,7 @@ const NEW_PROJECT_NAME = "PolicyDesk";
 const REGION = { code: "ap-south-1", name: "Mumbai" };
 const LOCAL_ADDRESS = "http://localhost:3000";
 const RECOVERY_SUBJECT = "Choose a new password for PolicyDesk";
+const SHORTEST_PASSWORD = 10;
 const USUAL_TYPES = [["Motor", "motor"], ["Two-wheeler", "motor"], ["Health", "health"], ["Life", "life"]];
 
 export type Options = {
@@ -194,6 +195,8 @@ async function setSignIn(terminal: Terminal, supabase: Supabase, ref: string, ad
   const siteUrl = address ?? (String(now.site_url ?? "") || LOCAL_ADDRESS);
   const wanted: Row = {
     disable_signup: true,
+    // The sign-in page is on the internet, where programs try short passwords all day.
+    password_min_length: Math.max(Number(now.password_min_length) || 0, SHORTEST_PASSWORD),
     site_url: siteUrl,
     ...(!allowed.includes(callback) && { uri_allow_list: [...allowed, callback].join(",") })
   };
@@ -268,9 +271,9 @@ async function addAccount(
       say("   That is not an email address.");
       continue;
     }
-    const password = await askHidden("   Password, at least 8 characters (it stays invisible): ");
-    if (password.length < 8 || Buffer.byteLength(password) > 72) {
-      say("   Use 8 to 72 characters.");
+    const password = await askHidden(`   Password, at least ${SHORTEST_PASSWORD} characters (it stays invisible): `);
+    if (password.length < SHORTEST_PASSWORD || Buffer.byteLength(password) > 72) {
+      say(`   Use ${SHORTEST_PASSWORD} to 72 characters.`);
       continue;
     }
     if ((await askHidden("   The same password again: ")) !== password) {

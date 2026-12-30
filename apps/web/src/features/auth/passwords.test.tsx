@@ -89,7 +89,7 @@ describe("choosing a new password", () => {
   it("shows at the field why the password was refused, and shows the password on request", async () => {
     answers(400, { error: "Too easy to guess." });
     render(<NewPasswordForm />);
-    await type("New password", "aaaaaaaa");
+    await type("New password", "aaaaaaaaaa");
     await press("Save password");
     await press("Show new password");
 

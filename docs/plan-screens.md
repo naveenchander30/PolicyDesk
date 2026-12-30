@@ -16,7 +16,7 @@ Three places. The proxy already lets `/forgot-password` and `/reset-password` th
 - 400, 403, 503: show `error` and keep the form.
 - With `?problem=link` in the address: "This link no longer works. It may be old or already used, or it was opened in another browser. Ask for a new one." above the form.
 
-**`/reset-password`:** a new password (`autocomplete="new-password"`, a button to show it) and "Save password". Hint: "Use at least 8 characters."
+**`/reset-password`:** a new password (`autocomplete="new-password"`, a button to show it) and "Save password". Hint: "Use at least 10 characters."
 - `POST /api/auth/password` with `{ password }`.
 - 200: "The password for asha@example.com is changed." with the `email` from the answer, so that the agent sees whose it was, and a link to the dashboard. When `othersSignedOut` is false, add "Other devices may still be signed in."
 - the answer also has `signedIn`. It is nearly always true, and the agent goes on to the dashboard. When it is false, link to the sign-in page instead: "Sign in with your new password." A link changes the password once. Another try needs a new link (410).

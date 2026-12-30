@@ -12,7 +12,7 @@ export const LINK_SENT =
   "If there is an account with this email address, a link to choose a new password is on its way. " +
   "If nothing arrives within a few minutes, check the address and the spam folder, then try again.";
 export const LINK_INVALID = "This link no longer works. It may be old or already used, or it was opened in another browser. Ask for a new one.";
-export const PASSWORD_HELP = "Use at least 8 characters.";
+export const PASSWORD_HELP = "Use at least 10 characters.";
 export const PASSWORD_TOO_LONG = "This password is too long. Use at most 72 characters.";
 export const PASSWORD_WEAK = "This password is too easy to guess. Use a longer one, or mix letters, digits and symbols.";
 export const PASSWORD_SAME = "This is already your password. Choose a different one, or go back and sign in with it.";
@@ -34,6 +34,7 @@ export async function requestRecoveryLink(email: string, origin: string, known: 
   const env = getSupabaseEnv();
   const cookies: Cookie[] = [];
   const supabase = createServerClient(env.url, env.anonKey, {
+    cookieOptions: { secure: origin.startsWith("https:") },
     cookies: {
       // Earlier links stay usable. Nothing else in the browser concerns this request.
       getAll: () => known.filter(({ name }) => name.endsWith("-code-verifier")),
@@ -64,7 +65,7 @@ const wait = (ms: number) => new Promise<null>((resolve) => setTimeout(() => res
 
 /** What is wrong with a new password, or null. Supabase may have stricter rules of its own. */
 export function passwordProblem(password: unknown): string | null {
-  if (typeof password !== "string" || password.length < 8) return PASSWORD_HELP;
+  if (typeof password !== "string" || password.length < 10) return PASSWORD_HELP;
   return new TextEncoder().encode(password).length > 72 ? PASSWORD_TOO_LONG : null;
 }
 
