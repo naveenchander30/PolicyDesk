@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readBody } from "@/lib/request-body";
 import { createVisitorSupabaseClient } from "@/lib/supabase/visitor";
 import { openSecrets } from "@/lib/whatsapp/connection";
 import { isSignedByMeta, isWebhookId, sameText, serverKey, verifyToken } from "@/lib/whatsapp/secrets";
@@ -55,13 +56,14 @@ export async function POST(request: Request, { params }: Context) {
   const { id } = await params;
   if (!isWebhookId(id)) return reply(404);
 
-  const body = await readBody(request);
-  if (!body) return reply(413);
-
   try {
     const supabase = createVisitorSupabaseClient();
     const secrets = await openSecrets(supabase, id);
     if (!secrets) return reply(404);
+
+    // Only now, so that a stranger who makes up an address cannot fill the memory.
+    const body = await readBody(request, LARGEST_DELIVERY);
+    if (!body) return reply(413);
 
     if (!isSignedByMeta(body, request.headers.get("x-hub-signature-256"), secrets.appSecret)) {
       // Nobody else knows this address, so the app secret in Settings is
@@ -84,17 +86,6 @@ function parse(body: Uint8Array): unknown {
   } catch {
     return null;
   }
-}
-
-async function readBody(request: Request): Promise<Uint8Array | null> {
-  const parts: Uint8Array[] = [];
-  let size = 0;
-  for await (const part of (request.body ?? []) as unknown as AsyncIterable<Uint8Array>) {
-    size += part.length;
-    if (size > LARGEST_DELIVERY) return null;
-    parts.push(part);
-  }
-  return Buffer.concat(parts);
 }
 
 function unavailable(error: unknown) {

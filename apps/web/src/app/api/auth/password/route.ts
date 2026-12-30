@@ -5,13 +5,14 @@ import { errorMessage } from "@policydesk/shared/errors";
 import { refuse } from "@/lib/auth/agent";
 import { isRecovering, LINK_COOKIE, LINK_INVALID, passwordProblem, refusedPassword } from "@/lib/auth/recovery";
 import { isFromThisSite } from "@/lib/origin";
+import { readJson } from "@/lib/request-body";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 /** Saves the new password of an agent who came through the emailed link. */
 export async function POST(request: Request) {
   if (!isFromThisSite(request)) return refuse(403, "Open the link from the email again.");
 
-  const body = await request.json().catch(() => null);
+  const body = await readJson(request);
   const problem = passwordProblem(body?.password);
   if (problem) return refuse(400, problem);
 

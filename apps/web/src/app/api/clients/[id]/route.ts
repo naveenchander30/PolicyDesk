@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { deleteClient, fetchClientContents } from "@/features/clients/client-deletion";
 import { sweepFiles } from "@/features/policies/policy-files";
 import { asAgent, refuse } from "@/lib/auth/agent";
+import { readJson } from "@/lib/request-body";
 import { isUuid } from "@/lib/text";
 
 type Context = { params: Promise<{ id: string }> };
@@ -21,7 +22,7 @@ export function GET(request: Request, { params }: Context) {
 export function DELETE(request: Request, { params }: Context) {
   return asAgent(request, async ({ supabase, id: agentId }) => {
     const { id } = await params;
-    const body = await request.json().catch(() => null);
+    const body = await readJson(request);
     if (!isUuid(id) || typeof body?.seen !== "object" || !body.seen) return refuse(400, "It is not clear what to delete.");
     if (!(await fetchClientContents(supabase, id))) return refuse(404, GONE);
 

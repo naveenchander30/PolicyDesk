@@ -3,12 +3,13 @@ import { asAgent, refuse } from "@/lib/auth/agent";
 import { fetchOne } from "@/lib/database";
 import { conversationWith } from "@/lib/messages/send-message";
 import { whatsAppNumber } from "@/lib/phone";
+import { readJson } from "@/lib/request-body";
 import { isUuid } from "@/lib/text";
 
 /** Finds or starts the conversation with a client. */
 export function POST(request: Request) {
   return asAgent(request, async ({ supabase }) => {
-    const body = await request.json().catch(() => null);
+    const body = await readJson(request);
     if (!isUuid(body?.clientId)) return refuse(400, "The client is missing.");
 
     const client = await fetchOne<{ phone: string }>(
