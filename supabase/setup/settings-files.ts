@@ -1,8 +1,8 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 
 /** The value of a setting in a .env file, or null. */
 export function valueOf(text: string, key: string): string | null {
-  const found = new RegExp(`^\\s*${key}\\s*=\\s*(.*?)\\s*$`, "m").exec(text)?.[1];
+  const found = new RegExp(`^[ \\t]*${key}[ \\t]*=[ \\t]*(.*?)[ \\t\\r]*$`, "m").exec(text)?.[1];
   return found ? found.replace(/^(["'])(.*)\1$/, "$2") || null : null;
 }
 
@@ -27,4 +27,6 @@ export function compare(path: string, wanted: Record<string, string>): SettingsF
 /** Saves the changes, for the owner of this computer's account only. */
 export function save({ path, text, changes }: SettingsFile) {
   writeFileSync(path, changes.reduce((all, { key, to }) => withValue(all, key, to), text), { mode: 0o600 });
+  // The mode above counts only for a new file.
+  chmodSync(path, 0o600);
 }
