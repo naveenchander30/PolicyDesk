@@ -4,7 +4,7 @@ const Outside = ({ href, children }: { href: string; children: string }) => (
   <a href={href} target="_blank" rel="noreferrer">{children}</a>
 );
 
-export function WhatsAppHelp() {
+export function WhatsAppHelp({ privacyAddress }: { privacyAddress: string }) {
   return (
     <details className="fold help">
       <summary>How to connect, step by step</summary>
@@ -19,7 +19,7 @@ export function WhatsAppHelp() {
         </li>
         <li>
           In the dashboard open Use cases, then Customize next to &quot;Connect with customers through WhatsApp&quot;, then API
-          Setup. Add your number and verify it with the code you receive. Copy the phone number ID and the WhatsApp Business
+          Setup. If you are asked for a currency, choose the one you pay in, such as INR: it cannot be changed later. Add your number and verify it with the code you receive. Copy the phone number ID and the WhatsApp Business
           account ID into the form here.
         </li>
         <li>
@@ -40,7 +40,11 @@ export function WhatsAppHelp() {
           Customize, Configuration. Press Verify and save, then subscribe to the field &quot;messages&quot;. Apps from before
           December 2025 have it under WhatsApp, Configuration.
         </li>
-        <li>Publish the app, so that its mode is Live. Meta holds some deliveries back until then.</li>
+        <li>
+          In the app dashboard, under App settings, Basic, enter this as the privacy policy URL: <code>{privacyAddress}</code>. For
+          data deletion instructions enter <code>{`${privacyAddress}#your-data`}</code>. Then publish the app, so that its mode is
+          Live. Meta holds some deliveries back until then.
+        </li>
         <li>
           Add a payment method in Meta Business Suite. Templates cost money, and so do replies above a monthly number. See{" "}
           <Outside href="https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing">Meta&apos;s prices</Outside>.

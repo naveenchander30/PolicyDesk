@@ -16,6 +16,7 @@ export default async function SettingsPage() {
   const supabase = await createServerSupabaseClient();
   const [saved, { data }] = await Promise.all([fetchCheckedConnection(supabase), supabase.auth.getClaims()]);
   const isPossible = hasServerSecret();
+  const origin = ownOrigin(await headers());
 
   return (
     <div className="settings-page">
@@ -31,13 +32,13 @@ export default async function SettingsPage() {
         connection={saved && withoutWebhook(saved)}
         webhook={
           saved && isPossible
-            ? { address: `${ownOrigin(await headers())}/api/webhooks/whatsapp/${saved.webhook_id}`, verifyToken: verifyToken(saved.webhook_id) }
+            ? { address: `${origin}/api/webhooks/whatsapp/${saved.webhook_id}`, verifyToken: verifyToken(saved.webhook_id) }
             : null
         }
         notPossible={isPossible ? null : SECRET_KEY_HELP}
         isDemo={demoUrl() !== null}
       />
-      <WhatsAppHelp />
+      <WhatsAppHelp privacyAddress={`${origin}/privacy`} />
       <h2>Phone</h2>
       <p>The Android app shows the same clients and payments. <Link href="/phone">Connect a phone</Link></p>
       <h2>Password</h2>
