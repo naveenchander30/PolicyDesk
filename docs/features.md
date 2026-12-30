@@ -12,6 +12,7 @@
 | **WhatsApp, without setup** | Opens your own WhatsApp with a ready text | Opens the chat. For a policy that ends soon, with a ready text |
 | **WhatsApp Business number** | A chat with each client, and reminders to many clients after you have seen who gets what | No |
 | **Insurance types** | Add and rename | No |
+| **Signing in** | With a password, with Google, or with Google only, as you choose in the setup. You connect your Google accounts in Settings | The same ways |
 | **Password** | "Forgot your password?" sends a link. Can be changed in Settings | "Forgot your password?" sends the same link, which opens the web app |
 
 A policy's drawing has one band for each full year paid, or a dot in the middle before the first one, and an outer ring that closes when the current payment is paid.

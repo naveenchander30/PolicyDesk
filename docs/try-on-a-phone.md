@@ -1,10 +1,10 @@
 # Get the Android app
 
-You need the address at which you open PolicyDesk in the browser, and your email and password. The computer is not needed.
+You need the address at which you open PolicyDesk in the browser, and the way you sign in there. The computer is not needed.
 
 1. **Install.** On the phone, open the [newest release](https://github.com/naveenchander30/PolicyDesk/releases/latest), press `PolicyDesk.apk` and install it. Android asks once whether the browser may install apps.
 2. **Connect.** Open PolicyDesk and enter the address, for example `policydesk.example.com`. Or open "Phone app" in the menu of your PolicyDesk, in the browser of the phone, and press "Open in PolicyDesk". The app shows the address and connects only after "Yes, connect".
-3. **Sign in** with the same email and password as in the browser.
+3. **Sign in** in the same way as in the browser. Google opens in the browser, asks once whether you started this in the app, and leads back.
 
 The app is not in the Play Store, so it does not update itself. Install a newer file over the old one: you stay signed in.
 

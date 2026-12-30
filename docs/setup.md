@@ -33,7 +33,29 @@ You can run it again at any time. If the connection breaks, the database is as t
 | `npm run setup` | Sets up, or finishes what is missing |
 | `npm run setup -- --check` | Changes nothing and says what is not right |
 | `npm run setup -- --account` | Adds an account for another agent |
-| `npm run setup -- --address https://...` | Tells Supabase the address of your web app, for the link in the mail about a forgotten password |
+| `npm run setup -- --sign-in` | Chooses how people sign in: a password, Google, or [Google only](#sign-in-with-google) |
+| `npm run setup -- --address https://...` | Tells Supabase the address of your web app, for Google and for the link in the mail about a forgotten password |
+
+### Sign in with Google
+
+You decide which Google accounts get in. Everybody else is refused, also with a genuine Google account. Several Google accounts can open the same PolicyDesk account, and then see the same clients.
+
+1. **Make a client at Google.** Open the [Google Cloud console](https://console.cloud.google.com/auth/overview), make a project, press "Get started" and fill in the app name and your email. As the audience choose "External". Under [Clients](https://console.cloud.google.com/auth/clients) create one of the type "Web application". Under "Authorised redirect URIs" add the address that the next command shows you, which looks like `https://<your project>.supabase.co/auth/v1/callback`.
+2. **Switch Google on.** Run this, choose "Google only", and enter the client ID and the client secret:
+
+   ```bash
+   npm run setup -- --sign-in
+   ```
+
+   The password still works for now, or you would lock yourself out.
+3. **Connect your accounts.** Sign in to PolicyDesk with your password, open **Settings**, and press "Connect a Google account" for each one that may get in.
+4. **Switch the password off.** Try Google once, run the command again, and choose "Google only" again.
+
+To take an account out, press "Remove" beside it in Settings. If PolicyDesk moves to another address, run `npm run setup -- --address https://...`, so that Google leads there.
+
+Google calls a new app "Testing". Under [Audience](https://console.cloud.google.com/auth/audience) you can leave it like that and list the same accounts as test users. Google itself then stops everybody else, which makes a second lock.
+
+If you ever lose your Google accounts, run the command and choose "Google or a password".
 
 ### A token with fewer rights
 
