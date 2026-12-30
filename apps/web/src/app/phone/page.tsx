@@ -45,7 +45,7 @@ export default async function PhonePage() {
         </li>
         <li>
           <h2>Sign in</h2>
-          <p>Use the email and password you use here.</p>
+          <p>The same way as here.</p>
         </li>
       </ol>
       <p className="phone-other">

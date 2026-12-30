@@ -1,5 +1,6 @@
+import { createHash, randomBytes } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
-import { CLIENT, chooseGoogleAccount } from "./fake-supabase";
+import { CLIENT, chooseGoogleAccount, PUBLIC_KEY, SUPABASE_URL } from "./fake-supabase";
 import { signIn } from "./sign-in";
 
 async function signInWithGoogle(page: Page, account: string, from = "/login") {
@@ -51,4 +52,39 @@ test("a code from Google is worth nothing in another browser", async ({ page, re
   await page.goto("/api/auth/google/callback?error=access_denied&error_code=signup_disabled&error_description=Call+555-0100");
   await expect(page).toHaveURL("/login?error=google&error_code=signup_disabled");
   await expect(page.locator("body")).not.toContainText("555");
+});
+
+test("the phone app gets in through a page that asks first", async ({ page, browser, request }) => {
+  const verifier = randomBytes(32).toString("hex");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+
+  await chooseGoogleAccount("phone@example.test");
+  await page.goto("/login");
+  await signIn(page);
+  await expect(page).toHaveURL("/today");
+  await page.goto("/settings");
+  await page.getByRole("button", { name: /^Connect .*Google account$/ }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "phone@example.test" })).toBeVisible();
+
+  // The phone's browser, where nobody is signed in.
+  const phone = await (await browser.newContext()).newPage();
+  await phone.goto(`/phone/sign-in?challenge=${challenge}`);
+  await phone.getByRole("button", { name: "Continue with Google" }).click();
+  const link = await phone.getByRole("link", { name: "Open PolicyDesk" }).getAttribute("href");
+  expect(link).toMatch(/^policydesk:\/\/signed-in\?code=\w+$/);
+
+  const exchange = (code_verifier: string) =>
+    request.post(`${SUPABASE_URL}/auth/v1/token?grant_type=pkce`, { headers: { apikey: PUBLIC_KEY }, data: { auth_code: new URL(link!).searchParams.get("code"), code_verifier } });
+  expect((await exchange("of another app")).status()).toBe(400);
+
+  // An app that leaves the question out gets nothing.
+  const other = await (await browser.newContext()).newPage();
+  await other.goto("/phone/signed-in?code=abc");
+  await expect(other.getByRole("alert").filter({ hasText: "was not finished" })).toBeVisible();
+  await expect(other.getByRole("link", { name: "Open PolicyDesk" })).toHaveCount(0);
+
+  await chooseGoogleAccount("stranger@example.test");
+  await other.goto(`/phone/sign-in?challenge=${challenge}`);
+  await other.getByRole("button", { name: "Continue with Google" }).click();
+  await expect(other.getByRole("alert").filter({ hasText: "may not use PolicyDesk" })).toBeVisible();
 });

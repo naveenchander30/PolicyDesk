@@ -3,6 +3,8 @@ type EnvSource = Record<string, string | undefined>;
 export type SupabaseEnv = {
   url: string;
   anonKey: string;
+  /** Of the web app. Missing in an app that was built for one project. */
+  address?: string;
 };
 
 // Expo copies these settings into a release build only where the full name is

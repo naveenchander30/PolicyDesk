@@ -6,13 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LINK_COOKIE, LINK_INVALID, LINK_SENT, PASSWORD_HELP, PASSWORD_WEAK } from "@/lib/auth/recovery";
 import { GET as callback } from "./callback/route";
 import { POST as forgot } from "./forgot-password/route";
+import { POST as connect } from "./google/route";
+import { POST as letPhoneIn } from "./google/phone/route";
 import { POST as save } from "./password/route";
 
 const APP = "https://desk.test";
 const TOKEN = "pkce_0123456789abcdef0123456789abcdef";
 const jar = new Map<string, string>();
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers({ "x-forwarded-proto": "https" }),
+  headers: async () => new Headers({ "x-forwarded-proto": "https", host: "desk.test" }),
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
     getAll: () => [...jar].map(([name, value]) => ({ name, value })),
@@ -42,6 +44,7 @@ beforeEach(() => {
   jar.clear();
   calls.length = 0;
   answers = {
+    "GET /settings": () => Response.json({ external: { email: true, google: true } }),
     "GET /user": () => Response.json({ id: "agent", email: "asha@agent.test" }),
     "PUT /user": () => Response.json({ id: "agent", email: "asha@agent.test" }),
     "POST /logout": () => new Response(null, { status: 204 })
@@ -132,14 +135,21 @@ describe("opening the link", () => {
   it("does not use up the link, because mail scanners open it too", async () => {
     expect(await open(`token_hash=${TOKEN}&type=recovery`)).toBe("303 /reset-password");
     expect(jar.get(LINK_COOKIE)).toBe(TOKEN);
-    expect(calls).toEqual([]);
+    expect(calls).toEqual(["GET /settings"]);
+  });
+
+  it("leads nowhere when nobody signs in with a password, because the link could be to somebody else's account", async () => {
+    answers["GET /settings"] = () => Response.json({ external: { email: false, google: true } });
+    expect(await open(`token_hash=${TOKEN}&type=recovery`)).toBe("303 /login");
+    expect(await open("code=abc")).toBe("303 /login");
+    expect(jar.size).toBe(0);
   });
 
   it("exchanges the code of Supabase's own email", async () => {
     jar.set("sb-project-auth-token-code-verifier", `base64-${base64("verifier/recovery")}`);
     answers["POST /token"] = () => Response.json(sessionFrom("recovery"));
     expect(await open("code=abc")).toBe("303 /reset-password");
-    expect(calls).toEqual(["POST /token?grant_type=pkce"]);
+    expect(calls).toEqual(["GET /settings", "POST /token?grant_type=pkce"]);
     expect(jar.has("sb-project-auth-token")).toBe(true);
   });
 
@@ -222,5 +232,39 @@ describe("saving the new password", () => {
     const answer = await withPassword();
     expect(answer.status).toBe(503);
     expect(answer.body.error).toContain("not confirmed as changed");
+  });
+});
+
+describe("connecting a Google account", () => {
+  const start = async (age: number) => {
+    jar.set("sb-project-auth-token", `base64-${base64(sessionFrom("password", age))}`);
+    answers["GET /user/identities/authorize"] = () => Response.json({ url: "https://google.test" });
+    return facts(await connect(post({})));
+  };
+
+  it("needs somebody who has just signed in, not a computer that was left open", async () => {
+    expect(await start(60)).toEqual({ status: 200, body: { url: "https://google.test" } });
+    const late = await start(2 * 3600);
+    expect(late.status).toBe(403);
+    expect(late.body.error).toContain("sign in again");
+  });
+});
+
+describe("letting the phone app in", () => {
+  const CHALLENGE = "a".repeat(43);
+
+  it("leads to Google and back to this site, never to an app", async () => {
+    const { status, body } = await facts(await letPhoneIn(post({ challenge: CHALLENGE })));
+    expect(status).toBe(200);
+    const url = new URL(body.url);
+    expect(url.origin + url.pathname).toBe("https://project.supabase.co/auth/v1/authorize");
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ provider: "google", redirect_to: `${APP}/phone/signed-in`, code_challenge: CHALLENGE, code_challenge_method: "s256" });
+    expect(jar.has("policydesk-phone")).toBe(true);
+  });
+
+  it("refuses other sites and anything that is not from the app", async () => {
+    expect((await letPhoneIn(post({ challenge: CHALLENGE }, "https://evil.test"))).status).toBe(403);
+    expect((await letPhoneIn(post({ challenge: "x&redirect_to=evil" }))).status).toBe(400);
+    expect(jar.size).toBe(0);
   });
 });

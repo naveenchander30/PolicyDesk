@@ -150,7 +150,7 @@ describe("a database with records", () => {
     await oldDatabase(3);
     expect(await run([[/copy of all records/, ""], [/Update the database now/, ""]])).toBe(true);
     expect(said).toContain("5 clients, 5 policies, 5 payments and 1 insurance type.");
-    expect(said).toContain("9 updates are missing");
+    expect(said).toContain("10 updates are missing");
     expect(said).toContain("The tables are complete. 5 clients, 5 policies, 5 payments and 1 insurance type.");
     expect(api.queries.some((query) => query.includes("PolicyDesk: payment records that can be trusted"))).toBe(false);
     expect(await one("select name from clients order by name limit 1")).toBe("Client '1'");
@@ -309,7 +309,8 @@ describe("the ways to sign in", () => {
       external_google_enabled: true, external_google_client_id: "12-ab.apps.googleusercontent.com", external_google_secret: "GOCSPX-very-secret",
       security_manual_linking_enabled: true, external_email_enabled: true, disable_signup: true
     });
-    expect(String(api.signIn.uri_allow_list).split(",")).toEqual(expect.arrayContaining(["https://desk.example.test/api/auth/google/callback", "policydesk://signed-in"]));
+    expect(String(api.signIn.uri_allow_list).split(",")).toEqual(expect.arrayContaining(["https://desk.example.test/api/auth/google/callback", "https://desk.example.test/phone/signed-in"]))
+    expect(String(api.signIn.uri_allow_list)).not.toContain("policydesk:");
     expect(said).toContain(`${api.url}/auth/v1/callback`);
     expect(said).toContain("The password still works");
     expect(said).not.toContain("very-secret");

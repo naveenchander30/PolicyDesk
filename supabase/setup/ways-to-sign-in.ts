@@ -2,9 +2,8 @@ import { look, type Sql } from "./database.ts";
 import type { Row, Supabase } from "./supabase.ts";
 import { choose, type Terminal } from "./terminal.ts";
 
-/** Where Google sends people back to: the web app, and the phone app. */
-export const GOOGLE_CALLBACK = "/api/auth/google/callback";
-export const PHONE_LINK = "policydesk://signed-in";
+/** Where Google sends people back to. The second one leads on to the phone app. */
+export const GOOGLE_RETURNS = ["/api/auth/google/callback", "/phone/signed-in"];
 
 const CONNECTED = "select count(distinct user_id)::int as connected from auth.identities where provider = 'google'";
 

@@ -27,7 +27,7 @@ jest.mock("@/lib/supabase", () => ({
     return mockSupabaseModule.supabase;
   },
   get project() {
-    return mockSupabaseModule.project;
+    return { ...mockSupabaseModule.project, address: "https://desk.example.test" };
   },
   openGoogleClient: (storageKey: string) => mockSupabaseModule.openGoogleClient(storageKey),
   signOut: () => mockSupabaseModule.signOut(),
@@ -191,13 +191,13 @@ describe("signing in and staying signed in", () => {
       await act(async () => fireEvent.press(screen.getByRole("button", { name: "Continue with Google" })));
       // Working out the hash takes real time.
       for (let i = 0; i < 50 && opened.length === 0; i++) await act(() => jest.requireActual("node:timers/promises").setImmediate());
-      challenge = opened[0].searchParams.get("code_challenge");
+      challenge = opened[0].searchParams.get("challenge");
     }
 
     it("opens the browser, and the app with the answer", async () => {
       await openGoogle();
-      expect(opened[0].searchParams.get("redirect_to")).toBe("policydesk://signed-in");
-      expect(opened[0].searchParams.get("code_challenge_method")).toBe("s256");
+      expect(opened[0].origin + opened[0].pathname).toBe("https://desk.example.test/phone/sign-in");
+      expect(challenge).toMatch(/^[\w-]{43}$/);
       await comeBack("code=from-google");
       expect(appIsShown()).toBe(true);
       expect([...mockPhoneStorage.keys()].filter((key) => key.includes("google"))).toEqual([]);
@@ -208,11 +208,8 @@ describe("signing in and staying signed in", () => {
       expect(appIsShown()).toBe(true);
     });
 
-    it("lets nobody in with an account that is not connected, or a code this phone did not ask for", async () => {
+    it("lets nobody in with a code this phone did not ask for", async () => {
       await openGoogle();
-      await comeBack("error=access_denied&error_code=signup_disabled&error_description=Signups+not+allowed");
-      expect(screen.getByText(/^This Google account may not use PolicyDesk\./)).toBeTruthy();
-
       await comeBack("code=from-somebody-else");
       expect(screen.getByText("Signing in with Google was not finished. Try again.")).toBeTruthy();
       expect(appIsShown()).toBe(false);

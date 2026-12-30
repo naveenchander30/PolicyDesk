@@ -7,7 +7,7 @@ import { RECOVERY_LINK, RECOVERY_MAIL } from "./recovery-mail.ts";
 import { compare, save, valueOf } from "./settings-files.ts";
 import { dashboard, type Project, Refused, type Row, type Supabase, TOKEN_PAGE } from "./supabase.ts";
 import { askYes, choose, Stop, type Terminal } from "./terminal.ts";
-import { chooseWays, GOOGLE_CALLBACK, inUse, PHONE_LINK } from "./ways-to-sign-in.ts";
+import { chooseWays, GOOGLE_RETURNS, inUse } from "./ways-to-sign-in.ts";
 
 const NEW_PROJECT_NAME = "PolicyDesk";
 const REGION = { code: "ap-south-1", name: "Mumbai" };
@@ -196,7 +196,7 @@ async function setSignIn(terminal: Terminal, supabase: Supabase, ref: string, ad
   const now = await supabase.signInSettings(ref);
   const allowed = String(now.uri_allow_list ?? "").split(",").map((one) => one.trim()).filter(Boolean);
   const site = address ?? LOCAL_ADDRESS;
-  const needed = [`${site}/api/auth/callback`, ...(now.external_google_enabled === true ? [site + GOOGLE_CALLBACK, PHONE_LINK] : [])];
+  const needed = [`${site}/api/auth/callback`, ...(now.external_google_enabled === true ? GOOGLE_RETURNS.map((path) => site + path) : [])];
   const missing = needed.filter((one) => !allowed.includes(one));
   const siteUrl = address ?? (String(now.site_url ?? "") || LOCAL_ADDRESS);
   const wanted: Row = {

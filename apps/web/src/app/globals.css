@@ -2146,8 +2146,16 @@ dialog::backdrop {
 .phone-page h1,
 .phone-page .brand,
 .phone-page .notice,
-.phone-other {
+.phone-other,
+.phone-sign-in {
   grid-column: 1 / -1;
+}
+
+.phone-sign-in {
+  display: grid;
+  max-width: 36em;
+  justify-items: start;
+  gap: 20px;
 }
 
 .phone-page .brand {

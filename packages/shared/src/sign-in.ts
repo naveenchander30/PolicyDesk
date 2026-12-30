@@ -7,7 +7,7 @@ export type SignInWays = { password: boolean; google: boolean };
 /** What a project allows when nobody has chosen. */
 export const USUAL_WAYS: SignInWays = { password: true, google: false };
 
-/** The phone app is opened again with this, followed by a code that only the app which asked can use. */
+/** Opens the phone app again, followed by a code that only the app which asked can use. */
 export const PHONE_LINK = "policydesk://signed-in";
 
 /** Asks the project. Null when it gives no usable answer. */
