@@ -4,7 +4,7 @@
 // npm run setup -- --address https://…  tells Supabase where the web app is, once it is online
 
 import { join } from "node:path";
-import { parseArgs } from "node:util";
+import { readOptions } from "./options.ts";
 import { setUp } from "./setup.ts";
 import { connect, Refused, SUPABASE } from "./supabase.ts";
 import { realTerminal, Stop } from "./terminal.ts";
@@ -18,22 +18,15 @@ function addresses() {
 }
 
 try {
-  let values;
-  try {
-    ({ values } = parseArgs({ options: { check: { type: "boolean" }, account: { type: "boolean" }, address: { type: "string" } } }));
-  } catch (error) {
-    throw new Stop(`${(error as Error).message}\nPossible are --check, --account and --address https://...`);
-  }
+  const wanted = readOptions(process.argv.slice(2), process.env);
   const isRight = await setUp({
     terminal: realTerminal(),
     connect: (token) => connect(token, addresses()),
     token: process.env.SUPABASE_ACCESS_TOKEN || undefined,
     folder: join(import.meta.dirname, "../.."),
-    isCheck: values.check,
-    withAccount: values.account,
-    address: values.address
+    ...wanted
   });
-  if (values.check && !isRight) process.exitCode = 1;
+  if (wanted.isCheck && !isRight) process.exitCode = 1;
 } catch (error) {
   process.exitCode = 1;
   if (error instanceof Refused && error.status === 403) {
