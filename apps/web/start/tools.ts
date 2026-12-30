@@ -51,12 +51,15 @@ export function installIfNeeded() {
   if (status !== 0) throw new Stop("The installation did not finish. Check your internet connection and run the same command again.");
 }
 
-const isFree = (port: number) =>
+const canListen = (port: number, host: string) =>
   new Promise<boolean>((resolve) => {
     const server = createServer();
     server.once("error", () => resolve(false));
-    server.listen(port, "localhost", () => server.close(() => resolve(true)));
+    server.listen(port, host, () => server.close(() => resolve(true)));
   });
+
+/** Whether no other program uses a port. "localhost" can be ::1, and then a program at 127.0.0.1 does not show there. */
+export const isFree = async (port: number) => (await canListen(port, "localhost")) && (await canListen(port, "127.0.0.1"));
 
 /** The first of so many ports in a row that no other program uses. */
 export async function freePorts(from: number, count: number): Promise<number> {

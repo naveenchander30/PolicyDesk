@@ -51,7 +51,7 @@ A token with full access is the shortest way. If you choose the permissions your
 
 1. Get the new version: `git pull`, or download it again and copy your two `.env.local` files into the new folder.
 2. Run `npm run setup`. It counts your records before and after, and offers to save a copy to a file.
-3. Bring out the new web app: `npm start` on your computer, or [as you put it online](online.md#update).
+3. Bring out the new web app: on your computer, stop the old one with Ctrl+C and run `npm start`, or [as you put it online](online.md#update).
 
 Do this when nobody is using PolicyDesk. Each step holds the tables for a moment, and a request that comes in then can fail. If the web app is newer than the database, every page says so and names the command.
 
