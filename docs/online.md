@@ -10,6 +10,8 @@ Then you can open it from any computer, and the Android app can find it. These s
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `POLICYDESK_SECRET_KEY`. Mark only this one as secret. Netlify stops a build when it finds a secret in the page, and the other two belong there.
 
+   For the privacy policy at `/privacy`, which anybody can read, also add `POLICYDESK_BUSINESS_NAME` and `POLICYDESK_CONTACT_EMAIL`: your business and the address where clients reach you.
+
 4. Press Deploy. After a few minutes Netlify shows an address such as `https://something.netlify.app`. You can choose another name under Domain management.
 5. Tell Supabase the address, so that the mail for a forgotten password leads there:
 

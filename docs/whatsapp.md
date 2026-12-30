@@ -8,7 +8,8 @@ The web app can message clients in two ways: from the agent's own WhatsApp, whic
 
 1. The web server needs a secret key, `POLICYDESK_SECRET_KEY`. `npm run setup` makes one in `apps/web/.env.local`. Copy the same one to the place where [PolicyDesk is online](online.md), and keep a copy. If it changes, Settings and Messages say so, and each agent has to enter the access token and the app secret again.
 2. The site needs a public address that starts with `https://`, or Meta cannot deliver messages.
-3. Each agent opens Settings, follows the steps there, and connects their own number. A new number has to be registered with WhatsApp first. Meta offers that only through its API, so PolicyDesk does it with a PIN of 6 digits that the agent chooses. It becomes the number's two-step verification PIN and is not stored, so the agent has to write it down.
+3. Meta asks for the address of a privacy policy. PolicyDesk has one at `/privacy`. Set `POLICYDESK_BUSINESS_NAME` and `POLICYDESK_CONTACT_EMAIL` on the web server, so that it names your business, and read it once: it has to be true for the way you work.
+4. Each agent opens Settings, follows the steps there, and connects their own number. A new number has to be registered with WhatsApp first. Meta offers that only through its API, so PolicyDesk does it with a PIN of 6 digits that the agent chooses. It becomes the number's two-step verification PIN and is not stored, so the agent has to write it down.
 
 The number stops working in the normal WhatsApp and WhatsApp Business apps, so use a separate one. Meta charges for templates, and for replies above a monthly number: see [Meta's prices](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing).
 
