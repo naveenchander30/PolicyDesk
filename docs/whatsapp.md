@@ -4,6 +4,8 @@ The web app can message clients in two ways: from the agent's own WhatsApp, whic
 
 ## Connect a WhatsApp Business number
 
+**[Get a WhatsApp Business number from Meta](meta-account.md)** has every step, from the first account to the first message. This is what it needs from PolicyDesk:
+
 "Message on WhatsApp" works without any of this. The Messages screen and sending reminders in one go need a number on Meta's official WhatsApp Cloud API.
 
 1. The web server needs a secret key, `POLICYDESK_SECRET_KEY`. `npm run setup` makes one in `apps/web/.env.local`. Copy the same one to the place where [PolicyDesk is online](online.md), and keep a copy. If it changes, Settings and Messages say so, and each agent has to enter the access token and the app secret again.
