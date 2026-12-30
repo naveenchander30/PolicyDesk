@@ -20,12 +20,12 @@ const SIGNS: Record<string, string> = {
   "003": rule("payments", "payments_paid_has_amount_and_date"),
   "004": table("message_permissions"),
   "005": table("payment_history"),
-  "006": table("imports"),
+  "006": column("clients", "import_id"),
   "007": column("policies", "auto_instalments"),
   "008": column("insurance_types", "category"),
   "009": column("clients", "search_text"),
   "010": table("commission_received"),
-  "011": table("families"),
+  "011": column("clients", "family_id"),
   "012": table("policy_files")
 };
 
@@ -39,6 +39,9 @@ export const MIGRATIONS: Migration[] = readdirSync(FOLDER)
     const sql = readFileSync(join(FOLDER, name), "utf8");
     return { number: name.slice(0, 3), title: /^-- PolicyDesk: (.+)$/m.exec(sql)?.[1] ?? name.slice(4, -4).replaceAll("_", " "), sql };
   });
+
+/** Every table that PolicyDesk makes. */
+export const OWN_TABLES = new Set(MIGRATIONS.flatMap(({ sql }) => [...sql.matchAll(/create table if not exists (?:public\.)?(\w+)/gi)].map((found) => found[1])));
 
 /** One row, with a column for each file that says whether it has run. */
 export const WHICH_HAVE_RUN = `select ${MIGRATIONS.map(({ number }) => {

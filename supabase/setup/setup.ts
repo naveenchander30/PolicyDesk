@@ -2,8 +2,8 @@ import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { backUp, checkAccess, count, inWords, look, quote, type Sql, type State, total } from "./database.ts";
-import { asOne, type Migration, readSql } from "./migrations.ts";
-import { RECOVERY_MAIL } from "./recovery-mail.ts";
+import { asOne, type Migration, OWN_TABLES, readSql } from "./migrations.ts";
+import { RECOVERY_LINK, RECOVERY_MAIL } from "./recovery-mail.ts";
 import { compare, save, valueOf } from "./settings-files.ts";
 import { dashboard, type Project, Refused, type Row, type Supabase, TOKEN_PAGE } from "./supabase.ts";
 import { askYes, choose, Stop, type Terminal } from "./terminal.ts";
@@ -59,7 +59,7 @@ export async function setUp({ terminal, connect, folder, pause = wait, ...option
   if (await addAccount(terminal, supabase, project.ref, keys.secretKey, state, isCheck, options.withAccount ?? false, toDo)) state = await look(sql);
 
   say("\n2  Database");
-  const isReady = await updateDatabase(terminal, sql, state, folder, isCheck, toDo);
+  const isReady = await updateDatabase(terminal, sql, project.ref, state, folder, isCheck, toDo);
   if (isReady) await addUsualTypes(terminal, sql, state.accounts, isCheck);
 
   say("\n3  Settings of the apps on this computer");
@@ -180,13 +180,14 @@ async function makeProject(terminal: Terminal, supabase: Supabase): Promise<Proj
 async function refuseForeign(terminal: Terminal, { counts, others }: State, isCheck: boolean) {
   if (counts || others.length === 0) return;
   terminal.say(`This project has tables of something else: ${others.slice(0, 8).join(", ")}${others.length > 8 ? " and more" : ""}.`);
-  if (others.some((table) => ["clients", "policies", "payments", "insurance_types"].includes(table))) {
+  if (others.some((table) => OWN_TABLES.has(table))) {
     throw new Stop("Some have the names that PolicyDesk uses, so it cannot be in the same project. Choose another one, or make a new one.");
   }
   if (isCheck || !(await askYes(terminal, "Put PolicyDesk beside them?", false))) throw new Stop("Nothing was changed. Run this again and choose another project, or make a new one.");
 }
 
-async function setSignIn({ say }: Terminal, supabase: Supabase, ref: string, address: string | null, isCheck: boolean, toDo: ToDo) {
+async function setSignIn(terminal: Terminal, supabase: Supabase, ref: string, address: string | null, isCheck: boolean, toDo: ToDo) {
+  const { say } = terminal;
   const now = await supabase.signInSettings(ref);
   const allowed = String(now.uri_allow_list ?? "").split(",").map((one) => one.trim()).filter(Boolean);
   const callback = `${address ?? LOCAL_ADDRESS}/api/auth/callback`;
@@ -208,11 +209,14 @@ async function setSignIn({ say }: Terminal, supabase: Supabase, ref: string, add
     say(isOpen ? "   Closed sign-up: only you can add accounts." : "   Only you can add accounts.");
   }
 
-  let hasOwnText = now.mailer_templates_recovery_content === RECOVERY_MAIL;
-  if (!hasOwnText && !isCheck) {
+  const text = String(now.mailer_templates_recovery_content ?? "");
+  // Somebody may have translated it. What counts is where the link leads.
+  let hasOwnText = text.includes(RECOVERY_LINK);
+  if (!hasOwnText && !isCheck && (isUsualText(text) || (await askForText(terminal, text)))) {
     try {
       await supabase.changeSignInSettings(ref, { mailer_subjects_recovery: RECOVERY_SUBJECT, mailer_templates_recovery_content: RECOVERY_MAIL });
       hasOwnText = true;
+      say("   The mail for a forgotten password now has PolicyDesk's text.");
     } catch (error) {
       // Free projects may change it only with a mail server of their own.
       if (!(error instanceof Refused) || error.status === 0 || error.status >= 500) throw error;
@@ -225,6 +229,18 @@ async function setSignIn({ say }: Terminal, supabase: Supabase, ref: string, add
     say(`   Forgotten password: Supabase sends the link, but only to people of your Supabase organisation. For others, add a mail server: ${dashboard(ref, "auth/smtp")}`);
   }
   if (!hasOwnText) say("   The link works only in the browser that asked for it.");
+}
+
+/** Supabase's own text, which nobody has written for this project. */
+function isUsualText(text: string): boolean {
+  const words = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return /^(Reset Password( Follow this link to reset the password for your user: Reset Password)?)?$/i.test(words);
+}
+
+/** Another app in the same project may need its own text. */
+async function askForText(terminal: Terminal, text: string): Promise<boolean> {
+  terminal.say(`   The mail for a forgotten password has a text that is not from PolicyDesk:\n\n${text}\n`);
+  return askYes(terminal, "   Replace it with PolicyDesk's text? Without it, the link works only in the browser that asked for it.", false);
 }
 
 /** Returns whether there is a new account. */
@@ -273,7 +289,7 @@ async function addAccount(
 }
 
 /** Returns whether the database is complete and safe. */
-async function updateDatabase(terminal: Terminal, sql: Sql, before: State, folder: string, isCheck: boolean, toDo: ToDo): Promise<boolean> {
+async function updateDatabase(terminal: Terminal, sql: Sql, ref: string, before: State, folder: string, isCheck: boolean, toDo: ToDo): Promise<boolean> {
   const { say } = terminal;
   const { missing, counts } = before;
   if (counts && total(counts) > 0) say(`   ${inWords(counts)}.`);
@@ -287,8 +303,9 @@ async function updateDatabase(terminal: Terminal, sql: Sql, before: State, folde
     let owner: string | null = null;
     if (total(counts) > 0) {
       say(`   There are records already. ${missing.length === 1 ? "One update is" : `${missing.length} updates are`} missing. They keep every record. Do this when nobody is using PolicyDesk.`);
-      if (missing.some(({ number }) => number === "002")) owner = await chooseOwner(terminal, before.accounts);
-      if (await askYes(terminal, "   Save a copy of all records to a file first?", true)) await saveCopy(say, sql, folder);
+      const hasNoOwners = missing.some(({ number }) => number === "002");
+      if (hasNoOwners) owner = await chooseOwner(terminal, before.accounts);
+      if (await askYes(terminal, "   Save a copy of all records to a file first?", true)) await saveCopy(say, sql, folder, hasNoOwners ? await idOf(sql, owner) : null);
       if (!(await askYes(terminal, "   Update the database now?", true))) throw new Stop("The database was not changed.");
     }
     await run(say, sql, missing, owner);
@@ -308,6 +325,7 @@ async function updateDatabase(terminal: Terminal, sql: Sql, before: State, folde
   }
   say("   Access: not everything is protected.");
   problems.forEach(({ object, verdict }) => toDo.push(`${object}: ${verdict.replace(/^[A-Z]+: /, "")}`));
+  toDo.push(`To put the access rules right, paste all of supabase/policydesk.sql here and press Run. It keeps every record: ${dashboard(ref, "sql/new")}`);
   return false;
 }
 
@@ -320,10 +338,20 @@ async function chooseOwner(terminal: Terminal, accounts: string[]): Promise<stri
   return choose(terminal, "   From now on every record belongs to one account. Whose are these?", accounts.map((value) => ({ label: value, value })));
 }
 
-async function saveCopy(say: Terminal["say"], sql: Sql, folder: string) {
-  const text = await backUp(sql);
-  const path = join(folder, `policydesk-backup-${new Date().toISOString().slice(0, 16).replace(/\D/g, "-")}.sql`);
-  writeFileSync(path, text, { mode: 0o600, flag: "wx" });
+/** The account with this email, or the only one there is. */
+async function idOf(sql: Sql, email: string | null): Promise<string> {
+  const [{ id }] = await sql<{ id: string }>(`select id from auth.users ${email ? `where email = ${quote(email)}` : ""} order by created_at limit 1`);
+  return id;
+}
+
+async function saveCopy(say: Terminal["say"], sql: Sql, folder: string, futureOwner: string | null) {
+  const text = await backUp(sql, futureOwner);
+  const path = join(folder, `policydesk-backup-${new Date().toISOString().slice(0, 19).replace(/\D/g, "-")}.sql`);
+  try {
+    writeFileSync(path, text, { mode: 0o600, flag: "wx" });
+  } catch (error) {
+    throw new Stop(`The copy could not be saved, so the database was not changed. Run this again.\n${(error as Error).message}`);
+  }
   say(`   Saved ${relative(folder, path)}. It holds your clients' data, so keep it safe.`);
 }
 
