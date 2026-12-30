@@ -18,15 +18,17 @@ export function WhatsAppHelp({ privacyAddress }: { privacyAddress: string }) {
           &quot;Connect with customers through WhatsApp&quot;, and pick or create your business.
         </li>
         <li>
-          In the dashboard open Use cases, then Customize next to &quot;Connect with customers through WhatsApp&quot;, then API
-          Setup. If you are asked for a currency, choose the one you pay in, such as INR: it cannot be changed later. Add your number and verify it with the code you receive. Copy the phone number ID and the WhatsApp Business
-          account ID into the form here.
+          In the dashboard open Use cases, then Customize next to &quot;Connect with customers through WhatsApp&quot;, then
+          &quot;Step 2. Production setup&quot;. Under &quot;Register your WhatsApp phone number&quot; press Add phone number, and
+          verify it with the code you receive. If you are asked for a currency, choose the one you pay in, such as INR: it cannot
+          be changed later. Copy the phone number ID and the WhatsApp Business account ID of this number, not of Meta&apos;s test
+          number, into the form here.
         </li>
         <li>
           In <Outside href="https://business.facebook.com/settings/system-users">Business settings, System users</Outside>, add a
           system user and give it full control of your app and your WhatsApp account. Generate a token for the app that does not
-          expire, with the permissions whatsapp_business_messaging and whatsapp_business_management. The token on the API Setup
-          page works for one day only.
+          expire, with the permissions whatsapp_business_messaging and whatsapp_business_management. The one that
+          Meta offers for trying it out works for one day only.
         </li>
         <li>In the app dashboard, under App settings, Basic, show the app secret and copy it.</li>
         <li>
@@ -36,14 +38,13 @@ export function WhatsAppHelp({ privacyAddress }: { privacyAddress: string }) {
         </li>
         <li>Press Connect here. PolicyDesk checks everything with Meta before it saves.</li>
         <li>
-          Copy the callback URL and the verify token that then appear here into the dashboard, under Use cases,
-          Customize, Configuration. Press Verify and save, then subscribe to the field &quot;messages&quot;. Apps from before
-          December 2025 have it under WhatsApp, Configuration.
+          Copy the callback URL and the verify token that then appear here into the dashboard, in the same &quot;Step 2. Production
+          setup&quot; under Configure Webhooks. Press Verify and save, then subscribe to the field &quot;messages&quot;.
         </li>
         <li>
           In the app dashboard, under App settings, Basic, enter this as the privacy policy URL: <code>{privacyAddress}</code>. For
           data deletion instructions enter <code>{`${privacyAddress}#your-data`}</code>. Then publish the app, so that its mode is
-          Live. Meta holds some deliveries back until then.
+          Live. No message of a client reaches PolicyDesk before that.
         </li>
         <li>
           Add a payment method in Meta Business Suite. Templates cost money, and so do replies above a monthly number. See{" "}

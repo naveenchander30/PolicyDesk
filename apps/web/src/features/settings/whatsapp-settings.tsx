@@ -43,7 +43,7 @@ export function WhatsAppSettings({ connection, webhook, notPossible, isDemo }: W
       {connection && webhook && (
         <>
           <h3>Address for messages</h3>
-          <p>Copy both into your app in Meta&apos;s dashboard, under Use cases, Customize, Configuration. Keep them to yourself.</p>
+          <p>Copy both into your app in Meta&apos;s dashboard, under Use cases, Customize, Step 2. Production setup, Configure Webhooks. Keep them to yourself.</p>
           <dl className="detail-list settings-facts">
             <dt>Callback URL</dt>
             <dd><code>{webhook.address}</code></dd>

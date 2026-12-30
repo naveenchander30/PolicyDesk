@@ -26,7 +26,7 @@ const REASONS: Record<number, string> = {
   131005: TOKEN,
   131021: "This is your own WhatsApp Business number.",
   131026: "This number cannot receive the message. It may not be on WhatsApp, or its app is too old.",
-  131030: "Meta's test number can only write to numbers on its list. Add this one under API Setup.",
+  131030: "Meta's test number can only write to numbers on its list. Add this one in Meta's dashboard, or connect your own number.",
   131037: "WhatsApp has not approved the display name of your number yet.",
   131042: "WhatsApp needs a payment method. Add one in Meta Business Suite, under Billing.",
   131045: NOT_REGISTERED,

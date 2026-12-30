@@ -127,7 +127,7 @@ export async function readNumber(accessToken: string, accountId: string, numberI
   const number = answer.data.data?.find(({ id }) => id === numberId);
   return number
     ? { ok: true, data: number }
-    : fail("This WhatsApp account has no number with this phone number ID. Check both IDs in Meta's API Setup.", "");
+    : fail("This WhatsApp account has no number with this phone number ID. Check both IDs in Meta's dashboard.", "");
 }
 
 /** Asks Meta to deliver this account's messages to the app. Without it the address in Meta's dashboard stays silent. */
