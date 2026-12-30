@@ -9,26 +9,67 @@ PolicyDesk shows independent insurance agents in India who owes a premium, what 
 <a href="#set-it-up"><kbd>&nbsp;<br>&nbsp; Set it up &nbsp;<br>&nbsp;</kbd></a> &nbsp;
 <a href="https://github.com/naveenchander30/PolicyDesk/releases/latest"><kbd>&nbsp;<br>&nbsp; Get the Android app &nbsp;<br>&nbsp;</kbd></a>
 
-![Today in PolicyDesk: the money that is late, and the days on which more is due](docs/images/today.png)
+<p>
+  <a href="docs/video/policydesk.mp4"><img src="docs/video/policydesk.webp" width="100%" alt="The PolicyDesk video: a late premium is found, marked as paid, and a client is reminded on WhatsApp"></a>
+  <br><a href="docs/video/policydesk.mp4">Watch it with sound</a> (22 seconds). Every client in the video and the pictures is invented.
+</p>
 
 ## What it does
 
-- **Today** lists the late premiums with the days left to pay them, and what is due in the next 30 days. One click marks a payment as paid.
-- Each **client** has their policies, payments, documents and family in one place. You find them by name, phone, policy or vehicle number.
-- **Payments** are created from the premium and how often it is paid. You can correct every change and see who paid what.
-- **Reminders** open your own WhatsApp with the text ready. With a WhatsApp Business number you also chat inside PolicyDesk and remind many clients at once.
-- **Your Excel file** is read and checked before anything is saved, and an import can be taken back. You can export everything.
-- **Commission** compares what each insurer should pay with what came in.
+### See what is late
 
-Every policy is a drawing: one band for each full year paid, and an outer ring that closes when the current premium is paid.
+**Today** lists the late premiums with the days left to pay them, and what is due in the next 30 days. One click marks a payment as paid.
 
-| A client | A chat | An import |
-|---|---|---|
-| ![A client with a drawing of each policy](docs/images/client.png) | ![A chat, with the open payments beside it](docs/images/chat.png) | ![An import, with the problems found in the file](docs/images/import.png) |
+![Today: the money that is late, and the days on which more is due](docs/images/today.png)
 
-The Android app has the same clients, policies and payments, and calls or messages a client with one tap. It needs a connection. Importing, due lists, commission and the chats are in the web app only: [what each app can do](docs/features.md).
+### Know every client
+
+Each client has their policies, payments, documents and family in one place. You find them by name, phone, policy or vehicle number. Every policy is a drawing: one band for each full year paid, and an outer ring that closes when the current premium is paid.
+
+| All clients | One client |
+|---|---|
+| ![The list of clients](docs/images/clients.png) | ![A client with a drawing of each policy](docs/images/client.png) |
+
+### Keep track of payments
+
+The payments of a policy are created from the premium and how often it is paid. You can correct each one, and the history shows every change. Due lists for a week or a month can be printed or sent to yourself.
+
+| Payments | What is due |
+|---|---|
+| ![The list of payments](docs/images/payments.png) | ![A list of what is due, by day](docs/images/due.png) |
+
+### Remind clients on WhatsApp
+
+"Message on WhatsApp" opens your own WhatsApp with the text ready, and needs no setup. With a [WhatsApp Business number from Meta](docs/meta-account.md) you also chat inside PolicyDesk and remind many clients at once, after you have seen who gets what.
+
+| Reminders | A chat |
+|---|---|
+| ![Reminders to several clients, before they are sent](docs/images/reminders.png) | ![A chat, with the open payments beside it](docs/images/chat.png) |
+
+### Bring your own Excel file, and decide who gets in
+
+Your file is read and checked before anything is saved, and an import can be taken back. You can export everything at any time.
+
+You choose how people sign in: with a password, with Google, or [with Google only](docs/setup.md#sign-in-with-google). Only the Google accounts that you connected get in.
+
+| An import | Signing in |
+|---|---|
+| ![An import, with the problems found in the file](docs/images/import.png) | ![The page for signing in](docs/images/sign-in.png) |
+
+### Take it with you
+
+The Android app has the same clients, policies and payments, and calls or messages a client with one tap. It needs a connection.
 
 ![Three screens of the Android app: Today, a payment that was just marked as paid, and a client](docs/images/phone.png)
+
+### And also
+
+- **Commission** compares what each insurer should pay with what came in.
+- **Documents**: PDF files are kept with their policy.
+- **Families** are kept together, with one person as their contact.
+- **Light and dark**, as your device is set.
+
+[What each app can do](docs/features.md) has the full list.
 
 ## Try it
 
@@ -53,6 +94,8 @@ PolicyDesk now works on this computer. To reach it from anywhere, and from the A
 4. [Put it online](docs/online.md), for example with a free Netlify account.
 5. In PolicyDesk, open **More > Phone app** and point your phone at the code.
 
+Two things you can add whenever you like: [signing in with Google](docs/setup.md#sign-in-with-google), and [a WhatsApp Business number](docs/meta-account.md).
+
 You can run `npm run setup` again at any time. It finishes what is missing and deletes nothing. After an update of PolicyDesk it brings the database up to date and offers to save a copy of your records first.
 
 ## Good to know
@@ -70,8 +113,9 @@ You can run `npm run setup` again at any time. It finishes what is missing and d
 | [Setting up, updating, and doing it by hand](docs/setup.md) | [Running, testing and the structure of the code](docs/development.md) |
 | [Putting it online](docs/online.md) | [What the database guarantees](docs/database-contract.md) |
 | [The Android app](docs/try-on-a-phone.md) | [Screens, functions and routes](docs/plan-screens.md) |
-| [WhatsApp messages](docs/whatsapp.md) | [Design](docs/design.md) |
-| [Days to pay late](docs/grace-periods.md) | [Releasing the Android app](docs/release.md) |
+| [Getting a WhatsApp Business number from Meta](docs/meta-account.md) | [Design](docs/design.md) |
+| [WhatsApp messages](docs/whatsapp.md) | [Releasing the Android app](docs/release.md) |
+| [Days to pay late](docs/grace-periods.md) | |
 
 Checked against Supabase's own servers for the database, sign-in, files and mail, in a real browser. Still to come: a real WhatsApp Business number and a real Android phone.
 
