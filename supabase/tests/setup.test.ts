@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MIGRATIONS as FILES, oneFile, WHICH_HAVE_RUN } from "../setup/migrations";
+import { readOptions } from "../setup/options";
 import { RECOVERY_MAIL } from "../setup/recovery-mail";
 import { type Options, setUp } from "../setup/setup";
 import { connect } from "../setup/supabase";
@@ -134,6 +135,7 @@ describe("the setup", () => {
     await project.db.exec("alter table clients disable row level security");
     expect(await run([], { isCheck: true })).toBe(false);
     expect(said).toContain("clients: every signed-in user can reach every row");
+    expect(said).toContain(`paste all of supabase/policydesk.sql here and press Run. It keeps every record: https://supabase.com/dashboard/project/${REF}/sql/new`);
   });
 });
 
@@ -162,8 +164,23 @@ describe("a database with records", () => {
     expect(await one("select to_regclass('public.messages') is null")).toBe(true);
   });
 
-  it("can be put back from the copy", async () => {
+  it("can be copied twice in a row", async () => {
     await oldDatabase(3);
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-30T10:00:05Z") });
+    try {
+      const refuse: [RegExp, string][] = [[/copy of all records/, ""], [/Update the database now/, "n"]];
+      await expect(run(refuse)).rejects.toThrow("The database was not changed.");
+      await expect(run(refuse.slice(0, 1))).rejects.toThrow("The copy could not be saved, so the database was not changed.");
+      vi.setSystemTime(new Date("2026-12-30T10:00:06Z"));
+      await expect(run(refuse)).rejects.toThrow("The database was not changed.");
+      expect(readdirSync(folder).filter((name) => name.includes("backup"))).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([1, 3])("can be put back from the copy that was made after file %i", async (files) => {
+    await oldDatabase(files);
     await run([[/copy of all records/, ""], [/Update the database now/, ""]]);
     const name = readdirSync(folder).find((entry) => entry.startsWith("policydesk-backup-"))!;
     if (process.platform !== "win32") expect(statSync(join(folder, name)).mode & 0o077).toBe(0);
@@ -196,6 +213,13 @@ describe("trouble on the way", () => {
     await expect(run([[/beside them/, ""]])).rejects.toThrow("Nothing was changed.");
     expect(said).toContain("tables of something else: orders");
     expect(await one("select count(*)::int from pg_tables where schemaname = 'public'")).toBe(1);
+    expect(api.signIn.disable_signup).toBe(false);
+  });
+
+  it("does not take a table of something else for its own", async () => {
+    await project.runInSqlEditor("create table families (id int, surname text); create table imports (id int)");
+    await expect(run()).rejects.toThrow("Some have the names that PolicyDesk uses");
+    expect(said).toContain("tables of something else: families, imports");
     expect(api.signIn.disable_signup).toBe(false);
   });
 
@@ -261,6 +285,61 @@ describe("the settings", () => {
     expect(file("apps/web/.env.local")).toContain("SITE_URL=https://policydesk.example.test\n");
     expect(said).toContain("https://policydesk.example.test does not answer as PolicyDesk");
     await expect(run([], { address: "policydesk.example.test" })).rejects.toThrow("is not the address of a web app");
+  });
+});
+
+describe("the mail for a forgotten password", () => {
+  const OWN = { smtp_host: "mail.example.test", mailer_subjects_recovery: "Mine", mailer_templates_recovery_content: "<h2>MY OWN</h2>" };
+
+  it("keeps a text that somebody wrote, unless they say yes", async () => {
+    Object.assign(api.signIn, OWN);
+    await run([[/Replace it/, ""], ...ACCOUNT, TYPES]);
+    expect(said).toContain("<h2>MY OWN</h2>");
+    expect(api.signIn).toMatchObject(OWN);
+    await run([[/Replace it/, "y"]]);
+    expect(said).toContain("now has PolicyDesk's text");
+    expect(api.signIn.mailer_templates_recovery_content).toBe(RECOVERY_MAIL);
+  });
+
+  it("keeps PolicyDesk's text when it was translated", async () => {
+    const translated = RECOVERY_MAIL.replaceAll("Choose a new password", "Naya password chunein");
+    Object.assign(api.signIn, { ...OWN, mailer_templates_recovery_content: translated });
+    await run([...ACCOUNT, TYPES]);
+    expect(api.signIn).toMatchObject({ mailer_subjects_recovery: "Mine", mailer_templates_recovery_content: translated });
+  });
+});
+
+describe("a copy of .env.example", () => {
+  const example = readFileSync(join(import.meta.dirname, "../../apps/web/.env.example"), "utf8");
+
+  it("gets every value that is still empty, and only its owner can read it", async () => {
+    const path = join(folder, "apps/web/.env.local");
+    writeFileSync(path, example, { mode: 0o644 });
+    await run([...ACCOUNT, TYPES]);
+    expect(said).not.toContain("does not reach that project");
+    expect(file("apps/web/.env.local")).toContain(`\nNEXT_PUBLIC_SUPABASE_URL=${api.url}\n`);
+    expect(file("apps/web/.env.local")).toMatch(/^POLICYDESK_SECRET_KEY=[\w+/]{43}=$/m);
+    if (process.platform !== "win32") expect(statSync(path).mode & 0o077).toBe(0);
+  });
+});
+
+describe("the words behind the command", () => {
+  const ADDRESS = "https://policydesk.example";
+  it.each([
+    [["--check"], {}, { isCheck: true }],
+    [[], { npm_config_check: "true" }, { isCheck: true }],
+    [[], { npm_config_account: "true" }, { withAccount: true }],
+    [["--address", ADDRESS], {}, { address: ADDRESS }],
+    [[ADDRESS], { npm_config_address: "true" }, { address: ADDRESS }],
+    [[], { npm_config_address: ADDRESS }, { address: ADDRESS }],
+    [[], {}, {}]
+  ])("%j with %j", (words, env, wanted) => {
+    expect(readOptions(words, env)).toEqual({ isCheck: false, withAccount: false, address: undefined, ...wanted });
+  });
+
+  it("are refused when they are not known", () => {
+    expect(() => readOptions(["--chekc"], {})).toThrow("Possible are --check");
+    expect(() => readOptions(["check"], {})).toThrow('"check" is not known here.');
   });
 });
 
