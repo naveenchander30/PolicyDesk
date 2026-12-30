@@ -14,7 +14,7 @@ export default function PrivacyPage() {
   const contact = email ? <a href={`mailto:${email}`}>{email}</a> : "the phone number or email address you already use with us";
 
   return (
-    <main className="policy-page">
+    <main className="privacy-page">
       <Link className="brand" href="/">
         <Brand />
       </Link>
