@@ -12,7 +12,7 @@ export default function HomePage() {
         <p>Sign in to manage clients, policies, due dates, and payment follow-up.</p>
         <Link href="/login" className="button">Log in</Link>
       </div>
-      <p>Built for independent insurance agents</p>
+      <p>Built for independent insurance agents. <Link href="/privacy">Privacy policy</Link></p>
     </main>
   );
 }

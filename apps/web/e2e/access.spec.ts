@@ -61,6 +61,13 @@ test("a phone finds the server without signing in, and learns only what every pa
   expect(await answer.json()).toEqual({ app: "policydesk", version: 1, supabaseUrl: SUPABASE_URL, publicKey: PUBLIC_KEY });
 });
 
+test("anybody can read the privacy policy", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Privacy policy" }).click();
+  await expect(page).toHaveURL("/privacy");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy policy");
+});
+
 test("nothing works without signing in", async ({ page }) => {
   for (const path of [
     "/today",
