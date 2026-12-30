@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { SECURITY_HEADERS } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   // The demo and the check against real servers keep their own build beside yours.
@@ -11,7 +12,12 @@ const nextConfig: NextConfig = {
   // It is TypeScript and has no build step of its own.
   transpilePackages: ["@policydesk/shared"],
   // Bookmarks and links from before the page got its name keep working.
-  redirects: async () => [{ source: "/dashboard", destination: "/today", permanent: true }]
+  redirects: async () => [{ source: "/dashboard", destination: "/today", permanent: true }],
+  headers: async () => [
+    { source: "/:path*", headers: Object.entries(SECURITY_HEADERS).map(([key, value]) => ({ key, value })) }
+  ],
+  // Nobody needs to know what the site is made with.
+  poweredByHeader: false
 };
 
 export default nextConfig;

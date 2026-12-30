@@ -12,6 +12,7 @@ const APP = "https://desk.test";
 const TOKEN = "pkce_0123456789abcdef0123456789abcdef";
 const jar = new Map<string, string>();
 vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "x-forwarded-proto": "https" }),
   cookies: async () => ({
     get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
     getAll: () => [...jar].map(([name, value]) => ({ name, value })),
@@ -86,6 +87,7 @@ describe("asking for a link", () => {
     expect(accepted).toMatchObject({ status: 200, body: { message: LINK_SENT } });
     expect(accepted.cookies.length).toBeGreaterThan(0);
     expect(accepted.cookies.join()).not.toContain("Max-Age=0");
+    expect(accepted.cookies.every((cookie) => cookie.includes("Secure"))).toBe(true);
     // Supabase gives these only when the account exists.
     expect(await ask(refusal(429, "over_email_send_rate_limit"))).toEqual(accepted);
     expect(await ask(refusal(500, "unexpected_failure"))).toEqual(accepted);

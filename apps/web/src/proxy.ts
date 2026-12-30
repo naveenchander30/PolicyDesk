@@ -1,15 +1,17 @@
 import { createServerClient, type SetAllCookies } from "@supabase/ssr";
 import { AuthRetryableFetchError, isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
+import { contentSecurityPolicy } from "@/lib/content-policy";
 import { getSupabaseEnv } from "@/lib/env";
+import { isHttps } from "@/lib/origin";
 import { OUTAGE_PAGE } from "@/lib/outage-page";
 
 // Left alone, the library keeps trying for 25 seconds when Supabase is down.
 const LONGEST_WAIT_MS = 5000;
 
-// For agents who forgot their password, for connecting a phone, and for clients who read the privacy policy. Nobody is
-// signed in there, and none of these pages shows anything private.
-const OPEN_PAGES = ["/forgot-password", "/reset-password", "/phone", "/privacy"];
+// The start page, and the pages for agents who forgot their password, for connecting a phone, and for clients who read
+// the privacy policy. Nobody is signed in there, and none of these pages shows anything private.
+const OPEN_PAGES = ["/", "/forgot-password", "/reset-password", "/phone", "/privacy"];
 
 function giveUpAfter(ms: number) {
   return new Promise<{ data: null; error: AuthRetryableFetchError }>((resolve) => {
@@ -17,7 +19,16 @@ function giveUpAfter(ms: number) {
   });
 }
 
+/** Lets in who may come in, and says what the page may load. Next.js reads the nonce from the request. */
 export async function proxy(request: NextRequest) {
+  const policy = contentSecurityPolicy(btoa(crypto.randomUUID()));
+  request.headers.set("Content-Security-Policy", policy);
+  const response = await answer(request);
+  response.headers.set("Content-Security-Policy", policy);
+  return response;
+}
+
+async function answer(request: NextRequest): Promise<NextResponse> {
   if (OPEN_PAGES.includes(request.nextUrl.pathname)) return NextResponse.next({ request });
 
   const env = getSupabaseEnv();
@@ -25,6 +36,7 @@ export async function proxy(request: NextRequest) {
   const renewedHeaders = new Headers();
 
   const supabase = createServerClient(env.url, env.anonKey, {
+    cookieOptions: { secure: isHttps(request.headers, request.nextUrl.protocol) },
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -75,10 +87,10 @@ export async function proxy(request: NextRequest) {
   return withRenewedSession(NextResponse.next({ request }));
 }
 
-// Every page except the public start page goes through here, so a new page is
-// private by default. The icons, the manifest and the preview card are for visitors who are not signed in.
+// Every page goes through here, so a new page is private by default. The icons, the manifest and the preview card are for visitors who are not signed in.
 export const config = {
   matcher: [
+    "/",
     "/((?!_next/static|_next/image|favicon.ico|(?:icon\\.svg|apple-icon\\.png|opengraph-image\\.png|manifest\\.webmanifest|icons/[a-z0-9-]+\\.png)$|api/).+)"
   ]
 };

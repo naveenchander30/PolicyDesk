@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import { DARK, LIGHT } from "@policydesk/shared/tokens";
 import "./globals.css";
 import "./messages.css";
@@ -24,11 +25,14 @@ export const viewport: Viewport = {
   ]
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Each visit gets a new nonce for its scripts (proxy.ts), so no page may be made in advance.
+  await connection();
+
   return (
     <html lang="en" className={fontVariables}>
       <head>

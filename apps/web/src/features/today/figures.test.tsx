@@ -4,7 +4,7 @@ import { fakeDataApi, uuid } from "@/test/fake-data-api";
 import { getFigures } from "./figures-queries.server";
 import { Figures } from "./figures";
 
-vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }), headers: async () => new Headers() }));
 
 const pending = (due_date: string | null) => ({ status: "pending", due_date, paid_on: null });
 const paid = (due_date: string, paid_on: string | null) => ({ status: "paid", due_date, paid_on });

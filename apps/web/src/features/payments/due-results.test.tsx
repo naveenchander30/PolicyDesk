@@ -7,7 +7,7 @@ import { fakeDataApi, uuid } from "@/test/fake-data-api";
 import { namesInWords, rangeOf } from "./due-page";
 import { DueResults } from "./due-results";
 
-vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }), headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const row = (n: number, client_name: string, due_date: string, facts: Partial<DueRow> = {}): DueRow => ({

@@ -8,7 +8,7 @@ import { RenewalList } from "./renewal-list";
 import type { OpenRenewal } from "./renewals";
 
 const refresh = vi.fn();
-vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }), headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 const TODAY = "2026-12-28";

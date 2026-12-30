@@ -8,7 +8,7 @@ import { instalmentsReady } from "@/features/policies/instalments-ready.server";
 import { getToday } from "./today-queries.server";
 
 const refresh = vi.fn();
-vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }), headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 // These load their own data and have their own tests.
 vi.mock("@/features/policies/renewal-line", () => ({ RenewalLine: () => null }));

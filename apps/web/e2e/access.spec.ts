@@ -68,6 +68,40 @@ test("anybody can read the privacy policy", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy policy");
 });
 
+test("the browser is told to protect every page, and no page breaks its own rules", async ({ page, request }) => {
+  for (const path of ["/", "/login", "/privacy", "/api/connect", "/no-such-page"]) {
+    const headers = (await request.get(path)).headers();
+    expect(headers).toMatchObject({
+      "x-frame-options": "DENY", "x-content-type-options": "nosniff", "referrer-policy": "same-origin",
+      "strict-transport-security": "max-age=31536000"
+    });
+    expect(headers["x-powered-by"]).toBeUndefined();
+  }
+
+  const refused: string[] = [];
+  page.on("console", (message) => {
+    if (/Content Security Policy/i.test(message.text())) refused.push(message.text());
+  });
+  await page.goto("/login");
+  await signIn(page);
+  await expect(page).toHaveURL("/today");
+  for (const path of ["/clients", `/clients/${CLIENT.id}`, "/policies", `/policies/${POLICY.id}`, "/payments", "/due", "/commission", "/messages", "/reminders", "/import", "/settings", "/phone", "/privacy", "/"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  }
+  expect(refused).toEqual([]);
+
+  // Code that got into a page as text does not run.
+  await page.evaluate(() => {
+    const picture = document.createElement("img");
+    picture.setAttribute("onerror", "window.wasRun = true");
+    picture.src = "/no-such-picture.png";
+    document.body.append(picture);
+  });
+  await expect.poll(() => refused.length).toBeGreaterThan(0);
+  expect(await page.evaluate(() => "wasRun" in window)).toBe(false);
+});
+
 test("nothing works without signing in", async ({ page }) => {
   for (const path of [
     "/today",

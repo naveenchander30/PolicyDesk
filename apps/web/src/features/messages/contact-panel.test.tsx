@@ -8,7 +8,7 @@ import { fetchChatClient } from "./message.queries.server";
 import type { Conversation } from "./message.types";
 
 const refresh = vi.fn();
-vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }), headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
 
 const asha = { id: uuid(1), name: "Asha", phone: "98765 43210", created_at: "2026-01-01" };

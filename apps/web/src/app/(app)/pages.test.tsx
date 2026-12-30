@@ -13,7 +13,7 @@ import PolicyPage from "./policies/[id]/page";
 import RenewPolicyPage from "./policies/[id]/renew/page";
 import NewPaymentPage from "./policies/[id]/payments/new/page";
 
-vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }), headers: async () => new Headers() }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<object>()),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() })

@@ -9,7 +9,7 @@ import { lastMonths, monthsOf, parsePercent, rateFor, rateInWords } from "./comm
 import { PolicyCommission } from "./policy-commission";
 import { RateList } from "./rate-list";
 
-vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }), headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const acme = { id: uuid(1), name: "Acme" };

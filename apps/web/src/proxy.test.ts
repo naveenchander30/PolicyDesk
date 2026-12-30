@@ -37,9 +37,10 @@ describe("proxy", () => {
     vi.unstubAllGlobals();
   });
 
-  it("guards every page except the start page", () => {
-    const guarded = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path);
+  it("sees every page, but no picture or script", () => {
+    const guarded = (path: string) => new RegExp(`^${config.matcher[1]}$`).test(path);
 
+    expect(config.matcher).toContain("/");
     expect(["/today", "/insurance-types", "/a-page-added-later", "/icon.svg/clients", "/icons/512.png/clients"].filter(guarded)).toHaveLength(5);
     expect(["/", "/_next/static/chunks/main.js", "/favicon.ico", "/icon.svg", "/apple-icon.png", "/opengraph-image.png", "/manifest.webmanifest", "/icons/512.png"].filter(guarded)).toHaveLength(0);
   });
@@ -52,11 +53,31 @@ describe("proxy", () => {
     );
   });
 
-  it("shows the pages for a forgotten password to everyone", async () => {
-    for (const path of ["/forgot-password?problem=link", "/reset-password"]) {
+  it("shows the start page and the pages for a forgotten password to everyone", async () => {
+    for (const path of ["/", "/forgot-password?problem=link", "/reset-password"]) {
       expect((await visit(path)).headers.get("location")).toBeNull();
     }
     expect((await visit("/reset-password/more")).headers.get("location")).toContain("/login");
+  });
+
+  it("says on every answer what a page may load, with a new nonce each time", async () => {
+    const policies = [];
+    for (const path of ["/", "/login", "/today"]) {
+      const policy = (await visit(path)).headers.get("content-security-policy")!;
+      expect(policy).toContain("connect-src 'self' https://project.supabase.co;");
+      expect(policy).toContain("frame-ancestors 'none'");
+      expect(policy).not.toContain("unsafe-eval");
+      policies.push(policy.match(/'nonce-([\w+/=]{40,})'/)![1]);
+    }
+    expect(new Set(policies).size).toBe(3);
+  });
+
+  it("marks a renewed session so that it is never sent over plain http", async () => {
+    const session = { access_token: "a.b.c", refresh_token: "newer", token_type: "bearer", expires_in: 3600, user: { id: "agent" } };
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(session)));
+    const cookies = (await visit("/clients", { expiresAt: oneHourAgo() })).headers.getSetCookie();
+    expect(cookies.length).toBeGreaterThan(0);
+    expect(cookies.every((cookie) => cookie.includes("Secure"))).toBe(true);
   });
 
   it("does not let in a session that Supabase rejects", async () => {

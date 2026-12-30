@@ -5,7 +5,7 @@ import { fakeDataApi, uuid } from "@/test/fake-data-api";
 import { PaymentResults } from "./payment-results";
 import { PaymentView } from "./payment.types";
 
-vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }) }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [] }), headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 function payment(id: number, client: string, facts: object) {

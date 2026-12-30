@@ -9,6 +9,11 @@ export function ownOrigin(headers: Headers): string {
   return `${headers.get("x-forwarded-proto")?.split(",")[0] ?? (isThisComputer(host) ? "http" : "https")}://${host}`;
 }
 
+/** Whether the browser reached this site over https. A proxy in front of it passes that on in a header. */
+export function isHttps(headers: Headers, protocol = ""): boolean {
+  return (headers.get("x-forwarded-proto") ?? protocol).split(",")[0].trim().startsWith("https");
+}
+
 /** Whether a host is reached from nowhere but the computer it runs on. */
 export function isThisComputer(host: string): boolean {
   return /^(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(host);
