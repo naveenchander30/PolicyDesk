@@ -30,6 +30,11 @@ async function network(input: RequestInfo | URL): Promise<Response> {
   const url = String(input);
   asked.push(url);
   if (url.includes("/auth/v1/logout")) return new Response(null, { status: 204 });
+  if (url.includes("/auth/v1/token")) {
+    return new Response(JSON.stringify({
+      access_token: "access", refresh_token: "refresh", token_type: "bearer", expires_in: 3600, user: { id: "agent-1" },
+    }), { headers: { "content-type": "application/json" } });
+  }
   if (url.includes("/rest/v1/rpc/ensure_instalments")) return new Response("0");
   if (url.includes("supabase.co")) return new Response("[]", { headers: { "content-range": "*/0" } });
   const answer = answers[url.replace("/api/connect", "")];
@@ -206,8 +211,28 @@ describe("choosing the server", () => {
 
     it("does nothing with a link to its own server", async () => {
       await openLink(`${HOME}/`);
-      expect(asked).toEqual([]);
+      expect(asked).toEqual([`${HOME}/api/connect`]);
       expect(screen.queryByText("Connect to this address?")).toBeNull();
+      // The next link is looked at again.
+      await openLink(OTHER);
+      expect(screen.getByText("other.example.com")).toBeTruthy();
+    });
+
+    it("does nothing with a link to its own server when that does not answer", async () => {
+      answers = {};
+      await openLink(HOME);
+      expect(screen.queryByText("Connect to this address?")).toBeNull();
+      expect(screen.getByText("Sign out")).toBeTruthy();
+    });
+
+    it("offers to connect again when its own server has a new key", async () => {
+      answers[HOME] = { body: { ...answerOf("home"), publicKey: "sb_publishable_2" } };
+      await openLink(HOME);
+      expect(screen.getByText("Connect to this address?")).toBeTruthy();
+      await press("Yes, connect");
+      await pass(6);
+      expect(await stored()).toMatchObject({ address: HOME, anonKey: "sb_publishable_2" });
+      expect(loginIsShown()).toBe(true);
     });
   });
 
@@ -218,6 +243,20 @@ describe("choosing the server", () => {
     await enter(OTHER);
     await press("Yes, connect");
     expect(screen.getByText("Connected to other.example.com")).toBeTruthy();
+  });
+
+  it("signs in after the same address was entered again", async () => {
+    await connectHome();
+    await start();
+    await press("Use another address");
+    await enter(HOME);
+    await press("Yes, connect");
+    fireEvent.changeText(screen.getByLabelText("Email"), "asha@example.test");
+    fireEvent.changeText(screen.getByLabelText("Password"), "a-good-password");
+    await press("Log in");
+    await pass(6);
+    expect(loginIsShown()).toBe(false);
+    expect(screen.getByText("Sign out")).toBeTruthy();
   });
 
   it("says so when the phone's storage cannot be read", async () => {

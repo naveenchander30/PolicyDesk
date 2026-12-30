@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Linking, Modal, StyleSheet, View } from "react-native";
 import { addressInLink, readAddress } from "@policydesk/shared/connect";
 import { getSupabaseEnv } from "@/lib/env";
-import { storedServer, type Server } from "@/lib/server";
+import { findServer, storedServer, type Server } from "@/lib/server";
 import { openProject } from "@/lib/supabase";
+import { withinLimit } from "@/lib/within-limit";
 import { ConnectScreen } from "@/screens/connect-screen";
 import { EDGE, useColors } from "@/theme";
 import { AuthGate } from "./auth-gate";
@@ -26,6 +27,11 @@ function ChosenServer() {
   const [isUnreadable, setIsUnreadable] = useState(false);
   /** What a link has brought, or nothing yet when the agent asked for the form. Null while neither did. */
   const [offered, setOffered] = useState<string | null>(null);
+
+  /** Goes up with every connection, also to the same server, because each one makes a new client to listen to. */
+  const [connection, setConnection] = useState(0);
+  /** The server in use, as its address describes it now, when that is no longer what this phone has stored. */
+  const [isOutdated, setIsOutdated] = useState(false);
 
   const read = useCallback(() => {
     setIsUnreadable(false);
@@ -50,11 +56,34 @@ function ChosenServer() {
     return () => links.remove();
   }, []);
 
-  const close = useCallback(() => setOffered(null), []);
+  const close = useCallback(() => {
+    setOffered(null);
+    setIsOutdated(false);
+  }, []);
+
+  // A link to the server that is in use changes nothing, unless its key or its project was replaced.
+  const isOwn = Boolean(offered && server && isSame(offered, server));
+  useEffect(() => {
+    if (!isOwn || !server) return;
+    let isCurrent = true;
+    withinLimit((signal) => findServer(server.address, signal)).then(
+      (now) => {
+        if (!isCurrent) return;
+        if (now.url === server.url && now.anonKey === server.anonKey) setOffered(null);
+        else setIsOutdated(true);
+      },
+      // Without an answer nothing is known to be wrong.
+      () => isCurrent && setOffered(null),
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [isOwn, server]);
 
   function connected(next: Server) {
     setServer(next);
-    setOffered(null);
+    setConnection((count) => count + 1);
+    close();
   }
 
   if (server === undefined) {
@@ -67,12 +96,11 @@ function ChosenServer() {
 
   if (!server) return <ConnectScreen key={offered} offered={offered ?? ""} onConnected={connected} />;
 
-  // A link to the server that is in use already changes nothing.
-  const isOpen = offered !== null && !isSame(offered, server);
+  const isOpen = offered !== null && (!isOwn || isOutdated);
   return (
     <>
       <AuthGate
-        key={`${server.address} ${server.url}`}
+        key={connection}
         server={
           <View style={styles.server}>
             <Text color="dim">{`Connected to ${hostOf(server)}`}</Text>
