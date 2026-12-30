@@ -8,6 +8,7 @@ export function createBrowserSupabaseClient() {
 
   return createBrowserClient(env.url, env.anonKey, {
     // Never sent over a connection that others can read. On this computer there is only http.
-    cookieOptions: { secure: window.location.protocol === "https:" }
+    // The server also draws the pages, and has no window.
+    cookieOptions: { secure: typeof window !== "undefined" && window.location.protocol === "https:" }
   });
 }
