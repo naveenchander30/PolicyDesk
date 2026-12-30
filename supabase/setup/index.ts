@@ -1,6 +1,7 @@
 // npm run setup                         sets everything up, or finishes what is missing
 // npm run setup -- --check              only looks, and says what is wrong
 // npm run setup -- --account            adds another account
+// npm run setup -- --sign-in            asks how people may sign in: with Google, a password or both
 // npm run setup -- --address https://…  tells Supabase where the web app is, once it is online
 
 import { join } from "node:path";

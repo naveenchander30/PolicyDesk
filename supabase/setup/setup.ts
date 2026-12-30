@@ -7,6 +7,7 @@ import { RECOVERY_LINK, RECOVERY_MAIL } from "./recovery-mail.ts";
 import { compare, save, valueOf } from "./settings-files.ts";
 import { dashboard, type Project, Refused, type Row, type Supabase, TOKEN_PAGE } from "./supabase.ts";
 import { askYes, choose, Stop, type Terminal } from "./terminal.ts";
+import { chooseWays, GOOGLE_CALLBACK, inUse, PHONE_LINK } from "./ways-to-sign-in.ts";
 
 const NEW_PROJECT_NAME = "PolicyDesk";
 const REGION = { code: "ap-south-1", name: "Mumbai" };
@@ -26,6 +27,8 @@ export type Options = {
   isCheck?: boolean;
   /** Adds an account although there is one. */
   withAccount?: boolean;
+  /** Asks how people may sign in: with Google, a password or both. */
+  withSignIn?: boolean;
   /** The https address of the web app, once it is online. */
   address?: string;
   pause?: (ms: number) => Promise<unknown>;
@@ -56,6 +59,7 @@ export async function setUp({ terminal, connect, folder, pause = wait, ...option
 
   // Sign-up is closed before the tables are there, so that nobody else can ever be the first account.
   say("\n1  Accounts");
+  if (options.withSignIn && !isCheck) await chooseWays(terminal, supabase, project.ref, sql);
   await setSignIn(terminal, supabase, project.ref, address, isCheck, toDo);
   if (await addAccount(terminal, supabase, project.ref, keys.secretKey, state, isCheck, options.withAccount ?? false, toDo)) state = await look(sql);
 
@@ -191,14 +195,16 @@ async function setSignIn(terminal: Terminal, supabase: Supabase, ref: string, ad
   const { say } = terminal;
   const now = await supabase.signInSettings(ref);
   const allowed = String(now.uri_allow_list ?? "").split(",").map((one) => one.trim()).filter(Boolean);
-  const callback = `${address ?? LOCAL_ADDRESS}/api/auth/callback`;
+  const site = address ?? LOCAL_ADDRESS;
+  const needed = [`${site}/api/auth/callback`, ...(now.external_google_enabled === true ? [site + GOOGLE_CALLBACK, PHONE_LINK] : [])];
+  const missing = needed.filter((one) => !allowed.includes(one));
   const siteUrl = address ?? (String(now.site_url ?? "") || LOCAL_ADDRESS);
   const wanted: Row = {
     disable_signup: true,
     // The sign-in page is on the internet, where programs try short passwords all day.
     password_min_length: Math.max(Number(now.password_min_length) || 0, SHORTEST_PASSWORD),
     site_url: siteUrl,
-    ...(!allowed.includes(callback) && { uri_allow_list: [...allowed, callback].join(",") })
+    ...(missing.length > 0 && { uri_allow_list: [...allowed, ...missing].join(",") })
   };
   const changes = Object.fromEntries(Object.entries(wanted).filter(([key, value]) => now[key] !== value));
   const isOpen = now.disable_signup !== true;
@@ -206,11 +212,14 @@ async function setSignIn(terminal: Terminal, supabase: Supabase, ref: string, ad
   if (isCheck) {
     if (isOpen) toDo.push(`Anybody can make an account in this project. Run npm run setup, or switch it off here: ${dashboard(ref, "auth/providers")}`);
     else say("   Only you can add accounts.");
-    if (!allowed.includes(callback) && address) toDo.push(`The link for a forgotten password does not lead to ${address} yet. Run: npm run setup -- --address ${address}`);
+    if (missing.length > 0 && address) toDo.push(`Signing in through a link or Google does not lead to ${address} yet. Run: npm run setup -- --address ${address}`);
   } else {
     if (Object.keys(changes).length > 0) await supabase.changeSignInSettings(ref, changes);
     say(isOpen ? "   Closed sign-up: only you can add accounts." : "   Only you can add accounts.");
   }
+
+  say(`   People sign in with ${inUse(now)}.`);
+  if (now.external_email_enabled === false) return; // No password, so nobody forgets one.
 
   const text = String(now.mailer_templates_recovery_content ?? "");
   // Somebody may have translated it. What counts is where the link leads.

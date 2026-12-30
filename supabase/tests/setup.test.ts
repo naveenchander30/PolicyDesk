@@ -294,6 +294,53 @@ describe("the settings", () => {
   });
 });
 
+describe("the ways to sign in", () => {
+  const CLIENT: [RegExp, string][] = [[/Client ID/, "12-ab.apps.googleusercontent.com"], [/Client secret/, "GOCSPX-very-secret"]];
+  const connectGoogle = () => project.db.exec("insert into auth.identities select id, 'google' from auth.users limit 1");
+  const start = async () => {
+    await run([...ACCOUNT, TYPES]);
+    Object.assign(api.signIn, { external_email_enabled: true, external_google_enabled: false });
+  };
+
+  it("keep the password until every account is connected with Google", async () => {
+    await start();
+    await run([[/Number/, "1"], [/Client ID/, "my client"], ...CLIENT], { withSignIn: true, address: "https://desk.example.test" });
+    expect(api.signIn).toMatchObject({
+      external_google_enabled: true, external_google_client_id: "12-ab.apps.googleusercontent.com", external_google_secret: "GOCSPX-very-secret",
+      security_manual_linking_enabled: true, external_email_enabled: true, disable_signup: true
+    });
+    expect(String(api.signIn.uri_allow_list).split(",")).toEqual(expect.arrayContaining(["https://desk.example.test/api/auth/google/callback", "policydesk://signed-in"]));
+    expect(said).toContain(`${api.url}/auth/v1/callback`);
+    expect(said).toContain("The password still works");
+    expect(said).not.toContain("very-secret");
+
+    await connectGoogle();
+    await run([[/Number/, "1"]], { withSignIn: true });
+    expect(api.signIn.external_email_enabled).toBe(false);
+    expect(said).toContain("People sign in with Google only.");
+
+    // Later runs leave it like that.
+    await run();
+    expect(api.signIn).toMatchObject({ external_email_enabled: false, external_google_enabled: true });
+  });
+
+  it("count accounts, so one agent with two Google accounts does not lock out another", async () => {
+    await start();
+    await project.createAccount("ravi@example.test");
+    await connectGoogle();
+    await connectGoogle();
+    await run([[/Number/, "1"], ...CLIENT], { withSignIn: true });
+    expect(api.signIn.external_email_enabled).toBe(true);
+  });
+
+  it("go back to the password", async () => {
+    await start();
+    Object.assign(api.signIn, { external_email_enabled: false, external_google_enabled: true });
+    await run([[/Number/, "3"]], { withSignIn: true });
+    expect(api.signIn).toMatchObject({ external_email_enabled: true, external_google_enabled: false });
+  });
+});
+
 describe("the mail for a forgotten password", () => {
   const OWN = { smtp_host: "mail.example.test", mailer_subjects_recovery: "Mine", mailer_templates_recovery_content: "<h2>MY OWN</h2>" };
 
@@ -335,12 +382,14 @@ describe("the words behind the command", () => {
     [["--check"], {}, { isCheck: true }],
     [[], { npm_config_check: "true" }, { isCheck: true }],
     [[], { npm_config_account: "true" }, { withAccount: true }],
+    [["--sign-in"], {}, { withSignIn: true }],
+    [[], { npm_config_sign_in: "true" }, { withSignIn: true }],
     [["--address", ADDRESS], {}, { address: ADDRESS }],
     [[ADDRESS], { npm_config_address: "true" }, { address: ADDRESS }],
     [[], { npm_config_address: ADDRESS }, { address: ADDRESS }],
     [[], {}, {}]
   ])("%j with %j", (words, env, wanted) => {
-    expect(readOptions(words, env)).toEqual({ isCheck: false, withAccount: false, address: undefined, ...wanted });
+    expect(readOptions(words, env)).toEqual({ isCheck: false, withAccount: false, withSignIn: false, address: undefined, ...wanted });
   });
 
   it("are refused when they are not known", () => {

@@ -39,10 +39,12 @@ export async function startPostgres() {
       create schema public authorization project_admin;
       create schema auth;
       create table auth.users (id uuid primary key default gen_random_uuid(), email text, created_at timestamptz default now());
+      create table auth.identities (user_id uuid references auth.users on delete cascade, provider text not null);
       create function auth.uid() returns uuid language sql stable as
         $$ select (current_setting('request.jwt.claims', true)::jsonb ->> 'sub')::uuid $$;
       grant usage on schema public, auth to anon, authenticated, project_admin;
       grant select, references on auth.users to project_admin;
+      grant select on auth.identities to project_admin;
     `);
 
     if (open) {
