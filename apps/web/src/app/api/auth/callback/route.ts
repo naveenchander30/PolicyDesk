@@ -1,5 +1,7 @@
 import { cookies } from "next/headers";
+import { readSignInWays } from "@policydesk/shared/sign-in";
 import { FORGOT_PAGE, LINK_COOKIE, RESET_PAGE } from "@/lib/auth/recovery";
+import { getSupabaseEnv } from "@/lib/env";
 import { isHttps } from "@/lib/origin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -10,6 +12,9 @@ const goTo = (path: string) =>
 /** Where the emailed link to choose a new password arrives. */
 export async function GET(request: Request) {
   const { searchParams, protocol } = new URL(request.url);
+  // Where everybody signs in with Google, such a link could only lead into somebody else's account.
+  const ways = await readSignInWays(getSupabaseEnv(), { signal: AbortSignal.timeout(3000), cache: "no-store" });
+  if (ways?.password === false) return goTo("/login");
 
   // With the email template from docs/setup.md. Mail scanners open every link, so it
   // is only used up when the new password is sent.

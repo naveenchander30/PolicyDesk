@@ -13,9 +13,21 @@ export async function GET(request: Request) {
   return new Response(null, { status: 303, headers: { Location: data.url ?? "/login?error=google", "Cache-Control": "no-store" } });
 }
 
+const FRESH_SECONDS = 60 * 60;
+
+/** When the agent last proved who they are. Renewing the session does not count. */
+function signedInAt(ways: unknown): number {
+  return Array.isArray(ways) ? Math.max(0, ...ways.map((way) => Number(way?.timestamp) || 0)) : 0;
+}
+
 /** Starts connecting one more Google account with the agent's own account. Answers with the address at Google. */
 export function POST(request: Request) {
   return asAgent(request, async ({ supabase }) => {
+    // Whoever finds an unlocked computer must not be able to let themselves in for good.
+    const claims = (await supabase.auth.getClaims()).data?.claims;
+    if (Date.now() / 1000 - signedInAt(claims?.amr) > FRESH_SECONDS) {
+      return refuse(403, "You signed in some time ago. Sign out, sign in again, and connect the account then.");
+    }
     const { data, error } = await supabase.auth.linkIdentity({ provider: "google", options: await googleOptions("/settings") });
     if (error) throw error;
     return NextResponse.json({ url: data.url });
