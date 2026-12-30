@@ -53,7 +53,8 @@
           }
         }
       ],
-      "./plugins/with-android-network.js"
+      "./plugins/with-android-network.js",
+      "./plugins/with-android-no-transfer.js"
     ],
     "ios": {
       "bundleIdentifier": "com.policydesk.app",
