@@ -244,8 +244,17 @@ begin
       and p.instalments_from <= public.instalments_until(p)
     order by p.id
   loop
-    created := created + public.create_instalments(next_policy);
-    exit when created >= 300 and (select auth.uid()) is not null;
+    if (select auth.uid()) is null then
+      begin
+        created := created + public.create_instalments(next_policy);
+      exception when others then
+        -- The agent gets the reason when the app asks for this policy.
+        raise warning 'No payments were created for policy %: %', next_policy, sqlerrm;
+      end;
+    else
+      created := created + public.create_instalments(next_policy);
+      exit when created >= 300;
+    end if;
   end loop;
   return created;
 end

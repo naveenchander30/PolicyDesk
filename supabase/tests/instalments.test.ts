@@ -340,6 +340,26 @@ describe("other records", () => {
   });
 });
 
+describe("the nightly run", () => {
+  it("goes on after a policy that cannot be worked out", async () => {
+    const good = await addPolicy({ due_date: "2026-12-05" });
+    const bad = await addPolicy({ due_date: "2026-12-05", policy_number: "BAD" });
+    const other = await addPolicy({ due_date: "2026-12-05" });
+    await db.exec(`
+      create function pg_temp.fail() returns trigger language plpgsql as $$ begin raise exception 'broken'; end $$;
+      create trigger broken before insert on payments for each row when (new.policy_id = '${bad}') execute function pg_temp.fail();
+    `);
+    try {
+      await today("2027-01-10");
+      expect(await ensure(admin)).toBe(2);
+      expect([await days(good), await days(bad), await days(other)].map((list) => list.length)).toEqual([4, 3, 4]);
+      await expect(ensure()).rejects.toThrow("broken");
+    } finally {
+      await db.exec("drop trigger broken on payments");
+    }
+  });
+});
+
 describe("renewals", () => {
   const open = async (run: Run = asA) => (await run("select policy_number from open_renewals('2026-12-01', '2027-01-31')")).map((r) => r.policy_number);
   const end = { auto_instalments: false, expires_on: "2027-01-10" };

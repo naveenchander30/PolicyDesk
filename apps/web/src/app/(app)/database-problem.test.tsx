@@ -59,9 +59,10 @@ describe("a database that does not fit", () => {
     expect(asked).toEqual([]);
   });
 
-  it("looks for a table that the newest migration makes", () => {
+  it("looks for a table of the newest migration that makes one", () => {
     const folder = `${process.cwd()}/../../supabase/migrations`;
-    const newest = readFileSync(`${folder}/${readdirSync(folder).sort().at(-1)}`, "utf8");
+    const files = readdirSync(folder).sort().map((file) => readFileSync(`${folder}/${file}`, "utf8"));
+    const newest = files.findLast((sql) => sql.includes("create table if not exists public."));
     expect(newest).toContain(`create table if not exists public.${NEWEST_TABLE} (`);
   });
 });
