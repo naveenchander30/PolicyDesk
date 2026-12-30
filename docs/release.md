@@ -40,7 +40,9 @@ Without the secrets the workflow stops at its first step and says so. It never p
    git push origin v1.2.3
    ```
 
-2. When the workflow is finished, there is a draft under Releases, with `PolicyDesk.apk` and its checksum in `PolicyDesk.apk.sha256`.
+   If the tag is there already, choose it under "Use workflow from". For a new version, leave that at `main`.
+
+2. When the workflow is finished, there is a draft under Releases, with `PolicyDesk.apk`, its checksum in `PolicyDesk.apk.sha256` and the licences of what it contains in `THIRD-PARTY-NOTICES.txt`.
 3. Install the file on a phone and sign in once.
 4. Publish the draft. Only then can others see it.
 
@@ -48,4 +50,4 @@ The version is taken from the tag. Android compares a number, so `1.2.3` becomes
 
 ## What is in the file
 
-One file runs on every phone with Android 7 or newer: it holds the code for 64 and 32 bit ARM processors. Emulators on a computer need their own build. The app asks for one permission, the internet.
+One file runs on every phone with Android 7 or newer: it holds the code for 64 and 32 bit ARM processors. Emulators on a computer need their own build. The app asks for one permission, the internet. The licences are in the file too, in its folder `assets`.

@@ -46,6 +46,22 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+
+      # Started by hand, the run builds the branch that is chosen on the page. A tag that is there already may belong to
+      # other code, and then the release would show the wrong source next to the app.
+      - name: Look whether the version is taken
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" > /dev/null 2>&1; then
+            commit=$(gh api "repos/$GH_REPO/commits/tags/$TAG" --jq .sha)
+            if [ "$commit" != "$GITHUB_SHA" ]; then
+              echo "::error::The tag $TAG belongs to another commit. Choose this tag under \"Use workflow from\", or enter a new version."
+              exit 1
+            fi
+          fi
+
       - run: npm ci
 
       - name: Set the version
@@ -54,7 +70,10 @@ jobs:
 
       - name: Make the Android project
         working-directory: apps/phone
-        run: npx expo prebuild --platform android --no-install
+        run: |
+          npx expo prebuild --platform android --no-install
+          mkdir -p android/app/src/main/assets
+          node scripts/notices.js android/app/src/main/assets/THIRD-PARTY-NOTICES.txt
 
       # Real phones have ARM processors. The others would only make the file larger, and one file for all phones needs
       # no choice from the person who installs it.
@@ -66,11 +85,17 @@ jobs:
             -PreactNativeArchitectures=armeabi-v7a,arm64-v8a \
             -Pexpo.useLegacyPackaging=true
 
+      - name: Collect the licences
+        run: |
+          mkdir app
+          cp apps/phone/android/app/build/outputs/apk/release/app-release.apk app/
+          cp apps/phone/android/app/src/main/assets/THIRD-PARTY-NOTICES.txt app/
+
       # Gradle has used the debug key, which everybody has. The next job replaces it.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: not-signed-yet
-          path: apps/phone/android/app/build/outputs/apk/release/app-release.apk
+          path: app
           if-no-files-found: error
           retention-days: 1
 
@@ -82,6 +107,17 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Only this job may see drafts.
+      - name: Look for an earlier release of this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ -n "$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name == env.TAG) | .id')" ]; then
+            echo "::error::There is a release or a draft for $TAG already. Delete the draft under Releases, or use a new version."
+            exit 1
+          fi
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: not-signed-yet
@@ -110,5 +146,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$TAG" PolicyDesk.apk PolicyDesk.apk.sha256 --draft --target "$GITHUB_SHA" \
+          # With a tag, GitHub knows the commit. Naming it all the same needs a right that this token cannot have as soon as
+          # the workflows on main have changed.
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" > /dev/null 2>&1; then where=(--verify-tag); else where=(--target "$GITHUB_SHA"); fi
+          gh release create "$TAG" PolicyDesk.apk PolicyDesk.apk.sha256 THIRD-PARTY-NOTICES.txt --draft "${where[@]}" \
             --title "PolicyDesk ${TAG#v}" --generate-notes
