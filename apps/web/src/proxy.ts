@@ -1,17 +1,17 @@
-import { createServerClient, type SetAllCookies } from "@supabase/ssr";
+import type { SetAllCookies } from "@supabase/ssr";
 import { AuthRetryableFetchError, isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 import { contentSecurityPolicy } from "@/lib/content-policy";
-import { getSupabaseEnv } from "@/lib/env";
 import { isHttps } from "@/lib/origin";
 import { OUTAGE_PAGE } from "@/lib/outage-page";
+import { createSessionClient } from "@/lib/supabase/session";
 
 // Left alone, the library keeps trying for 25 seconds when Supabase is down.
 const LONGEST_WAIT_MS = 5000;
 
 // The start page, and the pages for agents who forgot their password, for connecting a phone, and for clients who read
 // the privacy policy. Nobody is signed in there, and none of these pages shows anything private.
-const OPEN_PAGES = ["/", "/forgot-password", "/reset-password", "/phone", "/privacy"];
+const OPEN_PAGES = ["/", "/forgot-password", "/reset-password", "/phone", "/phone/sign-in", "/phone/signed-in", "/privacy"];
 
 function giveUpAfter(ms: number) {
   return new Promise<{ data: null; error: AuthRetryableFetchError }>((resolve) => {
@@ -31,13 +31,11 @@ export async function proxy(request: NextRequest) {
 async function answer(request: NextRequest): Promise<NextResponse> {
   if (OPEN_PAGES.includes(request.nextUrl.pathname)) return NextResponse.next({ request });
 
-  const env = getSupabaseEnv();
   const renewedCookies: Parameters<SetAllCookies>[0] = [];
   const renewedHeaders = new Headers();
 
-  const supabase = createServerClient(env.url, env.anonKey, {
-    cookieOptions: { secure: isHttps(request.headers, request.nextUrl.protocol) },
-    cookies: {
+  const supabase = createSessionClient(
+    {
       getAll() {
         return request.cookies.getAll();
       },
@@ -48,8 +46,9 @@ async function answer(request: NextRequest): Promise<NextResponse> {
         renewedCookies.push(...cookies);
         Object.entries(headers).forEach(([name, value]) => renewedHeaders.set(name, value));
       }
-    }
-  });
+    },
+    isHttps(request.headers, request.nextUrl.protocol)
+  );
 
   function withRenewedSession(response: NextResponse) {
     renewedCookies.forEach(({ name, value, options }) => response.cookies.set(name, value, options));

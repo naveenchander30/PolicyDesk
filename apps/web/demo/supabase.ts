@@ -73,7 +73,7 @@ export async function startSupabase({ port, project, accounts, onRecovery }: Opt
   });
   function sessionOf(person: (typeof people)[number]) {
     const expires_at = Math.floor(Date.now() / 1000) + SECONDS;
-    const access_token = createToken({ sub: person.id, email: person.email, role: "authenticated", exp: expires_at }, privateKey);
+    const access_token = createToken({ sub: person.id, email: person.email, role: "authenticated", exp: expires_at, amr: [{ method: "password", timestamp: expires_at - SECONDS }] }, privateKey);
     return { access_token, token_type: "bearer", expires_in: SECONDS, expires_at, refresh_token: person.refreshToken, user: userOf(person) };
   }
 

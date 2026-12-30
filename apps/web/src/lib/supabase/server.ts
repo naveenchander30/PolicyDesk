@@ -1,15 +1,12 @@
-import { createServerClient } from "@supabase/ssr";
 import { cookies, headers } from "next/headers";
-import { getSupabaseEnv } from "@/lib/env";
 import { isHttps } from "@/lib/origin";
+import { createSessionClient } from "./session";
 
 export async function createServerSupabaseClient() {
-  const env = getSupabaseEnv();
   const cookieStore = await cookies();
 
-  return createServerClient(env.url, env.anonKey, {
-    cookieOptions: { secure: isHttps(await headers()) },
-    cookies: {
+  return createSessionClient(
+    {
       getAll() {
         return cookieStore.getAll();
       },
@@ -23,6 +20,7 @@ export async function createServerSupabaseClient() {
           // before they run, so nothing is lost here.
         }
       }
-    }
-  });
+    },
+    isHttps(await headers())
+  );
 }
