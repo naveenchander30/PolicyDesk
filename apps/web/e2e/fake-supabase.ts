@@ -1,4 +1,4 @@
-import { answerRenewals as answer, startSupabase } from "../demo/supabase";
+import { answerRenewals as answer, chooseGoogleAccount as choose, startSupabase } from "../demo/supabase";
 import { startStandIn } from "../demo/whatsapp";
 import { MIGRATIONS, startPostgres } from "../../../supabase/tests/project";
 
@@ -73,6 +73,9 @@ async function startDatabase() {
 }
 
 export const answerRenewals = (answered: boolean) => answer(SUPABASE_URL, answered);
+
+/** The account that the next visitor chooses at Google. */
+export const chooseGoogleAccount = (account: string) => choose(SUPABASE_URL, account);
 
 /** Playwright calls this before the tests, and the function it returns afterwards. */
 export default async function startFakeSupabase() {

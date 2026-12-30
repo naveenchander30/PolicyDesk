@@ -20,6 +20,11 @@ export const TEXTS = {
     noAddress: "This is not an address. It looks like policydesk.example.com.",
     notEncrypted: "The address must begin with https://. Only one in your own network can do without."
   },
+  google: {
+    noAccess: "This Google account may not use PolicyDesk. Choose another one, or ask the person who set PolicyDesk up.",
+    taken: "This Google account is connected with another account in PolicyDesk.",
+    unfinished: "Signing in with Google was not finished. Try again."
+  },
   saving: {
     gone: "This {what} was deleted in the meantime. Nothing was saved.",
     changed: "This {what} was changed in the meantime. Nothing was saved, and what you typed is still here. It says now: {facts}.",

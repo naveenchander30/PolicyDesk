@@ -2385,6 +2385,35 @@ dialog::backdrop {
   margin-top: 6px;
 }
 
+.auth-form a.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-form button + a.button {
+  margin-top: 12px;
+}
+
+.google-accounts ul {
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.google-accounts li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 60px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+
 .auth-switch {
   margin-top: 28px;
 }

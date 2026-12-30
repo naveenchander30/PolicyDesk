@@ -1,13 +1,14 @@
 // A stand-in for a Supabase project, for the demo and the browser tests. Signing in and checking tokens work like the
 // real thing, the data is in a real Postgres with the real tables and access rules, and files are kept in memory.
 
-import { type KeyObject, generateKeyPairSync, randomBytes, sign, verify } from "node:crypto";
+import { createHash, type KeyObject, generateKeyPairSync, randomBytes, sign, verify } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createDataApi } from "../../../supabase/tests/data-api.ts";
 import type { startPostgres } from "../../../supabase/tests/project.ts";
 
 const KEY_ID = "key-of-the-stand-in";
 const RENEWALS_PATH = "/renewals";
+const GOOGLE_PATH = "/google";
 const SECONDS = 3600;
 
 export const PUBLIC_KEY = "public-key-of-the-stand-in";
@@ -46,6 +47,11 @@ export async function answerRenewals(url: string, answered: boolean) {
   await fetch(url + RENEWALS_PATH, { method: "POST", body: JSON.stringify({ answered }) });
 }
 
+/** Switches Google on, and says which account the next visitor chooses there. */
+export async function chooseGoogleAccount(url: string, account: string) {
+  await fetch(url + GOOGLE_PATH, { method: "POST", body: JSON.stringify({ google: true, account }) });
+}
+
 /** Starts the stand-in on this computer only. */
 export async function startSupabase({ port, project, accounts, onRecovery }: Options) {
   // By number: looking up a name can fail when the computer is very busy.
@@ -55,8 +61,16 @@ export async function startSupabase({ port, project, accounts, onRecovery }: Opt
   const people = accounts.map((account) => ({ ...account, refreshToken: randomBytes(12).toString("hex") }));
   const recoveries = new Map<string, Account>();
   let renewalsAnswered = true;
+  const ways = { password: true, google: false, account: "" };
+  const googleAccounts = new Map<string, string[]>();
+  const googleOf = (id: string) => googleAccounts.get(id) ?? [];
+  const codes = new Map<string, { id: string; challenge: string }>();
+  const linking = new Map<string, string>();
 
-  const userOf = ({ id, email }: Account) => ({ id, aud: "authenticated", role: "authenticated", email, created_at: "2026-01-01T00:00:00Z" });
+  const userOf = ({ id, email }: Account) => ({
+    id, aud: "authenticated", role: "authenticated", email, created_at: "2026-01-01T00:00:00Z",
+    identities: googleOf(id).map((account) => ({ id: account, identity_id: account, user_id: id, provider: "google", identity_data: { email: account } }))
+  });
   function sessionOf(person: (typeof people)[number]) {
     const expires_at = Math.floor(Date.now() / 1000) + SECONDS;
     const access_token = createToken({ sub: person.id, email: person.email, role: "authenticated", exp: expires_at }, privateKey);
@@ -92,7 +106,14 @@ export async function startSupabase({ port, project, accounts, onRecovery }: Opt
     }
 
     if (pathname === "/auth/v1/token") {
-      const { email, password, refresh_token } = json();
+      const { email, password, refresh_token, auth_code, code_verifier } = json();
+      if (searchParams.get("grant_type") === "pkce") {
+        const known = codes.get(auth_code);
+        codes.delete(auth_code);
+        const isSame = known?.challenge === createHash("sha256").update(String(code_verifier)).digest("base64url");
+        return isSame ? answer(200, sessionOf(people.find(({ id }) => id === known!.id)!)) : answer(400, { code: 400, error_code: "bad_code_verifier", msg: "code challenge does not match" });
+      }
+      if (password && !ways.password) return answer(422, { code: 422, error_code: "email_provider_disabled", msg: "Email logins are disabled" });
       const isRenewal = searchParams.get("grant_type") === "refresh_token";
       const person = people.find((one) => (isRenewal ? refresh_token === one.refreshToken : email === one.email && password === one.password));
       if (isRenewal && !renewalsAnswered) return; // The request stays open, as when a server is stuck.
@@ -100,6 +121,30 @@ export async function startSupabase({ port, project, accounts, onRecovery }: Opt
       return isRenewal
         ? answer(400, { code: 400, error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" })
         : answer(400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
+    }
+
+    if (pathname === "/auth/v1/settings") return answer(200, { external: { email: ways.password, google: ways.google } });
+
+    if (pathname === GOOGLE_PATH) {
+      Object.assign(ways, json());
+      return answer(204);
+    }
+
+    // Google's own page is left out: whoever comes here has chosen `ways.account` there.
+    if (pathname === "/auth/v1/authorize") {
+      const back = new URL(searchParams.get("redirect_to")!);
+      const isLinking = people.find(({ id }) => id === linking.get(searchParams.get("link") ?? ""));
+      const person = isLinking ?? people.find(({ id }) => googleOf(id).includes(ways.account));
+      if (isLinking) googleAccounts.set(isLinking.id, [...googleOf(isLinking.id), ways.account]);
+      if (person) {
+        const code = randomBytes(12).toString("hex");
+        codes.set(code, { id: person.id, challenge: searchParams.get("code_challenge")! });
+        back.searchParams.set("code", code);
+      } else {
+        back.search = String(new URLSearchParams({ error: "access_denied", error_code: "signup_disabled", error_description: "Signups not allowed for this instance" }));
+      }
+      response.writeHead(302, { Location: back.href });
+      return response.end();
     }
 
     if (pathname === "/auth/v1/recover") {
@@ -131,6 +176,16 @@ export async function startSupabase({ port, project, accounts, onRecovery }: Opt
     if (person && pathname === "/auth/v1/user") {
       if (request.method === "PUT") person.password = json().password ?? person.password;
       return answer(200, userOf(person));
+    }
+    if (person && pathname === "/auth/v1/user/identities/authorize") {
+      const token = randomBytes(12).toString("hex");
+      linking.set(token, person.id);
+      searchParams.set("link", token);
+      return answer(200, { url: `${url}/auth/v1/authorize?${searchParams}` });
+    }
+    if (person && pathname.startsWith("/auth/v1/user/identities/") && request.method === "DELETE") {
+      googleAccounts.set(person.id, googleOf(person.id).filter((account) => account !== decodeURIComponent(pathname.split("/").at(-1)!)));
+      return answer(200, {});
     }
     if (person && pathname === "/auth/v1/logout") return answer(204);
     if (!/^\/(rest|storage)\/v1\//.test(pathname)) return answer(404, { message: "Not part of the stand-in" });

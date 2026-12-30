@@ -31,6 +31,27 @@ describe("AuthForm", () => {
     signInWithPassword.mockReset().mockResolvedValue({ data: { session: {} }, error: null });
   });
 
+  it("offers what the project allows", () => {
+    search = "redirect=%2Fclients%3Fq%3D1";
+    const { rerender } = render(<AuthForm ways={{ password: true, google: true }} />);
+    expect(screen.getByRole("link", { name: "Continue with Google" })).toHaveAttribute("href", "/api/auth/google?redirect=%2Fclients%3Fq%3D1");
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+
+    rerender(<AuthForm ways={{ password: false, google: true }} />);
+    expect(screen.getByRole("link", { name: "Continue with Google" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Forgot/ })).toBeNull();
+
+    rerender(<AuthForm />);
+    expect(screen.queryByRole("link", { name: "Continue with Google" })).toBeNull();
+  });
+
+  it("says why Google did not lead in", () => {
+    search = "error=google&error_code=signup_disabled";
+    render(<AuthForm ways={{ password: false, google: true }} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("This Google account may not use PolicyDesk.");
+  });
+
   it("renders the login controls", () => {
     render(<AuthForm />);
 

@@ -7,6 +7,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { getAuthErrors, safeRedirectPath } from "@/lib/auth/auth";
 import { FORGOT_PAGE } from "@/lib/auth/recovery";
 import { errorMessage } from "@policydesk/shared/errors";
+import { googleProblem, type SignInWays, USUAL_WAYS } from "@policydesk/shared/sign-in";
 
 type ValidationErrors = {
   email?: string;
@@ -19,12 +20,18 @@ type TouchedFields = {
   password: boolean;
 };
 
-export function AuthForm({ account = null }: { /** Filled in already, in the demo. */ account?: { email: string; password: string } | null }) {
+type Props = {
+  /** Filled in already, in the demo. */
+  account?: { email: string; password: string } | null;
+  ways?: SignInWays;
+};
+
+export function AuthForm({ account = null, ways = USUAL_WAYS }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState(account?.email ?? "");
   const [password, setPassword] = useState(account?.password ?? "");
-  const [errors, setErrors] = useState<ValidationErrors>({});
+  const [errors, setErrors] = useState<ValidationErrors>({ submit: (searchParams && googleProblem(new URLSearchParams(searchParams.toString()))) ?? undefined });
   const [touched, setTouched] = useState<TouchedFields>({ email: false, password: false });
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -79,6 +86,25 @@ export function AuthForm({ account = null }: { /** Filled in already, in the dem
   const emailError = touched.email && errors.email;
   const passwordError = touched.password && errors.password;
 
+  const redirect = searchParams?.get("redirect");
+  const google = (
+    <a className={ways.password ? "button button-secondary" : "button"} href={`/api/auth/google${redirect ? `?${new URLSearchParams({ redirect })}` : ""}`}>
+      Continue with Google
+    </a>
+  );
+
+  if (!ways.password) {
+    return (
+      <div className="auth-form">
+        <h1>Log in</h1>
+        <p>Your clients, their policies and what is due.</p>
+        {errors.submit && <p className="field-error" role="alert">{errors.submit}</p>}
+        {google}
+        <p className="auth-switch">Only Google accounts that were added to PolicyDesk get in.</p>
+      </div>
+    );
+  }
+
   return (
     <form className="auth-form" method="post" onSubmit={handleSubmit} noValidate>
       <div>
@@ -124,6 +150,7 @@ export function AuthForm({ account = null }: { /** Filled in already, in the dem
       <button type="submit" disabled={isLoading} className="button">
         {isLoading ? "Logging in..." : isSuccess ? "Logged in" : "Log in"}
       </button>
+      {ways.google && google}
 
       <div className="auth-switch">
         <p><Link href={FORGOT_PAGE}>Forgot your password?</Link></p>
