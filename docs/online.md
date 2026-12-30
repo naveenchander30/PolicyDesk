@@ -48,6 +48,12 @@ npm run build -w policydesk-web
 npm start -w policydesk-web -- --hostname 127.0.0.1 --port 3000
 ```
 
-Put a web server in front that passes on the original host and protocol in the headers `X-Forwarded-Host` and `X-Forwarded-Proto`.
+Put a web server in front that
+
+- sets the headers `X-Forwarded-Host` and `X-Forwarded-Proto` itself, and never takes them over from a visitor,
+- is the only way in, so that nobody reaches port 3000 from outside,
+- lets one visitor send about 10 requests a minute to `/api/auth/`, against programs that try passwords.
+
+PolicyDesk itself sends the headers that keep other sites and foreign code out of its pages, and answers no request that is larger than it has to be.
 
 On your own server or on Vercel, set `SITE_URL` to the address when you build, if other apps should show a picture for a link to it.
