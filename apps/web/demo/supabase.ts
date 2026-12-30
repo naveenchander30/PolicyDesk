@@ -2,7 +2,7 @@
 // real thing, the data is in a real Postgres with the real tables and access rules, and files are kept in memory.
 
 import { type KeyObject, generateKeyPairSync, randomBytes, sign, verify } from "node:crypto";
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createDataApi } from "../../../supabase/tests/data-api.ts";
 import type { startPostgres } from "../../../supabase/tests/project.ts";
 
@@ -63,7 +63,7 @@ export async function startSupabase({ port, project, accounts, onRecovery }: Opt
     return { access_token, token_type: "bearer", expires_in: SECONDS, expires_at, refresh_token: person.refreshToken, user: userOf(person) };
   }
 
-  const server = createServer(async (request, response) => {
+  async function handle(request: IncomingMessage, response: ServerResponse) {
     const { pathname, searchParams } = new URL(request.url!, url);
     const parts: Buffer[] = [];
     for await (const part of request) parts.push(part);
@@ -156,6 +156,15 @@ export async function startSupabase({ port, project, accounts, onRecovery }: Opt
       "Access-Control-Expose-Headers": "Content-Range"
     });
     response.end(request.method === "HEAD" ? undefined : Buffer.from(await reply.arrayBuffer()));
+  }
+
+  // One request that cannot be read must not end the program for everybody.
+  const server = createServer((request, response) => {
+    handle(request, response).catch((error: unknown) => {
+      if (response.headersSent) return response.destroy();
+      response.writeHead(error instanceof SyntaxError ? 400 : 500, { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" });
+      response.end(JSON.stringify({ message: "This request could not be read" }));
+    });
   });
 
   await new Promise<void>((resolve, reject) => {

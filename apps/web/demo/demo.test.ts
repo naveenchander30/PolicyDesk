@@ -58,4 +58,10 @@ describe("the demo", () => {
     expect((await signIn()).error).not.toBeNull();
     expect((await signIn("another-password")).error).toBeNull();
   });
+
+  it("goes on after a request that cannot be read", async () => {
+    const { NEXT_PUBLIC_SUPABASE_URL: url } = servers.settings;
+    expect((await fetch(`${url}/auth/v1/token`, { method: "POST", body: "not JSON" })).status).toBe(400);
+    expect((await fetch(`${url}/auth/v1/.well-known/jwks.json`)).status).toBe(200);
+  });
 });
