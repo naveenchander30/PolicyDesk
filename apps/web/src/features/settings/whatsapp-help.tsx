@@ -32,9 +32,10 @@ export function WhatsAppHelp({ privacyAddress }: { privacyAddress: string }) {
         </li>
         <li>In the app dashboard, under App settings, Basic, show the app secret and copy it.</li>
         <li>
-          Choose a PIN of 6 digits, enter it here and write it down. A new number works only after it is registered with this PIN.
-          Meta has no button for that, so PolicyDesk does it when you connect. If the number already has a two-step verification
-          PIN, enter that one. You can change it in WhatsApp Manager, under Account tools, Phone numbers.
+          If the dashboard says &quot;Registered&quot; beside your number, leave the PIN empty. If it says &quot;Not registered&quot;,
+          choose a PIN of 6 digits, enter it here and write it down: PolicyDesk registers the number with it when you connect. If the
+          number already has a two-step verification PIN, enter that one. You can change it in WhatsApp Manager, under Account
+          tools, Phone numbers.
         </li>
         <li>Press Connect here. PolicyDesk checks everything with Meta before it saves.</li>
         <li>
