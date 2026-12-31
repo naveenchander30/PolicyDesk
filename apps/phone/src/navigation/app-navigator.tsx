@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { NavigationContainer, type Theme } from "@react-navigation/native";
+import { NavigationContainer, type Theme, useNavigationContainerRef } from "@react-navigation/native";
 import { DARK } from "@policydesk/shared/tokens";
 import { NoticeProvider } from "@/components/notices";
 import TodayScreen from "@/features/dashboard/today-screen";
@@ -13,6 +13,10 @@ import PolicyDetailScreen from "@/features/policies/policy-detail-screen";
 import PolicyFormScreen from "@/features/policies/policy-form-screen";
 import PaymentListScreen from "@/features/payments/payment-list-screen";
 import PaymentFormScreen from "@/features/payments/payment-form-screen";
+import ChatScreen from "@/features/messages/chat-screen";
+import MessageListScreen from "@/features/messages/message-list-screen";
+import TemplateFormScreen from "@/features/messages/template-form-screen";
+import { useNotifications } from "@/features/messages/use-notifications";
 import { FONTS, useColors } from "@/theme";
 import type { Screens, Tabs } from "./routes";
 import { TabBar } from "./tab-bar";
@@ -54,6 +58,8 @@ function tabStack(name: keyof Screens, component: ComponentType, title: string) 
         <Stack.Screen name="PolicyCreate" component={PolicyFormScreen} options={{ title: "New policy" }} />
         <Stack.Screen name="PolicyEdit" component={PolicyFormScreen} options={{ title: "Edit policy" }} />
         <Stack.Screen name="PaymentCreate" component={PaymentFormScreen} options={{ title: "New payment" }} />
+        <Stack.Screen name="Chat" component={ChatScreen} options={{ title: "Chat" }} />
+        <Stack.Screen name="TemplateCreate" component={TemplateFormScreen} options={{ title: "Approved message" }} />
       </Stack.Navigator>
     );
   };
@@ -63,8 +69,11 @@ const TodayTab = tabStack("TodayHome", TodayScreen, "Today");
 const ClientsTab = tabStack("ClientList", ClientListScreen, "Clients");
 const PoliciesTab = tabStack("PolicyList", PolicyListScreen, "Policies");
 const PaymentsTab = tabStack("PaymentList", PaymentListScreen, "Payments");
+const MessagesTab = tabStack("MessageList", MessageListScreen, "Messages");
 
 export default function AppNavigator() {
+  const navigation = useNavigationContainerRef<Tabs>();
+  const onReady = useNotifications(navigation);
   const colors = useColors();
   const theme: Theme = {
     dark: colors === DARK,
@@ -81,12 +90,13 @@ export default function AppNavigator() {
 
   return (
     <NoticeProvider>
-      <NavigationContainer theme={theme}>
+      <NavigationContainer ref={navigation} theme={theme} onReady={onReady}>
         <Tab.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
           <Tab.Screen name="Today" component={TodayTab} />
           <Tab.Screen name="Clients" component={ClientsTab} />
           <Tab.Screen name="Policies" component={PoliciesTab} />
           <Tab.Screen name="Payments" component={PaymentsTab} />
+          <Tab.Screen name="Messages" component={MessagesTab} />
         </Tab.Navigator>
       </NavigationContainer>
     </NoticeProvider>

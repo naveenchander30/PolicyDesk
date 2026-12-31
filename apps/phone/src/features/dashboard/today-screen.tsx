@@ -1,5 +1,5 @@
 import { memo, useState, type ReactNode } from "react";
-import { Pressable, RefreshControl, SectionList, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Linking, Pressable, RefreshControl, SectionList, StyleSheet, useWindowDimensions, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useIsFocused } from "@react-navigation/native";
 import { formatDate, formatDay } from "@policydesk/shared/dates";
@@ -18,7 +18,8 @@ import { Text } from "@/components/text";
 import { MarkPaidButton, type Marking } from "@/features/payments/payment-row";
 import { usePaymentChanges } from "@/features/payments/use-payment-changes";
 import { useInsets } from "@/lib/insets";
-import { signOut } from "@/lib/supabase";
+import { useNotificationState } from "@/features/messages/use-notifications";
+import { signOut } from "@/lib/sign-out";
 import { useAppNavigation } from "@/navigation/routes";
 import { COLUMN, EDGE, FONTS, useColors } from "@/theme";
 import { Figures } from "./figures";
@@ -359,8 +360,16 @@ function Footer() {
     }
   }
 
+  const notifications = useNotificationState();
+
   return (
     <View style={[styles.column, styles.footer]}>
+      {notifications === "blocked" ? (
+        <View style={styles.blocked}>
+          <Text color="dim">This phone does not tell you about new messages and payments.</Text>
+          <Button title="Allow notifications" onPress={() => Linking.openSettings()} isQuiet style={styles.stepAction} />
+        </View>
+      ) : null}
       {problem ? <Problem message={problem} /> : null}
       <View style={styles.actions}>
         <Button
@@ -397,6 +406,7 @@ const styles = StyleSheet.create({
   step: { paddingVertical: 15, gap: 4, borderBottomWidth: 1 },
   stepAction: { alignSelf: "flex-start", marginTop: 8 },
   nothing: { paddingTop: 34, gap: 8 },
+  blocked: { gap: 4 },
   more: { paddingTop: 14, gap: 10, alignItems: "flex-start" },
   footer: { paddingTop: 40, gap: 16 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 12 },

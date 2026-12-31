@@ -1,7 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CONNECT_PATH, isSecretKey, readAddress, type Connection } from "@policydesk/shared/connect";
 import type { SupabaseEnv } from "./env";
-import { openProject, signOut } from "./supabase";
+import { signOut } from "./sign-out";
+import { openProject } from "./supabase";
 
 /** Where this app keeps its records, and the address of the web app that said so. */
 export type Server = SupabaseEnv & { address: string };

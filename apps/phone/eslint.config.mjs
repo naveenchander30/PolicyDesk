@@ -18,7 +18,7 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     // Expo and Node.js run these as they are.
-    files: ["plugins/*.js", "scripts/*.js"],
+    files: ["app.config.js", "plugins/*.js", "scripts/*.js"],
     languageOptions: { sourceType: "commonjs", globals: { require: "readonly", module: "writable", process: "readonly", console: "readonly", __dirname: "readonly" } },
     rules: { "@typescript-eslint/no-require-imports": "off" }
   },

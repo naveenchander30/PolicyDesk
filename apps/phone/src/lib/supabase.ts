@@ -140,10 +140,10 @@ if (!isBrowser) {
 }
 
 /**
- * Signs out on this phone only, so not in the web app. Works without a connection too, and fails while
- * the session is still stored.
+ * Ends the session on this phone only. Works without a connection too, and fails while it is still stored. Everything
+ * else that belongs to signing out is in sign-out.ts.
  */
-export async function signOut(): Promise<void> {
+export async function endSession(): Promise<void> {
   isSigningOut = true;
   interruptRenewal();
   try {

@@ -30,7 +30,7 @@ jest.mock("@/lib/supabase", () => ({
     return { ...mockSupabaseModule.project, address: "https://desk.example.test" };
   },
   openGoogleClient: (storageKey: string) => mockSupabaseModule.openGoogleClient(storageKey),
-  signOut: () => mockSupabaseModule.signOut(),
+  endSession: () => mockSupabaseModule.endSession(),
 }));
 
 // The phone's own generator and hash, played by Node's.
