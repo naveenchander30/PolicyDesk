@@ -5,7 +5,7 @@ import { cut } from "@/lib/text";
 import { askMeta, demoUrl, downloadFile, isMetaId } from "./graph";
 import { isTokenProblem, plainReason } from "./reasons";
 import { decrypt, encrypt, hasServerSecret, isSignedByMeta, isWebhookId, newWebhookId, serverKey, verifyToken } from "./secrets";
-import { fillIn } from "./template-text";
+import { fillIn } from "@policydesk/shared/template-text";
 import { type MetaTemplate, readTemplate, templateContent, whyNotFilledIn } from "./templates";
 import { readDelivery } from "./webhook-events";
 

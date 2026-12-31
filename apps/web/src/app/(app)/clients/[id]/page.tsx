@@ -14,7 +14,7 @@ import { OwnMessageButton } from "@/features/messages/own-message-button";
 import { PermissionStatus } from "@/features/messages/permission-form";
 import { StartChatButton } from "@/features/messages/start-chat-button";
 import { fetchPoliciesByClient } from "@/features/policies/policy.queries.server";
-import { byDueDate, paymentsToMention, toRemindNow } from "@/lib/messages/own-message";
+import { byDueDate, paymentsToMention, toRemindNow } from "@policydesk/shared/own-message";
 import { lastDueDay } from "@/lib/reminders/reminder-rules";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchConnection } from "@/lib/whatsapp/connection";

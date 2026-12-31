@@ -12,7 +12,7 @@ import {
 } from "@/features/messages/message.queries.server";
 import type { ChatClient, ClientOption, Conversation } from "@/features/messages/message.types";
 import { freeTextUntil, whyNotAllowed } from "@/lib/messages/message-rules";
-import { listPayments } from "@/lib/messages/own-message";
+import { listPayments } from "@policydesk/shared/own-message";
 import { whatsAppNumber } from "@/lib/phone";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { type Connection, fetchCheckedConnection } from "@/lib/whatsapp/connection";

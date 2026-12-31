@@ -20,7 +20,7 @@ import { MissedPayments } from "@/features/policies/missed-payments";
 import { PolicyDocuments } from "@/features/policies/policy-documents";
 import { fetchPolicyFiles } from "@/features/policies/policy-files";
 import { fetchFollower, fetchPolicy } from "@/features/policies/policy.queries.server";
-import { paymentsToMention, toRemindNow } from "@/lib/messages/own-message";
+import { paymentsToMention, toRemindNow } from "@policydesk/shared/own-message";
 import { lastDueDay } from "@/lib/reminders/reminder-rules";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 

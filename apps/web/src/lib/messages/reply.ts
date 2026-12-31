@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchOne } from "@/lib/database";
 import { NOT_CONNECTED, noteFailure, openConnection } from "@/lib/whatsapp/connection";
-import { fillIn } from "@/lib/whatsapp/template-text";
+import { fillIn } from "@policydesk/shared/template-text";
 import { listTemplates, templateContent, whyNotFilledIn } from "@/lib/whatsapp/templates";
 import { freeTextUntil, LONGEST_TEXT, type MessageStatus, whyNotAllowed } from "./message-rules";
 import { deliver, type Delivery } from "./send-message";

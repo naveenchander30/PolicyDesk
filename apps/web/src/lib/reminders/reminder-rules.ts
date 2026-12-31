@@ -1,7 +1,7 @@
 import { amountOwed } from "@policydesk/shared/payment-status";
 import { addDays, dayInIndia, formatDate } from "@policydesk/shared/dates";
 import { whyNotAllowed } from "@/lib/messages/message-rules";
-import { listPayments, oneLine, paymentsToMention, type PaymentToMention } from "@/lib/messages/own-message";
+import { listPayments, oneLine, paymentsToMention, type PaymentToMention } from "@policydesk/shared/own-message";
 import { whatsAppNumber } from "@/lib/phone";
 
 const DAYS_AHEAD = 7;

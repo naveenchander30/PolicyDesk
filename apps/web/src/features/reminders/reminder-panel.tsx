@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { Pager } from "@/components/pager";
 import { OwnMessageButton } from "@/features/messages/own-message-button";
 import { PermissionForm } from "@/features/messages/permission-form";
-import { listPayments } from "@/lib/messages/own-message";
+import { listPayments } from "@policydesk/shared/own-message";
 import type { LeftOutClient, Reminder } from "@/lib/reminders/reminder-rules";
 import type { ReminderRun } from "@/lib/reminders/send-reminders";
 

@@ -1,6 +1,6 @@
 import type { MessageStatus, Permission } from "@/lib/messages/message-rules";
 import type { PolicyFacts } from "@policydesk/shared/rosette";
-import type { PaymentToMention } from "@/lib/messages/own-message";
+import type { PaymentToMention } from "@policydesk/shared/own-message";
 import type { Payment } from "@/features/payments/payment.types";
 
 /** One row of conversation_overview. */

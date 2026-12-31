@@ -2,7 +2,7 @@ import Link from "next/link";
 import { formatDate } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
 import { OwnMessageButton } from "@/features/messages/own-message-button";
-import { paymentsToMention } from "@/lib/messages/own-message";
+import { paymentsToMention } from "@policydesk/shared/own-message";
 import { DeletePaymentButton } from "./delete-payment-button";
 import { MarkPaidButton } from "./mark-paid-button";
 import { paymentState } from "@policydesk/shared/payment-status";

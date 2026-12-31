@@ -1,4 +1,4 @@
-import { REMINDER_TEMPLATE, REMINDER_TEMPLATE_TEXT } from "@/lib/whatsapp/template-text";
+import { REMINDER_TEMPLATE, REMINDER_TEMPLATE_TEXT } from "@policydesk/shared/template-text";
 
 const Outside = ({ href, children }: { href: string; children: string }) => (
   <a href={href} target="_blank" rel="noreferrer">{children}</a>

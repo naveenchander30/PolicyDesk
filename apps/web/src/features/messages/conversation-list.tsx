@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { contactName, dayLabel, timeInIndia } from "@/lib/messages/message-rules";
+import { contactName, dayLabel, isToday, timeInIndia } from "@/lib/messages/message-rules";
 import type { Conversation } from "./message.types";
 
 export type ListFilter = { search: string; needsReply: boolean; limit: number };
@@ -98,6 +98,5 @@ export function ConversationList({ conversations, total, filter, currentId }: Co
 }
 
 function when(moment: string): string {
-  const day = dayLabel(moment);
-  return day === "Today" ? timeInIndia(moment) : day;
+  return isToday(moment) ? timeInIndia(moment) : dayLabel(moment);
 }

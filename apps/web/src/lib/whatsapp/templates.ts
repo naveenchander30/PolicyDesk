@@ -1,6 +1,6 @@
-import { oneLine } from "@/lib/messages/own-message";
+import { oneLine } from "@policydesk/shared/own-message";
 import { type Answer, askMeta } from "./graph";
-import { GAP, REMINDER_TEMPLATE, type Template } from "./template-text";
+import { GAP, REMINDER_TEMPLATE, type Template } from "@policydesk/shared/template-text";
 
 export type MetaTemplate = {
   name: string;

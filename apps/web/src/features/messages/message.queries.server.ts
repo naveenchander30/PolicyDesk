@@ -4,8 +4,8 @@ import { paymentState } from "@policydesk/shared/payment-status";
 import { currentPayment, policyFacts } from "@policydesk/shared/rosette";
 import { fetchPoliciesByClient } from "@/features/policies/policy.queries.server";
 import { fetchOne } from "@/lib/database";
-import type { Permission } from "@/lib/messages/message-rules";
-import { byDueDate, paymentsToMention } from "@/lib/messages/own-message";
+import { type Permission, searchFilter } from "@/lib/messages/message-rules";
+import { byDueDate, paymentsToMention } from "@policydesk/shared/own-message";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { ChatClient, Conversation, Message } from "./message.types";
 
@@ -29,17 +29,6 @@ export async function fetchConversations({ search, needsReply, limit }: Conversa
     .range(0, limit - 1);
   if (error) throw error;
   return { conversations: data as Conversation[], total: count ?? data.length };
-}
-
-/** Finds names, and numbers however they are spaced. Null when there is nothing to look for. */
-export function searchFilter(search: string): string | null {
-  // These characters have a meaning in a filter.
-  const text = search.replace(/[%_*"\\]/g, " ").trim().slice(0, 100);
-  if (!text) return null;
-  const parts = [`client_name.ilike."*${text}*"`, `contact_name.ilike."*${text}*"`];
-  const digits = /[^\d\s()+.-]/.test(text) ? "" : text.replace(/\D/g, "").slice(-10);
-  if (digits) parts.push(`contact_phone.ilike."*${digits}*"`);
-  return parts.join(",");
 }
 
 export async function fetchConversation(id: string): Promise<Conversation | null> {

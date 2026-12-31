@@ -3,7 +3,7 @@ import { formatDate } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
 import { Pager } from "@/components/pager";
 import { OwnMessageButton } from "@/features/messages/own-message-button";
-import { paymentsToMention } from "@/lib/messages/own-message";
+import { paymentsToMention } from "@policydesk/shared/own-message";
 import { MarkPaidButton } from "./mark-paid-button";
 import { paymentState } from "@policydesk/shared/payment-status";
 import { fetchPaymentPage } from "./payment.queries.server";

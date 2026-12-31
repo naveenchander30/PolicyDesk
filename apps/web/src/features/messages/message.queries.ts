@@ -1,6 +1,6 @@
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { recordStore } from "@/lib/record-store";
-import type { PaymentToMention } from "@/lib/messages/own-message";
+import type { PaymentToMention } from "@policydesk/shared/own-message";
 import { amountOwed } from "@policydesk/shared/payment-status";
 import type { Message } from "./message.types";
 

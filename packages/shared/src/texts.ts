@@ -20,6 +20,34 @@ export const TEXTS = {
     noAddress: "This is not an address. It looks like policydesk.example.com.",
     notEncrypted: "The address must begin with https://. Only one in your own network can do without."
   },
+  chat: {
+    status: {
+      received: "",
+      opened: "Opened in your own WhatsApp",
+      reported: "Sent from your own WhatsApp, as you told us",
+      pending: "Sending",
+      unsure: "Not sure if it was sent",
+      sent: "Sent",
+      failed: "Not sent",
+      delivered: "Delivered",
+      read: "Read"
+    },
+    today: "Today",
+    yesterday: "Yesterday",
+    unknownContact: "Unknown contact",
+    kinds: { image: "Picture", audio: "Voice message", document: "Document" },
+    message: "Message",
+    noPermission: "It is not recorded that this client agreed to WhatsApp messages. WhatsApp requires that.",
+    askedNotTo: "This client asked not to be messaged.",
+    permissionSources: {
+      in_person: "In person",
+      phone_call: "On a call",
+      form: "On a form",
+      other: "Another way",
+      client_message: "In a WhatsApp message"
+    },
+    reminderTemplate: "Hello {{1}}, this is a reminder about your insurance payment. {{2}}. If you have already paid, please tell me."
+  },
   google: {
     noAccess: "This Google account may not use PolicyDesk. Choose another one, or ask the person who set PolicyDesk up.",
     taken: "This Google account is connected with another account in PolicyDesk.",

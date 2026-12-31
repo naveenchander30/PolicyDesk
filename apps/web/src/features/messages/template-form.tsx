@@ -3,7 +3,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { askServer } from "@/lib/api";
 import { errorMessage } from "@policydesk/shared/errors";
-import { fillIn, REMINDER_TEMPLATE, type Template } from "@/lib/whatsapp/template-text";
+import { fillIn, REMINDER_TEMPLATE, type Template } from "@policydesk/shared/template-text";
 import { useSendMessage } from "./use-send-message";
 
 function useTemplates() {

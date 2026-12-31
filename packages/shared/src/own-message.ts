@@ -1,6 +1,6 @@
-import { amountOwed } from "@policydesk/shared/payment-status";
-import { formatDate } from "@policydesk/shared/dates";
-import { formatRupees } from "@policydesk/shared/money";
+import { amountOwed } from "./payment-status";
+import { formatDate } from "./dates";
+import { formatRupees } from "./money";
 
 /** What a message has to say about a payment, wherever it is written from. */
 export type PaymentToMention = { id: string; label: string; owed: number; due_date?: string | null };
@@ -65,10 +65,13 @@ export function ownMessageText(clientName: string, payments: PaymentToMention[])
 
 /** Opens the agent's own WhatsApp with the text filled in. Nothing is sent until the agent presses send there. */
 export function ownWhatsAppLink(phone: string, text: string): string {
-  return `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(text.toWellFormed())}`;
+  return `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(wellFormed(text))}`;
 }
 
 /** WhatsApp refuses a value with line breaks, tabs or several spaces in a row. */
 export function oneLine(text: string): string {
-  return text.toWellFormed().replace(/\s+/g, " ").trim();
+  return wellFormed(text).replace(/\s+/g, " ").trim();
 }
+
+/** Half an emoji is something no server accepts. Phones without this function do not make any. */
+const wellFormed = (text: string) => text.toWellFormed?.() ?? text;

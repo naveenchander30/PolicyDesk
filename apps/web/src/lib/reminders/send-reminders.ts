@@ -5,7 +5,7 @@ import { errorMessage } from "@policydesk/shared/errors";
 import { amountOwed } from "@policydesk/shared/payment-status";
 import { conversationWith, deliver } from "@/lib/messages/send-message";
 import { type Access, noteFailure, noteProblem } from "@/lib/whatsapp/connection";
-import { fillIn, type Template } from "@/lib/whatsapp/template-text";
+import { fillIn, type Template } from "@policydesk/shared/template-text";
 import { findReminderTemplate, listTemplates, REMINDER_TEMPLATE_MISSING, templateContent } from "@/lib/whatsapp/templates";
 import { lastDueDay, planReminders, remindedSince, type Reminder, type ReminderPayment, type ReminderPlan } from "./reminder-rules";
 

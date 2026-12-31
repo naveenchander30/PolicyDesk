@@ -1,4 +1,5 @@
-import { oneLine } from "@/lib/messages/own-message";
+import { oneLine } from "./own-message";
+import { TEXTS } from "./texts";
 
 export const REMINDER_TEMPLATE = { name: "payment_reminder_detail", language: "en", values: 2 };
 
@@ -23,5 +24,4 @@ export function fillIn(template: Template, values: string[]): string {
 }
 
 /** What the help tells the agent to enter at Meta. A gap at the start or the end is not allowed there. */
-export const REMINDER_TEMPLATE_TEXT =
-  "Hello {{1}}, this is a reminder about your insurance payment. {{2}}. If you have already paid, please tell me.";
+export const REMINDER_TEMPLATE_TEXT = TEXTS.chat.reminderTemplate;

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { errorMessage } from "@policydesk/shared/errors";
-import { ownMessageText, ownWhatsAppLink, type PaymentToMention } from "@/lib/messages/own-message";
+import { ownMessageText, ownWhatsAppLink, type PaymentToMention } from "@policydesk/shared/own-message";
 import { LONGEST_TEXT } from "@/lib/messages/message-rules";
 import { whatsAppNumber } from "@/lib/phone";
 import { fetchStillOpen, hasStopped } from "./message.queries";
