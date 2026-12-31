@@ -8,9 +8,10 @@ import { ForgotPasswordForm } from "./forgot-password-form";
 import { NewPasswordForm } from "./new-password-form";
 
 const auth = { signInWithPassword: vi.fn(), updateUser: vi.fn(), signOut: vi.fn() };
-vi.mock("@/lib/supabase/browser", () => ({ createBrowserSupabaseClient: () => ({ auth }) }));
+vi.mock("@/lib/supabase/browser", () => ({ createBrowserSupabaseClient: () => ({ auth, from: () => ({ delete: () => ({ neq: forgotten }) }) }) }));
 
 const fetched = vi.fn();
+const forgotten = vi.fn();
 const answers = (status: number, body: unknown) => fetched.mockResolvedValue(Response.json(body, { status }));
 const type = (label: string, text: string) => userEvent.type(screen.getByLabelText(label), text);
 const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
@@ -124,6 +125,8 @@ describe("changing the password in the settings", () => {
     expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: "asha@example.test", password: "old password" });
     expect(auth.updateUser).toHaveBeenCalledWith({ password: "new password" });
     expect(auth.signOut).toHaveBeenCalledWith({ scope: "others" });
+    // They must not go on showing messages.
+    expect(forgotten).toHaveBeenCalled();
     expect(screen.getByLabelText("New password")).toHaveValue("");
   });
 

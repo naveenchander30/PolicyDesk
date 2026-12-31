@@ -34,7 +34,7 @@ const open = async () => {
 
 describe("a database that does not fit", () => {
   it("says that the tables are missing and how to make them", async () => {
-    missing = ["policy_files", "clients"];
+    missing = ["notification_devices", "clients"];
     await open();
     expect(screen.getByRole("heading")).toHaveTextContent("The database has no tables yet");
     expect(screen.getByText("npm run setup")).toBeInTheDocument();
@@ -42,14 +42,14 @@ describe("a database that does not fit", () => {
   });
 
   it("says that it is older than the app, and that nothing is lost", async () => {
-    [missing, code] = [["policy_files"], "42P01"];
+    [missing, code] = [["notification_devices"], "42P01"];
     await open();
     expect(screen.getByRole("heading")).toHaveTextContent("older than this PolicyDesk");
     expect(screen.getByRole("alert")).toHaveTextContent("Your records are safe.");
   });
 
   it("asks once and then no more, and leaves other trouble to the pages", async () => {
-    [missing, code] = [["policy_files"], "57014"];
+    [missing, code] = [["notification_devices"], "57014"];
     await open();
     expect(screen.getByText("The page")).toBeInTheDocument();
     missing = [];

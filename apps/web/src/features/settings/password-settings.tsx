@@ -7,6 +7,7 @@ import { useToast } from "@/components/toast-context";
 import { newPasswordError } from "@/features/auth/new-password";
 import { PASSWORD_HELP, refusedPassword } from "@/lib/auth/recovery";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { stopNotificationsElsewhere } from "./this-device";
 
 /** Changes the password of an agent who knows the current one, so that a computer left open is not enough. */
 export function PasswordSettings({ email }: { email: string }) {
@@ -34,6 +35,7 @@ export function PasswordSettings({ email }: { email: string }) {
 
     // Whoever knew the old password may still be signed in somewhere.
     const others = await auth.signOut({ scope: "others" });
+    if (!others.error) await stopNotificationsElsewhere();
     addToast(others.error ? "Password changed. Other devices may still be signed in." : "Password changed. Other devices are signed out.", "success");
     setCurrent("");
     setNext("");

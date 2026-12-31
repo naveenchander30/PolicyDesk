@@ -32,6 +32,12 @@ WHATSAPP_DEMO_URL=http://localhost:3200 npm run dev:web
 
 Open http://localhost:3200. The page shows what to enter under Settings, and then plays the clients' phones. `POLICYDESK_SECRET_KEY` has to be set in `apps/web/.env.local` too. Use a Supabase project for testing, because the messages are saved like real ones.
 
+## Notifications
+
+In **Settings > Notifications** each browser can be told about new messages at once, and about payments that are due or late once a day after 9 in the morning. The keys for this come from `POLICYDESK_SECRET_KEY`, so there is nothing else to set. If that key changes, turn notifications on again.
+
+On an iPhone, first add PolicyDesk to the Home Screen and open it from there. The morning notice needs a server that keeps running, such as your own. Netlify and Vercel start one only for a visit, so there you hear only about messages.
+
 ## Who may be messaged
 
 - **Within 24 hours** of a client's last message, any text can be sent. This is WhatsApp's rule, and the server checks it too.

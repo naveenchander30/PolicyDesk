@@ -29,3 +29,7 @@ policydesk-backup-*.sql
 
 # The OAuth client, as Google hands it out
 client_secret_*.json
+
+# Google's files for the notifications of the Android app
+google-services.json
+*firebase-adminsdk*.json

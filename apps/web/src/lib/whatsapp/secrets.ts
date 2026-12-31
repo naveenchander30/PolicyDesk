@@ -52,6 +52,9 @@ export function serverKey(webhookId: string): string {
   return keyFor("database", webhookId).toString("hex");
 }
 
+/** Signs the notifications of this server. */
+export const notificationKey = () => keyFor("push", "notifications");
+
 export function serverKeyHash(webhookId: string): string {
   return createHash("sha256").update(serverKey(webhookId)).digest("hex");
 }

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { tellAboutMessages } from "@/lib/notifications/notify";
 import { readBody } from "@/lib/request-body";
 import { createVisitorSupabaseClient } from "@/lib/supabase/visitor";
 import { openSecrets } from "@/lib/whatsapp/connection";
@@ -74,6 +75,7 @@ export async function POST(request: Request, { params }: Context) {
 
     const events = readDelivery(parse(body), secrets.numberId);
     if (events.length > 0) await record(supabase, id, events);
+    await tellAboutMessages(supabase, id, events.flatMap((event) => (event.type === "message" && event.direction === "in" ? [event.id] : [])));
     return reply(200);
   } catch (error) {
     return unavailable(error);

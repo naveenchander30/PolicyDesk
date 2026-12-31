@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useToast } from "@/components/toast-context";
 import { answerOf } from "@/lib/api";
+import { stopNotificationsElsewhere } from "./this-device";
 
 type Account = { id: string; email: string };
 
@@ -29,6 +30,7 @@ export function GoogleAccounts({ accounts, problem }: { accounts: Account[]; pro
     const { answer, error } = await answerOf<{ othersSignedOut: boolean }>("/api/auth/google", "DELETE", { id });
     setIsBusy(false);
     if (error) return setError(error);
+    if (answer.othersSignedOut) await stopNotificationsElsewhere();
     addToast(
       answer.othersSignedOut ? `${email} is removed. Other devices are signed out within an hour.` : `${email} is removed, but other devices may still be signed in.`,
       answer.othersSignedOut ? "success" : "error"

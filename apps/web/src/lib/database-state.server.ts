@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Made by the newest file in supabase/migrations. A database without it is older than this app. */
-export const NEWEST_TABLE = "policy_files";
+export const NEWEST_TABLE = "notification_devices";
 
 export type DatabaseState = "ready" | "missing" | "old";
 

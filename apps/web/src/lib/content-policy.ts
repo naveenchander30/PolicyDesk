@@ -15,6 +15,8 @@ export function contentSecurityPolicy(nonce: string, isDevelopment = process.env
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     `connect-src 'self' ${supabase}${isDevelopment ? " ws:" : ""}`,
+    // Shows notifications.
+    "worker-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

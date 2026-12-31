@@ -9,6 +9,7 @@ import { useToast } from "@/components/toast-context";
 import { OpenQuestions } from "@/features/messages/open-questions";
 import { ChatVersion } from "@/features/messages/use-message-states";
 import { useMessagePulse } from "@/features/messages/use-message-pulse";
+import { stopNotificationsHere } from "@/features/settings/this-device";
 import type { OpenQuestion } from "@/lib/messages/own-message.server";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 
@@ -62,6 +63,8 @@ export function AppShell({ children, openQuestions = [] }: AppShellProps) {
       return;
     }
 
+    // Whoever uses this browser next must not read about new messages.
+    await stopNotificationsHere();
     router.push("/login");
     router.refresh();
   }, [router, addToast]);

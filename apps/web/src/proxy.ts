@@ -90,6 +90,6 @@ async function answer(request: NextRequest): Promise<NextResponse> {
 export const config = {
   matcher: [
     "/",
-    "/((?!_next/static|_next/image|favicon.ico|(?:icon\\.svg|apple-icon\\.png|opengraph-image\\.png|manifest\\.webmanifest|icons/[a-z0-9-]+\\.png)$|api/).+)"
+    "/((?!_next/static|_next/image|favicon.ico|(?:icon\\.svg|apple-icon\\.png|opengraph-image\\.png|manifest\\.webmanifest|sw\\.js|icons/[a-z0-9-]+\\.png)$|api/).+)"
   ]
 };

@@ -20,7 +20,7 @@ export default function PrivacyPage() {
       </Link>
       <header>
         <h1>Privacy policy</h1>
-        <p>Last changed on 30 December 2026</p>
+        <p>Last changed on 31 December 2026</p>
       </header>
 
       <section>
@@ -57,6 +57,7 @@ export default function PrivacyPage() {
           <li>Supabase stores the records and files for us.</li>
           <li>The company that hosts this website passes them on when we open a page.</li>
           <li>WhatsApp, which belongs to Meta, carries the messages. <a href="https://www.whatsapp.com/legal/privacy-policy">Its own privacy policy</a> applies too.</li>
+          <li>If we turned on notifications, the maker of our browser passes them on. They are encrypted, so only our own device can read them.</li>
           <li>Your insurer, when it is about your policy.</li>
         </ul>
         <p>Their computers may be outside India. We also give out data when the law obliges us to.</p>
