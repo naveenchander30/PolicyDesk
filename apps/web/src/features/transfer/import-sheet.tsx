@@ -27,13 +27,13 @@ type ImportSheetProps = {
 
 /** How one sheet of the file was understood, with everything the agent can set right. */
 export function ImportSheet({ sheet, open, hasSeveralSheets, doubt, disabled, onChange, onColumn }: ImportSheetProps) {
-  const { kind, columns, missing } = sheet;
+  const { kind, columns, missing, guessed } = sheet;
   const fields = kind === null || kind === "skip" ? [] : FIELDS[kind].filter((field) => !OWN_IDS.includes(field) || columns[field] !== undefined);
   const matched = fields.filter((field) => columns[field] !== undefined);
   const questions = [...new Set([...missing, ...open])];
   const needsAnswer = questions.length > 0;
-  // Stays open after the last answer, so that it can be checked.
-  const [isOpen, setIsOpen] = useState(needsAnswer);
+  // Stays open after the last answer, so that it can be checked. The same goes for columns that were worked out.
+  const [isOpen, setIsOpen] = useState(needsAnswer || guessed.length > 0);
   if (needsAnswer && !isOpen) setIsOpen(true);
 
   return (
@@ -65,6 +65,11 @@ export function ImportSheet({ sheet, open, hasSeveralSheets, doubt, disabled, on
               ? `Which column is ${listInWords(questions.map((field) => labels[field].toLowerCase()))}?`
               : `${matched.length} columns recognised`}
           </summary>
+          {guessed.length > 0 && (
+            <p>
+              PolicyDesk worked these out. Please check them: <b>{listInWords(guessed.map((field) => `${labels[field]} (${columnName(sheet, columns[field]!)})`))}</b>.
+            </p>
+          )}
           {/* Also while something else is missing: a due date that is left out would mean no payments later. */}
           {sheet.ignored.length > 0 && (
             <p>Not imported: <b>{listInWords(sheet.ignored)}</b>. If you need one of them, choose it below.</p>

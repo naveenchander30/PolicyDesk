@@ -73,6 +73,15 @@ describe("ImportDesk", () => {
     expect(button("Add 1 client")).toBeEnabled();
   });
 
+  it("shows which columns it worked out itself, so that they get checked", async () => {
+    await choose("Custmer Name,Moblie Nmbr,Kind of Policy,Premum Amt", "Asha Rao,98765 43210,Motor,12500", "Imran Khan,91234 56780,Health,18200");
+    expect(screen.getByText(/^PolicyDesk worked these out/)).toHaveTextContent(
+      "Client name (Custmer Name), Phone (Moblie Nmbr), Insurance type (Kind of Policy) and Premium (Premum Amt)."
+    );
+    expect(screen.getByLabelText("Premium")).toBeVisible();
+    expect(button(/^Add 2 clients, 2 policies/)).toBeEnabled();
+  });
+
   it("shows what comes, adds it, and takes it back", async () => {
     await choose(HEADINGS, GOOD);
     expect(screen.getByText("Asha Rao")).toBeInTheDocument();
@@ -121,12 +130,12 @@ describe("ImportDesk", () => {
   });
 
   it("names the columns that are left out, also while it asks for another one", async () => {
-    await choose("Party Name,Mob No,Kind of cover,Policy No,Prem,Pay by", "Asha Rao,98765 43210,Motor,POL-1,12000,2027-01-05");
+    await choose("Party Name,Mob No,Took what,Policy No,Prem,Slip", "Asha Rao,98765 43210,Blue,POL-1,12000,2027-01-05");
     await userEvent.selectOptions(screen.getByLabelText(/^This file has/), "policies");
     expect(await screen.findByText("Which column is insurance type?")).toBeInTheDocument();
-    expect(screen.getByText("Kind of cover and Pay by")).toBeInTheDocument();
+    expect(screen.getByText("Took what and Slip")).toBeInTheDocument();
     // Excel keeps dates as numbers, which would be shown the way computers write them.
-    expect(within(screen.getByLabelText("Due date")).getByRole("option", { name: "Pay by (5 Jan 2027)" })).toBeInTheDocument();
+    expect(within(screen.getByLabelText("Due date")).getByRole("option", { name: "Slip (5 Jan 2027)" })).toBeInTheDocument();
   });
 
   it("keeps asking about a column that several fit, also after another one was chosen", async () => {

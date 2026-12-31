@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { type Columns, type Field, FIELDS, findHeadingRow, guessKind, type ImportKind, matchColumns, REQUIRED } from "@policydesk/shared/import-fields";
+import { type Columns, type Field, FIELDS, type ImportKind, REQUIRED } from "@policydesk/shared/import-fields";
 import { type Book, type ImportPlan, type ImportSheet, type NewRecords, type PlannedRow, planImport, type RowStatus } from "@policydesk/shared/import-plan";
 import { type ExcelDates, textOf } from "@policydesk/shared/import-values";
+import { findHeadings, understandSheet } from "@policydesk/shared/understand-sheet";
 import { fetchAllRows } from "@/lib/database";
 import { readTables } from "@/lib/tables/read-table";
 import { MOST_COLUMNS, type Table, timeLimit } from "@/lib/tables/table";
@@ -39,6 +40,8 @@ export type PreviewSheet = {
   /** Fields that several columns fit, and fields without a column. Both have to be settled first. */
   unsure: Field[];
   missing: Field[];
+  /** Fields whose column was worked out from an unknown heading and the values below it. Worth a look. */
+  guessed: Field[];
   /** Headings that are not imported. */
   ignored: string[];
   monthFirst: boolean;
@@ -94,7 +97,7 @@ type Arranged = { sheet: PreviewSheet; rows: Table["rows"] };
 function arrange(table: Table, choice: SheetChoice = {}, past: PastLayout[] = []): Arranged {
   const chosen = table.rows.findIndex(({ number }) => number === choice.headingRow);
   const found = choice.columns ? null : findLayout(table.rows, past, { top: chosen >= 0 ? chosen : undefined, kind: choice.kind });
-  const usual = arrangeAs(table, choice, chosen >= 0 ? chosen : findHeadingRow(table.rows));
+  const usual = arrangeAs(table, choice, chosen >= 0 ? chosen : findHeadings(table.rows));
   if (!found) return usual;
 
   const { layout, top, columns } = found;
@@ -108,15 +111,18 @@ function arrange(table: Table, choice: SheetChoice = {}, past: PastLayout[] = []
 
 function arrangeAs(table: Table, choice: SheetChoice, top: number): Arranged {
   const cells = table.rows[top].cells;
-  const kind = choice.kind ?? guessKind(table.name, cells);
   const rows = table.rows.slice(top + 1);
+  const understood = choice.kind === "skip" || (choice.kind && choice.columns)
+    ? null
+    : understandSheet(table.name, Array.from(cells, (cell) => cell ?? null), rows.slice(0, 200).map((row) => row.cells), choice.kind);
+  const kind = choice.kind ?? understood!.kind;
   const sheet: PreviewSheet = {
     name: table.name,
     kind,
     headingRow: table.rows[top].number,
     headings: Array.from(cells, (cell) => textOf(cell)),
     examples: Array.from(cells, (_, i) => textOf(rows.slice(0, 50).find((row) => textOf(row.cells[i]))?.cells[i]).slice(0, 40)),
-    columns: {}, unsure: [], missing: [], ignored: [],
+    columns: {}, unsure: [], missing: [], guessed: [], ignored: [],
     monthFirst: choice.monthFirst ?? false,
     excelDates: choice.excelDates ?? null,
     readLike: null,
@@ -127,7 +133,8 @@ function arrangeAs(table: Table, choice: SheetChoice, top: number): Arranged {
   if (choice.columns) {
     sheet.columns = Object.fromEntries(Object.entries(choice.columns).filter(([field]) => FIELDS[kind].includes(field as Field)));
   } else {
-    Object.assign(sheet, matchColumns(cells, kind));
+    const { columns, unsure, guessed } = understood!;
+    Object.assign(sheet, { columns, unsure, guessed });
   }
   sheet.missing = REQUIRED[kind].filter((field) => sheet.columns[field] === undefined && !sheet.unsure.includes(field));
   const used = new Set(Object.values(sheet.columns));
