@@ -274,6 +274,10 @@ Only `run_import` and `undo_import` add and take back imports. Both do all or
 nothing. `run_import` answers with null when something changed since the preview, or
 when the import with this id was undone.
 
+`layouts`, added by `014_import_memory.sql`, says how each sheet was read: its headings,
+what it holds and which column is what. No rows of the file are in it. The web app
+reads the next file with the same headings in the same way.
+
 ## `reminder_logs`
 
 Stores one row per payment for every WhatsApp reminder, whether it went out over
