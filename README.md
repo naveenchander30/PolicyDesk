@@ -54,7 +54,7 @@ This needs a [WhatsApp Business number from Meta](docs/meta-account.md), and Met
 
 ### Bring your own Excel file, and decide who gets in
 
-Your file is read and checked before anything is saved, and an import can be taken back. You can export everything at any time.
+Your own file is fine, whatever its columns are called. PolicyDesk finds most of them by itself, asks about the others once, and remembers the answer for your next file. Everything is checked before it is saved, and an import can be taken back. You can export everything at any time.
 
 You choose how people sign in: with a password, with Google, or [with Google only](docs/setup.md#sign-in-with-google). Only the Google accounts that you connected get in.
 

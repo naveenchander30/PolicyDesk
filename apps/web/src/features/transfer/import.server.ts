@@ -6,6 +6,7 @@ import { type ExcelDates, textOf } from "@policydesk/shared/import-values";
 import { fetchAllRows } from "@/lib/database";
 import { readTables } from "@/lib/tables/read-table";
 import { MOST_COLUMNS, type Table, timeLimit } from "@/lib/tables/table";
+import { fetchLayouts, findLayout, type Layout, layoutKeys, type PastLayout } from "./import-memory";
 
 /** How the agent wants one sheet to be read. Whatever is left out is worked out from the file. */
 export type SheetChoice = {
@@ -42,6 +43,8 @@ export type PreviewSheet = {
   ignored: string[];
   monthFirst: boolean;
   excelDates: ExcelDates | null;
+  /** The earlier file with the same headings that this one is read like, when that makes a difference. */
+  readLike: string | null;
   rowCount: number;
 };
 
@@ -59,7 +62,7 @@ export type ImportPreview = {
 
 export type ImportResult = Record<keyof NewRecords, number>;
 
-type Preview = { preview: ImportPreview; plan: ImportPlan; state: string };
+type Preview = { preview: ImportPreview; plan: ImportPlan; state: string; layouts: Layout[] };
 
 /** Reads the choices that a browser sent. Anything that does not fit is dropped or refused. */
 export function readChoices(input: unknown): ImportChoices | null {
@@ -85,9 +88,25 @@ export function readChoices(input: unknown): ImportChoices | null {
   return { sheets: choices, leaveOut: leaveOut.map(String) };
 }
 
-function arrange(table: Table, choice: SheetChoice = {}): { sheet: PreviewSheet; rows: Table["rows"] } {
+type Arranged = { sheet: PreviewSheet; rows: Table["rows"] };
+
+/** Reads a sheet like an earlier one with the same headings, unless the agent chose the columns of this one. */
+function arrange(table: Table, choice: SheetChoice = {}, past: PastLayout[] = []): Arranged {
   const chosen = table.rows.findIndex(({ number }) => number === choice.headingRow);
-  const top = chosen >= 0 ? chosen : findHeadingRow(table.rows);
+  const found = choice.columns ? null : findLayout(table.rows, past, { top: chosen >= 0 ? chosen : undefined, kind: choice.kind });
+  const usual = arrangeAs(table, choice, chosen >= 0 ? chosen : findHeadingRow(table.rows));
+  if (!found) return usual;
+
+  const { layout, top, columns } = found;
+  const like = arrangeAs(table, { ...choice, kind: layout.kind, columns, monthFirst: choice.monthFirst ?? layout.monthFirst }, top);
+  const meaning = ({ sheet }: Arranged) => JSON.stringify([
+    sheet.kind, sheet.headingRow, sheet.unsure, Object.entries(sheet.columns).sort(([a], [b]) => (a < b ? -1 : 1)), sheet.monthFirst
+  ]);
+  if (meaning(like) !== meaning(usual)) like.sheet.readLike = layout.fileName;
+  return like;
+}
+
+function arrangeAs(table: Table, choice: SheetChoice, top: number): Arranged {
   const cells = table.rows[top].cells;
   const kind = choice.kind ?? guessKind(table.name, cells);
   const rows = table.rows.slice(top + 1);
@@ -100,6 +119,7 @@ function arrange(table: Table, choice: SheetChoice = {}): { sheet: PreviewSheet;
     columns: {}, unsure: [], missing: [], ignored: [],
     monthFirst: choice.monthFirst ?? false,
     excelDates: choice.excelDates ?? null,
+    readLike: null,
     rowCount: rows.length
   };
   if (kind === null || kind === "skip") return { sheet, rows };
@@ -158,8 +178,9 @@ async function readState(supabase: SupabaseClient): Promise<string> {
 }
 
 async function prepare(supabase: SupabaseClient, file: Uint8Array, choices: ImportChoices): Promise<Preview> {
+  const past = await fetchLayouts(supabase);
   const inTime = timeLimit();
-  const arranged = inTime((check) => readTables(file, check)).map((table, i) => arrange(table, choices.sheets?.[i]));
+  const arranged = inTime((check) => readTables(file, check)).map((table, i) => arrange(table, choices.sheets?.[i], past));
   const sheets = arranged.map(({ sheet }) => sheet);
   const isSettled = ({ kind, unsure, missing }: PreviewSheet) => kind !== null && unsure.length + missing.length === 0;
 
@@ -195,6 +216,7 @@ async function prepare(supabase: SupabaseClient, file: Uint8Array, choices: Impo
   return {
     plan,
     state,
+    layouts: sheets.flatMap(({ kind, headings, columns, monthFirst }) => (kind ? [{ headings: layoutKeys(headings), kind, columns, monthFirst }] : [])),
     preview: {
       sheets,
       rows: plan.rows,
@@ -247,13 +269,17 @@ export async function runImport(
   if (error) throw error;
   if (earlier && !earlier.undone_at) return { added: earlier.added };
 
-  const { preview, plan, state } = await prepare(supabase, file, choices);
+  const { preview, plan, state, layouts } = await prepare(supabase, file, choices);
   // Taken back since, perhaps on another device. Its records are not there, and the id is used up.
   if (earlier || !preview.isReady || preview.fingerprint !== fingerprint) return { changed: preview };
 
   const answer = await supabase.rpc("run_import", { p_id: id, p_state: state, p_file_name: fileName, p_records: withIds(plan.records) });
   if (answer.error) throw answer.error;
-  if (answer.data) return { added: answer.data };
+  if (answer.data) {
+    // The import is done. If this fails, the next file of this kind only asks again.
+    await supabase.from("imports").update({ layouts }).eq("id", id);
+    return { added: answer.data };
+  }
   return { changed: (await prepare(supabase, file, choices)).preview };
 }
 

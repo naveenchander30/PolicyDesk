@@ -6,7 +6,7 @@
 | **Clients** | Add, edit and delete. Search by name, phone, policy or vehicle number. Families with one contact | Add and edit. Search by name, email, phone or policy number. Shows the family. Calls, or opens WhatsApp |
 | **Policies** | Add, edit and renew, with insurer and vehicle number. PDF files are kept with the policy | Add, edit and renew |
 | **Payments** | Entered by hand, or created from the premium and how often it is paid. Correct, delete and bring back, with a history of every change | The same |
-| **Import and export** | Reads your own Excel or CSV file and shows every problem before anything is saved. An import can be taken back. Everything can be exported | No |
+| **Import and export** | Reads your own Excel or CSV file and shows every problem before anything is saved. What you said about its columns is remembered for the next file with the same headings. An import can be taken back. Everything can be exported | No |
 | **Due lists** | This or next week or month, by day or by person, to print or to send to yourself | No |
 | **Commission** | What each insurer should pay by your rates, next to what came in | Only a warning in the policy form, when a change there alters what to expect |
 | **WhatsApp, without setup** | Opens your own WhatsApp with a ready text | Opens the chat. For a policy that ends soon, with a ready text |

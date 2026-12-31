@@ -182,6 +182,78 @@ describe("importing", () => {
   });
 });
 
+describe("a file like an earlier one", () => {
+  const OWN = "Register 2026\nWho,Reach,What for,Ref,Extra\nAsha,9876543210,Motor,M-1,x\n";
+  const NEXT = OWN.replace("Asha,9876543210,Motor,M-1", "Dev,9000000006,Life,L-9");
+  const sheets = [{ kind: "policies", headingRow: 2, columns: { clientName: 0, phone: 1, insuranceType: 2, policyNumber: 3 }, monthFirst: true }];
+  const learn = async (file = OWN, options: object = { sheets }, id: string = randomUUID()) => {
+    const { fingerprint } = await look(file, options);
+    expect((await confirm(fingerprint, file, options, id)).status).toBe(200);
+    return id;
+  };
+
+  it("is read the same way without a question, and can be added like that", async () => {
+    expect((await look(NEXT)).sheets[0]).toMatchObject({ kind: null, readLike: null });
+    await learn();
+    const preview = await look(NEXT);
+    expect(preview.sheets[0]).toMatchObject({ ...sheets[0], readLike: "book.csv", unsure: [], missing: [], ignored: ["Extra"] });
+    expect(preview.rows[0].values).toMatchObject({ clientName: "Dev", policyNumber: "L-9" });
+    // What the page sends back after the first look, for example to leave out a row, changes nothing.
+    const { kind, headingRow, monthFirst } = preview.sheets[0];
+    const again = await look(NEXT, { sheets: [{ kind, headingRow, monthFirst }] });
+    expect(again.fingerprint).toBe(preview.fingerprint);
+    expect((await confirm(preview.fingerprint, NEXT)).status).toBe(200);
+  });
+
+  it("may have its columns in another order, but not other columns", async () => {
+    await learn();
+    const moved = "Ref,Who,Extra,Reach,What for\nL-9,Dev,x,9000000006,Life\n";
+    expect((await look(moved)).sheets[0]).toMatchObject({ kind: "policies", columns: { clientName: 1, phone: 3, insuranceType: 4, policyNumber: 0 } });
+    expect((await look(NEXT.replace("Extra", "Something"))).sheets[0]).toMatchObject({ kind: null, readLike: null });
+    expect((await look(NEXT.replace("Extra", "Extra,More"))).sheets[0]).toMatchObject({ kind: null, readLike: null });
+  });
+
+  it("tells columns with the same heading apart only by their place", async () => {
+    await learn("Who,Reach,Date,Date,What for\nAsha,9876543210,01/02/2026,05/01/2027,Motor\n",
+      { sheets: [{ kind: "policies", columns: { clientName: 0, phone: 1, dueDate: 3, insuranceType: 4 } }] });
+    expect((await look("Who,Reach,Date,Date,What for\nDev,9000000006,01/02/2026,06/01/2027,Life\n")).sheets[0].columns.dueDate).toBe(3);
+    expect((await look("Date,Who,Reach,Date,What for\n01/02/2026,Dev,9000000006,06/01/2027,Life\n")).sheets[0].readLike).toBeNull();
+  });
+
+  it("follows what the agent chooses for it, and then the latest file", async () => {
+    await learn();
+    const other = [{ kind: "clients", headingRow: 2, columns: { clientName: 0, phone: 1, notes: 4 } }];
+    expect((await look(NEXT, { sheets: [{ kind: "clients" }] })).sheets[0]).toMatchObject({ kind: "clients", readLike: null });
+    expect((await look(NEXT, { sheets: other })).sheets[0]).toMatchObject({ columns: { notes: 4 }, readLike: null });
+    await learn(NEXT, { sheets: other });
+    expect((await look(OWN)).sheets[0]).toMatchObject({ kind: "clients", columns: { clientName: 0, phone: 1, notes: 4 } });
+  });
+
+  it("says nothing of an earlier file when it is read the same way without it", async () => {
+    await confirm((await look()).fingerprint);
+    expect((await look()).sheets[0]).toMatchObject({ kind: "policies", readLike: null });
+  });
+
+  it("does not follow an import that was taken back, or another agent's", async () => {
+    const id = await learn();
+    app.signIn("b");
+    expect((await look(NEXT)).sheets[0]).toMatchObject({ kind: null, readLike: null });
+    app.signIn("a");
+    expect((await look(NEXT)).sheets[0].readLike).toBe("book.csv");
+    await undo(id);
+    expect((await look(NEXT)).sheets[0]).toMatchObject({ kind: null, readLike: null });
+  });
+
+  it("is asked about again when the database keeps nothing, and the import still works", async () => {
+    app.database = (request) => {
+      if (request.url.includes("layouts") || request.method === "PATCH") return Response.json({ code: "42703", message: "column imports.layouts does not exist" }, { status: 400 });
+    };
+    await learn();
+    expect(await count("policies")).toBe(1);
+    expect((await look(NEXT)).sheets[0]).toMatchObject({ kind: null });
+  });
+});
+
 describe("exporting", () => {
   async function fill() {
     await confirm((await look()).fingerprint);

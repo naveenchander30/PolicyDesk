@@ -50,6 +50,12 @@ export function ImportSheet({ sheet, open, hasSeveralSheets, doubt, disabled, on
         )}
       </Field>
 
+      {sheet.readLike && (
+        <p>
+          Read like <b>{sheet.readLike}</b>, which had the same headings{sheet.monthFirst && ". Its dates had the month first"}. You can change that here.
+        </p>
+      )}
+
       {(doubt || sheet.excelDates) && <ExcelDates sheet={sheet} doubt={doubt} disabled={disabled} onChange={onChange} />}
 
       {fields.length > 0 && (

@@ -17,15 +17,19 @@ type Sent = { method: string; path: string; options: ImportChoices & { id?: stri
 let sent: Sent[];
 let answers: ((options: Sent["options"]) => Response | undefined)[];
 
+let layouts: object[];
+const earlier = { select: () => earlier, is: () => earlier, order: () => earlier, limit: async () => ({ data: [{ file_name: "last year.csv", layouts }], error: null }) };
+
 /** Previews are worked out by the real code, against a book without anything in it. */
 const emptyBook = {
   rpc: async () => ({ data: "state", error: null }),
-  from: () => ({ select: () => ({ order: () => ({ range: () => ({ overrideTypes: async () => ({ data: [], count: 0, error: null }) }) }) }) })
+  from: (table: string) => table === "imports" ? earlier : ({ select: () => ({ order: () => ({ range: () => ({ overrideTypes: async () => ({ data: [], count: 0, error: null }) }) }) }) })
 } as never;
 
 beforeEach(() => {
   sent = [];
   answers = [];
+  layouts = [];
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://supabase.test");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "public-key");
   vi.stubGlobal("fetch", async (path: string, init: { method: string; body: FormData | string }) => {
@@ -60,6 +64,13 @@ describe("ImportDesk", () => {
   it("offers an empty file with the right headings to someone without one", () => {
     render(<ToastProvider><ImportDesk isNew>{null}</ImportDesk></ToastProvider>);
     expect(screen.getByRole("link", { name: /empty one/ })).toHaveAttribute("href", "/api/export");
+  });
+
+  it("says which earlier file it is read like", async () => {
+    layouts = [{ headings: ["who", "reach"], kind: "clients", columns: { clientName: 0, phone: 1 }, monthFirst: false }];
+    await choose("Who,Reach", "Asha Rao,98765 43210");
+    expect(screen.getByText(/^Read like/)).toHaveTextContent("Read like last year.csv, which had the same headings. You can change that here.");
+    expect(button("Add 1 client")).toBeEnabled();
   });
 
   it("shows what comes, adds it, and takes it back", async () => {
