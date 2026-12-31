@@ -27,7 +27,7 @@ The desk of an insurance agent in India: every client, policy and premium in one
 
 This part needs a [WhatsApp Business number from Meta](docs/meta-account.md), and Meta charges a little for each reminder. Without one, "Message on WhatsApp" opens your own WhatsApp with the text ready, for free.
 
-**Bring the Excel file you already have.** Its columns can have any names. PolicyDesk asks about the ones it does not know and remembers your answer. You see everything before it is saved, and can take an import back.
+**Bring the Excel file you already have.** Its columns can have any names. PolicyDesk works out what they are, asks when it is not sure, and remembers your answer. You see everything before it is saved, and can take an import back.
 
 **And the rest of the work:**
 
