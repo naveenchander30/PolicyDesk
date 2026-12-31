@@ -31,6 +31,23 @@ Android accepts an update only when it is signed with the same key as the app on
 
 Without the secrets the workflow stops at its first step and says so. It never publishes an app that is signed with Android's public debug key.
 
+## Notifications
+
+Optional. Without this the app works and has no notifications. Android takes them only through Google's Firebase, which is free.
+
+1. At https://console.firebase.google.com make a project, without Analytics. Add an Android app with the package name `com.policydesk.app`, and download `google-services.json`.
+2. In the project's settings, open "Service accounts" and press "Generate new private key". Whoever has this second file can send notifications to your phones, so it belongs only on your server.
+3. Turn both files into lines of text, as you did with the key above:
+
+   | From | Where the line goes |
+   |---|---|
+   | `google-services.json` | the repository secret `ANDROID_GOOGLE_SERVICES_BASE64` |
+   | the private key | the setting `POLICYDESK_FIREBASE_KEY` of your server, not of the build |
+
+The app and the server have to belong to the same Firebase project. So an app that somebody else has built gets no notifications from your server.
+
+To build on your own computer, put `google-services.json` into `apps/phone/`. Git ignores it.
+
 ## Each time
 
 1. Push a tag with the new version, such as `v1.2.3`, or open Actions > Android app > Run workflow and enter it.
@@ -50,4 +67,4 @@ The version is taken from the tag. Android compares a number, so `1.2.3` becomes
 
 ## What is in the file
 
-One file runs on every phone with Android 7 or newer: it holds the code for 64 and 32 bit ARM processors. Emulators on a computer need their own build. The app asks for one permission, the internet. The licences are in the file too, in its folder `assets`.
+One file runs on every phone with Android 7 or newer: it holds the code for 64 and 32 bit ARM processors. Emulators on a computer need their own build. The app uses the internet, and asks whether it may show notifications if it was built with Firebase. The licences are in the file too, in its folder `assets`.

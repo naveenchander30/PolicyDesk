@@ -10,8 +10,8 @@
 | **Due lists** | This or next week or month, by day or by person, to print or to send to yourself | No |
 | **Commission** | What each insurer should pay by your rates, next to what came in | Only a warning in the policy form, when a change there alters what to expect |
 | **WhatsApp, without setup** | Opens your own WhatsApp with a ready text | Opens the chat. For a policy that ends soon, with a ready text |
-| **WhatsApp Business number** | A chat with each client, and reminders to many clients after you have seen who gets what | No |
-| **Notifications** | For new messages, and each morning for payments that are due or late. Turned on in Settings, for each browser | No |
+| **WhatsApp Business number** | A chat with each client, and reminders to many clients after you have seen who gets what | The chats, with approved messages too. Reminders to many clients are sent from the web app |
+| **Notifications** | For new messages, and each morning for payments that are due or late. Turned on in Settings, for each browser | The same. They come on when you sign in and allow them, if the app was [built with Firebase](release.md#notifications) |
 | **Insurance types** | Add and rename | No |
 | **Signing in** | With a password, with Google, or with Google only, as you choose in the setup. You connect your Google accounts in Settings | The same ways |
 | **Password** | "Forgot your password?" sends a link. Can be changed in Settings | "Forgot your password?" sends the same link, which opens the web app |

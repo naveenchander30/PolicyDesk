@@ -35,7 +35,7 @@ This part needs a [WhatsApp Business number from Meta](docs/meta-account.md), an
 - **Payments** are created from the premium and how often it is paid. Due lists can be printed.
 - **Commission** compares what each insurer should pay with what came in.
 - **Sign in** with a password, with Google, or [with Google only](docs/setup.md#sign-in-with-google). You decide which accounts get in.
-- **An Android app** with the same clients, policies and payments.
+- **An Android app** with the same clients, policies, payments and messages.
 
 [What each app can do](docs/features.md) has the full list.
 

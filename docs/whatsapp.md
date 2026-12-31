@@ -38,6 +38,8 @@ In **Settings > Notifications** each browser can be told about new messages at o
 
 On an iPhone, first add PolicyDesk to the Home Screen and open it from there. The morning notice needs a server that keeps running, such as your own. Netlify and Vercel start one only for a visit, so there you hear only about messages.
 
+The Android app gets the same notifications through Google's Firebase, which needs [two files from Google](release.md#notifications). Google can read these on the way, so they say only that there is a new message, and never from whom or what.
+
 ## Who may be messaged
 
 - **Within 24 hours** of a client's last message, any text can be sent. This is WhatsApp's rule, and the server checks it too.
