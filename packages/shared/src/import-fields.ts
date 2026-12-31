@@ -54,6 +54,8 @@ export const FIELDS: Record<ImportKind, Field[]> = {
   ]
 };
 
+const FIELDS_IN = (field: Field) => (Object.keys(FIELDS) as ImportKind[]).filter((kind) => FIELDS[kind].includes(field));
+
 /** Without these columns nothing can be imported. */
 export const REQUIRED: Record<ImportKind, Field[]> = {
   clients: ["clientName", "phone"],
@@ -113,16 +115,20 @@ export function findHeadingRow(rows: { cells: Cell[] }[]): number {
   return Math.max(0, rows.slice(0, 15).findIndex(({ cells }) => known(cells) >= 2));
 }
 
-/** What a sheet seems to be about, from its name and its headings. Null when that is not clear. */
-export function guessKind(sheetName: string, headings: Cell[]): ImportKind | null {
+/**
+ * What a sheet seems to be about, from its name and its headings. Null when that is not clear. `match` says which columns
+ * it has for each kind: those with known headings, or also those that the network recognised.
+ */
+export function guessKind(sheetName: string, headings: Cell[], match = (kind: ImportKind) => matchColumns(headings, kind)): ImportKind | null {
   const byName = (["clients", "policies", "payments"] as const).find((kind) => keyOf(sheetName) === kind);
   const complete = (["payments", "policies", "clients"] as const).filter((kind) => {
-    const { columns, unsure } = matchColumns(headings, kind);
+    const { columns, unsure } = match(kind);
     return REQUIRED[kind].every((field) => columns[field] !== undefined || unsure.includes(field));
   });
   if (byName && complete.includes(byName)) return byName;
 
-  const has = (field: Field) => headings.some((heading) => fits(field, heading));
+  const has = (field: Field) =>
+    headings.some((heading) => fits(field, heading)) || FIELDS_IN(field).some((kind) => match(kind).columns[field] !== undefined);
   if (complete.includes("payments") && (has("paidOn") || has("amountPaid") || has("paymentId"))) return "payments";
   if (complete.includes("policies")) return "policies";
   if (complete.includes("clients") && !has("policyNumber")) return "clients";
