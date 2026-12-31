@@ -3,7 +3,7 @@ import { AppState, Platform } from "react-native";
 import type { NavigationContainerRef } from "@react-navigation/native";
 import * as Notifications from "expo-notifications";
 import { type NotificationState, pageOf, startNotifications } from "@/lib/notifications";
-import type { Tabs } from "@/navigation/routes";
+import type { Screens } from "@/navigation/routes";
 
 let state: NotificationState = "none";
 const listeners = new Set<() => void>();
@@ -21,7 +21,7 @@ async function start() {
 export const useNotificationState = () => useSyncExternalStore(subscribe, () => state);
 
 /** Turns notifications on for whoever is signed in, and opens what they are about. Returns what to call once screens can be opened. */
-export function useNotifications(navigation: NavigationContainerRef<Tabs>) {
+export function useNotifications(navigation: NavigationContainerRef<Screens>) {
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
@@ -41,8 +41,12 @@ export function useNotifications(navigation: NavigationContainerRef<Tabs>) {
       Notifications.clearLastNotificationResponse();
       const page = pageOf(response.notification);
       const id = /^\/messages\/([0-9a-f-]{36})$/.exec(page)?.[1];
-      if (id) navigation.navigate("Messages", { screen: "Chat", params: { id }, initial: false });
-      else if (page === "/today") navigation.navigate("Today", { screen: "TodayHome" });
+      if (id) {
+        // Going back leads to the list, as if the chat had been opened there.
+        navigation.navigate("MessageList");
+        navigation.navigate("Chat", { id });
+      }
+      else if (page === "/today") navigation.navigate("Home", { screen: "TodayHome" });
     }
     // The one that has started the app came before anybody listened.
     open(Notifications.getLastNotificationResponse());

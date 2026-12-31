@@ -1,6 +1,7 @@
-import { memo, type ComponentProps } from "react";
+import { memo, useRef } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
-import { Choices, Empty, ListHeader } from "@/components/list-parts";
+import { useScrollToTop } from "@react-navigation/native";
+import { Choices, Empty } from "@/components/list-parts";
 import { Loaded, useLoad } from "@/components/load";
 import { Text } from "@/components/text";
 import { formatRupees } from "@policydesk/shared/money";
@@ -22,24 +23,25 @@ const FILTERS: { label: string; value: Policy["status"] | "ending" | undefined }
 export default function PolicyListScreen() {
   const navigation = useAppNavigation<"PolicyList">();
   const status = useAppRoute<"PolicyList">().params?.status;
-  const add = { title: "Add policy", onPress: () => navigation.navigate("PolicyCreate") };
 
   return (
     <View style={styles.container}>
-      <ListHeader title="Policies" action={add} />
       <Choices choices={FILTERS} value={status} onChange={(status) => navigation.setParams({ status })} />
-      {status === "ending" ? <RenewalList /> : <PolicyList status={status} add={add} />}
+      {status === "ending" ? <RenewalList /> : <PolicyList status={status} />}
     </View>
   );
 }
 
-function PolicyList({ status, add }: { status?: Policy["status"]; add: ComponentProps<typeof ListHeader>["action"] }) {
+function PolicyList({ status }: { status?: Policy["status"] }) {
+  const list = useRef<FlatList<PolicyWithDetails>>(null);
+  useScrollToTop(list);
   const load = useLoad(fetchPolicies);
   const colors = useColors();
   return (
     <Loaded load={load}>
       {(policies) => (
         <FlatList
+          ref={list}
           data={status ? policies.filter((policy) => policy.status === status) : policies}
           keyExtractor={(policy) => policy.id}
           contentContainerStyle={styles.list}
@@ -49,7 +51,7 @@ function PolicyList({ status, add }: { status?: Policy["status"]; add: Component
             policies.length > 0 ? (
               <Empty text="No policies match this filter" />
             ) : (
-              <Empty text="No policies yet" action={add} />
+              <Empty text="No policies yet" />
             )
           }
           renderItem={({ item }) => <PolicyRow policy={item} />}

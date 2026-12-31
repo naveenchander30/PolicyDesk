@@ -1,7 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { Linking } from "react-native";
 import {
-  answerAfter, breakDown, functions, loseAnswers, openApp, openTab, pass, pickDay, press, repair, sentWith, tables, type, useTestApp,
+  answerAfter, breakDown, functions, goBack, loseAnswers, openApp, openTab, pass, pickDay, press, repair, sentWith, tables, type, useTestApp,
 } from "../test-app";
 
 const policy = (other = {}) => ({
@@ -333,6 +333,7 @@ describe("days to pay late", () => {
     expect(screen.getByText(FULL)).toBeTruthy();
     expect(screen.getAllByText(HELP).length).toBeGreaterThan(0);
 
+    await goBack();
     await openTab("Clients");
     await press("Asha");
     expect(screen.getByText(FULL)).toBeTruthy();

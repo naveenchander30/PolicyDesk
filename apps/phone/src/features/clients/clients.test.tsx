@@ -205,19 +205,24 @@ describe("clients", () => {
     else expect(screen.getByText("No clients match your search")).toBeTruthy();
   });
 
-  it("draws the most urgent policy of the clients on the screen, and asks for no others", async () => {
-    tables.clients = ["Asha", "Bela"].map((name) => withPayments(name, open("2026-12-13")));
+  it("draws the most urgent policy of the clients on the screen, and asks for others when they come up", async () => {
+    // As many as the list starts with, and one more below them.
+    const first = ["Asha", ...Array.from({ length: 11 }, (_, i) => `Client${i + 10}`)];
+    tables.clients = [...first, "Zoya"].map((name) => withPayments(name, open("2026-12-13")));
     const policy = (client_id: string, name: string, due_date: string) =>
       ({ client_id, frequency: "yearly", insurance_types: { name }, payments: [open(due_date)] });
-    tables.policies = [policy("Asha", "Motor", "2027-03-01"), policy("Asha", "Health", "2026-12-13"), policy("Bela", "Life", "2026-12-13")];
+    tables.policies = [policy("Asha", "Motor", "2027-03-01"), policy("Asha", "Health", "2026-12-13"), policy("Zoya", "Life", "2026-12-13")];
     await openClients();
-    fireEvent(list(), "viewableItemsChanged", { viewableItems: [{ item: tables.clients[0] }] });
     await pass(1);
-    expect(sent.at(-1)).toMatchObject({ table: "policies", params: { client_id: "in.(Asha)" } });
+    expect(sent.at(-1)).toMatchObject({ table: "policies", params: { client_id: `in.(${first})` } });
     const [drawing, ...others] = screen.UNSAFE_getAllByProps({ typeName: "Health", size: 52 });
     expect(drawing.props.facts).toEqual({ years: 0, ring: "late", daysLate: 10 });
     expect(screen.UNSAFE_queryAllByProps({ typeName: "Life" })).toEqual([]);
     expect(others.every(({ props }) => props.facts === drawing.props.facts)).toBe(true);
+
+    fireEvent(list(), "viewableItemsChanged", { viewableItems: [{ item: tables.clients[12] }] });
+    await pass(1);
+    expect(sent.at(-1)).toMatchObject({ table: "policies", params: { client_id: "in.(Zoya)" } });
   });
 
   it("calls a client or opens a chat from the phone number", async () => {

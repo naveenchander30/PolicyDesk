@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, View, type ViewToken } from "react-native";
-import { Swipeable } from "react-native-gesture-handler";
-import { Choices, Empty, ListHeader } from "@/components/list-parts";
+import { useScrollToTop } from "@react-navigation/native";
+import { Choices, Empty } from "@/components/list-parts";
 import { Loaded, useLoad } from "@/components/load";
 import { Rosette } from "@/components/rosette";
 import { SearchField } from "@/components/search-field";
@@ -14,6 +14,9 @@ import { dueInWords } from "@policydesk/shared/rosette";
 import { type ClientRow, fetchClientRows, fetchMarks, type Mark } from "./client-list.queries";
 import { searchClients } from "./client-search";
 
+/** More than fit on a phone. */
+const FIRST_ROWS = 12;
+
 const VIEWS = [
   { value: "all", label: "All" },
   { value: "late", label: "Late" },
@@ -23,11 +26,10 @@ export default function ClientListScreen() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [view, setView] = useState("all");
-  const navigation = useAppNavigation<"ClientList">();
+  const list = useRef<FlatList<ClientRow>>(null);
+  useScrollToTop(list);
   const load = useLoad(fetchClientRows);
-  const { marks, onViewableItemsChanged } = useMarks(load.data);
   const colors = useColors();
-  const add = { title: "Add client", onPress: () => navigation.navigate("ClientCreate") };
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
@@ -41,17 +43,19 @@ export default function ClientListScreen() {
     const daysLate = ({ owes }: ClientRow) => owes?.daysLate ?? 0;
     return found.filter(daysLate).sort((a, b) => daysLate(b) - daysLate(a));
   }, [clients, debouncedSearch, view]);
+  // Another view or search starts at its top.
+  const listKey = `${view} ${debouncedSearch}`;
+  const { marks, onViewableItemsChanged } = useMarks(clients, shown, listKey);
 
   return (
     <View style={styles.container}>
-      <ListHeader title="Clients" action={add} />
       <SearchField label="Search clients" placeholder="Name, phone or policy number" value={search} onChange={setSearch} />
       <Choices choices={VIEWS} value={view} onChange={setView} />
       <Loaded load={load}>
         {(clients) => (
           <FlatList
-            // Another view or search starts at its top.
-            key={`${view} ${debouncedSearch}`}
+            ref={list}
+            key={listKey}
             data={shown}
             keyExtractor={(client) => client.id}
             style={styles.list}
@@ -64,7 +68,7 @@ export default function ClientListScreen() {
             refreshControl={<RefreshControl refreshing={false} onRefresh={load.reload} tintColor={colors.text} />}
             ListEmptyComponent={
               clients.length === 0 ? (
-                <Empty text="No clients yet" action={add}>
+                <Empty text="No clients yet">
                   <Text color="dim" style={styles.hint}>A name and a phone number are enough.</Text>
                 </Empty>
               ) : debouncedSearch.trim() ? (
@@ -82,7 +86,7 @@ export default function ClientListScreen() {
 }
 
 /** The drawings of the clients on the screen, loaded when the list stands still. */
-function useMarks(clients: ClientRow[] | undefined) {
+function useMarks(clients: ClientRow[] | undefined, shown: ClientRow[], listKey: string) {
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const onScreen = useRef<string[]>([]);
   const asked = useRef(new Set<string>());
@@ -105,6 +109,16 @@ function useMarks(clients: ClientRow[] | undefined) {
     setMarks((marks) => ({ ...marks, ...loaded }));
     loadMissing();
   }, []);
+
+  // A list says which rows are on the screen once it is scrolled. Until then it is at its top.
+  useEffect(() => {
+    onScreen.current = [];
+  }, [listKey]);
+  useEffect(() => {
+    if (onScreen.current.length > 0) return;
+    onScreen.current = shown.slice(0, FIRST_ROWS).map(({ id }) => id);
+    loadMissing();
+  }, [shown, loadMissing]);
 
   // A payment may have changed since. The old drawings stay until the new ones are here.
   useEffect(() => {
@@ -137,44 +151,37 @@ const Row = memo(function Row({ client, mark }: { client: ClientRow; mark?: Mark
   const { owes } = client;
 
   return (
-    <Swipeable
-      renderRightActions={() => (
-        <Pressable accessibilityRole="button" onPress={edit} style={[styles.swipe, { backgroundColor: colors.text }]}>
-          <Text variant="strong" color="ground">Edit</Text>
-        </Pressable>
-      )}
+    <Pressable
+      accessibilityRole="button"
+      // A shortcut for people who use a screen reader.
+      accessibilityActions={[{ name: "edit", label: "Edit" }]}
+      onAccessibilityAction={edit}
+      onPress={() => navigation.navigate("ClientDetail", { id: client.id })}
+      style={({ pressed }) => [
+        styles.row,
+        { borderBottomColor: colors.rule, backgroundColor: pressed ? colors.panel : colors.ground },
+      ]}
     >
-      <Pressable
-        accessibilityRole="button"
-        // The same as swiping, for people who use a screen reader.
-        accessibilityActions={[{ name: "edit", label: "Edit" }]}
-        onAccessibilityAction={edit}
-        onPress={() => navigation.navigate("ClientDetail", { id: client.id })}
-        style={({ pressed }) => [
-          styles.row,
-          { borderBottomColor: colors.rule, backgroundColor: pressed ? colors.panel : colors.ground },
-        ]}
-      >
-        <View style={styles.mark}>{mark ? <Rosette {...mark} size={52} /> : null}</View>
-        <View style={styles.who}>
-          <Text variant="name">{client.name}</Text>
-          <Text color="dim">{client.phone}</Text>
-        </View>
-        <View style={styles.side}>
-          {owes ? <Text variant="amount">{owes.amount ? formatRupees(owes.amount) : "No amount"}</Text> : null}
-          <Text variant="quiet" color={owes?.daysLate ? "lateText" : "dim"}>
-            {owes ? dueInWords(owes.dueDate) : client.hasPolicy ? "Nothing to pay" : "No policy yet"}
-          </Text>
-        </View>
-      </Pressable>
-    </Swipeable>
+      <View style={styles.mark}>{mark ? <Rosette {...mark} size={52} /> : null}</View>
+      <View style={styles.who}>
+        <Text variant="name">{client.name}</Text>
+        <Text color="dim">{client.phone}</Text>
+      </View>
+      <View style={styles.side}>
+        {owes ? <Text variant="amount">{owes.amount ? formatRupees(owes.amount) : "No amount"}</Text> : null}
+        <Text variant="quiet" color={owes?.daysLate ? "lateText" : "dim"}>
+          {owes ? dueInWords(owes.dueDate) : client.hasPolicy ? "Nothing to pay" : "No policy yet"}
+        </Text>
+      </View>
+    </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   list: COLUMN,
-  content: { paddingBottom: 24 },
+  // The last row can be moved out from under the button.
+  content: { paddingBottom: 96 },
   hint: { textAlign: "center" },
   row: {
     flexDirection: "row",
@@ -188,5 +195,4 @@ const styles = StyleSheet.create({
   mark: { width: 52, height: 52 },
   who: { flex: 1, gap: 1 },
   side: { alignItems: "flex-end" },
-  swipe: { justifyContent: "center", paddingHorizontal: 26 },
 });

@@ -3,29 +3,32 @@ import type { NavigationProp, NavigatorScreenParams, RouteProp } from "@react-na
 import type { PaymentView } from "@/features/payments/payment.queries";
 import type { Policy } from "@/features/policies/policy.types";
 
-export type Screens = {
+/** The four parts of the app. Everything else opens on top of them. */
+export type Tabs = {
   TodayHome: undefined;
   ClientList: undefined;
+  PolicyList: { status?: Policy["status"] | "ending" } | undefined;
+  PaymentList: { view?: PaymentView } | undefined;
+};
+
+export type Screens = {
+  Home: NavigatorScreenParams<Tabs> | undefined;
   ClientDetail: { id: string };
   ClientCreate: undefined;
   ClientEdit: { id: string };
-  PolicyList: { status?: Policy["status"] | "ending" } | undefined;
   PolicyDetail: { id: string };
   PolicyCreate: { clientId: string } | { renews: string } | undefined;
   PolicyEdit: { id: string };
-  PaymentList: { view?: PaymentView } | undefined;
   PaymentCreate: { policyId: string } | undefined;
   MessageList: undefined;
   Chat: { id: string };
   TemplateCreate: { conversationId: string; clientId: string };
 };
 
-export type Tabs = Record<"Today" | "Clients" | "Policies" | "Payments" | "Messages", NavigatorScreenParams<Screens> | undefined>;
-
-export function useAppNavigation<Name extends keyof Screens>() {
+export function useAppNavigation<Name extends keyof (Screens & Tabs)>() {
   return useNavigation<NavigationProp<Screens & Tabs, Name>>();
 }
 
-export function useAppRoute<Name extends keyof Screens>() {
-  return useRoute<RouteProp<Screens, Name>>();
+export function useAppRoute<Name extends keyof (Screens & Tabs)>() {
+  return useRoute<RouteProp<Screens & Tabs, Name>>();
 }

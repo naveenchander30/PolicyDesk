@@ -1,23 +1,8 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { useInsets } from "@/lib/insets";
 import { COLUMN, EDGE, useColors } from "@/theme";
-import { Button } from "./button";
 import { EmptyRing } from "./rosette";
 import { Text } from "./text";
-
-type Action = { title: string; onPress: () => void };
-
-/** The name of a list and the one thing that can be added to it, if there is one. */
-export function ListHeader({ title, action }: { title: string; action?: Action }) {
-  const { top } = useInsets();
-  return (
-    <View style={[styles.header, { paddingTop: top + 18 }]}>
-      <Text variant="title" accessibilityRole="header" maxFontSizeMultiplier={1.4}>{title}</Text>
-      {action ? <Button {...action} /> : null}
-    </View>
-  );
-}
 
 type ChoicesProps<T> = { choices: { value: T; label: string }[]; value: T; onChange: (value: T) => void };
 
@@ -45,13 +30,12 @@ export function Choices<T>({ choices, value, onChange }: ChoicesProps<T>) {
 }
 
 /** In place of a list that has nothing in it. */
-export function Empty({ text, action, children }: { text: string; action?: Action; children?: ReactNode }) {
+export function Empty({ text, children }: { text: string; children?: ReactNode }) {
   return (
     <View style={styles.empty}>
       <EmptyRing size={104} />
       <Text variant="name" style={styles.centered}>{text}</Text>
       {children}
-      {action ? <Button {...action} /> : null}
     </View>
   );
 }
@@ -68,16 +52,6 @@ export function GroupHeading({ title, fact }: { title: string; fact?: string }) 
 }
 
 const styles = StyleSheet.create({
-  header: {
-    ...COLUMN,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    paddingHorizontal: EDGE,
-    paddingBottom: 6,
-  },
   choices: { ...COLUMN, flexDirection: "row", gap: 24, paddingHorizontal: EDGE, borderBottomWidth: 1.5 },
   choice: { minHeight: 46, minWidth: 44, justifyContent: "center", borderBottomWidth: 4, paddingTop: 4 },
   empty: { ...COLUMN, alignItems: "center", paddingHorizontal: 32, paddingVertical: 48, gap: 18 },

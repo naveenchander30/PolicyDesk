@@ -1,7 +1,15 @@
-import type { ComponentType } from "react";
-import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { NavigationContainer, type Theme, useNavigationContainerRef } from "@react-navigation/native";
+import { useRef, useState } from "react";
+import { BlurTargetView } from "expo-blur";
+import { StatusBar } from "expo-status-bar";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { createMaterialTopTabNavigator } from "@react-navigation/material-top-tabs";
+import { createNativeStackNavigator, type NativeStackNavigationOptions } from "@react-navigation/native-stack";
+import {
+  NavigationContainer,
+  type Theme,
+  useIsFocused,
+  useNavigationContainerRef,
+} from "@react-navigation/native";
 import { DARK } from "@policydesk/shared/tokens";
 import { NoticeProvider } from "@/components/notices";
 import TodayScreen from "@/features/dashboard/today-screen";
@@ -17,11 +25,14 @@ import ChatScreen from "@/features/messages/chat-screen";
 import MessageListScreen from "@/features/messages/message-list-screen";
 import TemplateFormScreen from "@/features/messages/template-form-screen";
 import { useNotifications } from "@/features/messages/use-notifications";
+import { useInsets } from "@/lib/insets";
+import { prefersReducedMotion } from "@/lib/motion";
 import { FONTS, useColors } from "@/theme";
+import { AddButton } from "./add-button";
 import type { Screens, Tabs } from "./routes";
-import { TabBar } from "./tab-bar";
+import { TopBar } from "./top-bar";
 
-const Tab = createBottomTabNavigator<Tabs>();
+const Tab = createMaterialTopTabNavigator<Tabs>();
 const Stack = createNativeStackNavigator<Screens>();
 
 const font = (fontFamily: string) => ({ fontFamily, fontWeight: "normal" }) as const;
@@ -32,48 +43,52 @@ const fonts: Theme["fonts"] = {
   heavy: font(FONTS.heavy),
 };
 
-/**
- * A tab starts with its own screen. Records and forms can be opened in every tab, on top of the
- * screen the agent was on, so that going back returns there.
- */
-function tabStack(name: keyof Screens, component: ComponentType, title: string) {
-  return function TabStack() {
-    const colors = useColors();
-    return (
-      <Stack.Navigator
-        screenOptions={{
-          contentStyle: { backgroundColor: colors.ground },
-          headerStyle: { backgroundColor: colors.ground },
-          headerTitleStyle: { ...font(FONTS.bold), fontSize: 17 },
-          headerTintColor: colors.text,
-          headerShadowVisible: false,
-        }}
+/** A form comes up from below, where the button for it is. */
+const form = (title: string): NativeStackNavigationOptions => ({
+  title,
+  animation: prefersReducedMotion() ? "none" : "slide_from_bottom",
+});
+
+/** The four parts of the app, below one bar. A swipe leads from one to the next. */
+function Home() {
+  const page = useRef<View>(null);
+  const [isAdding, setIsAdding] = useState(false);
+  const { width } = useWindowDimensions();
+  const [tab, setTab] = useState<keyof Tabs>("TodayHome");
+
+  return (
+    <View style={styles.app}>
+      {/* The bar is dark in both themes. */}
+      {useIsFocused() && !isAdding ? <StatusBar style="light" /> : null}
+      <BlurTargetView
+        ref={page}
+        aria-hidden={isAdding}
+        importantForAccessibility={isAdding ? "no-hide-descendants" : "auto"}
+        style={styles.app}
       >
-        {/* The first screen of a tab has its name in large letters itself. */}
-        <Stack.Screen name={name} component={component} options={{ title, headerShown: false }} />
-        <Stack.Screen name="ClientDetail" component={ClientDetailScreen} options={{ title: "Client" }} />
-        <Stack.Screen name="ClientCreate" component={ClientFormScreen} options={{ title: "New client" }} />
-        <Stack.Screen name="ClientEdit" component={ClientFormScreen} options={{ title: "Edit client" }} />
-        <Stack.Screen name="PolicyDetail" component={PolicyDetailScreen} options={{ title: "Policy" }} />
-        <Stack.Screen name="PolicyCreate" component={PolicyFormScreen} options={{ title: "New policy" }} />
-        <Stack.Screen name="PolicyEdit" component={PolicyFormScreen} options={{ title: "Edit policy" }} />
-        <Stack.Screen name="PaymentCreate" component={PaymentFormScreen} options={{ title: "New payment" }} />
-        <Stack.Screen name="Chat" component={ChatScreen} options={{ title: "Chat" }} />
-        <Stack.Screen name="TemplateCreate" component={TemplateFormScreen} options={{ title: "Approved message" }} />
-      </Stack.Navigator>
-    );
-  };
+        <Tab.Navigator
+          // Known before anything is measured, so that the parts lie side by side from the start.
+          initialLayout={{ width }}
+          screenListeners={({ route }) => ({ focus: () => setTab(route.name) })}
+          tabBar={(props) => <TopBar {...props} />}
+          // The next part is there before the finger pulls it in. It asks for its records when it opens.
+          screenOptions={{ lazy: true, lazyPreloadDistance: 1, animationEnabled: !prefersReducedMotion() }}
+        >
+          <Tab.Screen name="TodayHome" component={TodayScreen} options={{ title: "Today" }} />
+          <Tab.Screen name="ClientList" component={ClientListScreen} options={{ title: "Clients" }} />
+          <Tab.Screen name="PolicyList" component={PolicyListScreen} options={{ title: "Policies" }} />
+          <Tab.Screen name="PaymentList" component={PaymentListScreen} options={{ title: "Payments" }} />
+        </Tab.Navigator>
+      </BlurTargetView>
+      <AddButton tab={tab} behind={page} isOpen={isAdding} onOpen={setIsAdding} />
+    </View>
+  );
 }
 
-const TodayTab = tabStack("TodayHome", TodayScreen, "Today");
-const ClientsTab = tabStack("ClientList", ClientListScreen, "Clients");
-const PoliciesTab = tabStack("PolicyList", PolicyListScreen, "Policies");
-const PaymentsTab = tabStack("PaymentList", PaymentListScreen, "Payments");
-const MessagesTab = tabStack("MessageList", MessageListScreen, "Messages");
-
 export default function AppNavigator() {
-  const navigation = useNavigationContainerRef<Tabs>();
+  const navigation = useNavigationContainerRef<Screens>();
   const onReady = useNotifications(navigation);
+  const { bottom } = useInsets();
   const colors = useColors();
   const theme: Theme = {
     dark: colors === DARK,
@@ -90,15 +105,37 @@ export default function AppNavigator() {
 
   return (
     <NoticeProvider>
-      <NavigationContainer ref={navigation} theme={theme} onReady={onReady}>
-        <Tab.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
-          <Tab.Screen name="Today" component={TodayTab} />
-          <Tab.Screen name="Clients" component={ClientsTab} />
-          <Tab.Screen name="Policies" component={PoliciesTab} />
-          <Tab.Screen name="Payments" component={PaymentsTab} />
-          <Tab.Screen name="Messages" component={MessagesTab} />
-        </Tab.Navigator>
-      </NavigationContainer>
+      {/* Nothing may lie below the phone's own bar at the bottom. */}
+      <View style={[styles.app, { backgroundColor: colors.ground, paddingBottom: bottom }]}>
+        <NavigationContainer ref={navigation} theme={theme} onReady={onReady}>
+          {/* Records, forms and messages cover the four parts, so that going back returns there. */}
+          <Stack.Navigator
+            screenOptions={{
+              // Records push the page aside, as pages in a book do.
+              animation: prefersReducedMotion() ? "none" : "ios_from_right",
+              contentStyle: { backgroundColor: colors.ground },
+              headerStyle: { backgroundColor: colors.ground },
+              headerTitleStyle: { ...font(FONTS.bold), fontSize: 17 },
+              headerTintColor: colors.text,
+              headerShadowVisible: false,
+            }}
+          >
+            <Stack.Screen name="Home" component={Home} options={{ title: "PolicyDesk", headerShown: false }} />
+            <Stack.Screen name="ClientDetail" component={ClientDetailScreen} options={{ title: "Client" }} />
+            <Stack.Screen name="ClientCreate" component={ClientFormScreen} options={() => form("New client")} />
+            <Stack.Screen name="ClientEdit" component={ClientFormScreen} options={{ title: "Edit client" }} />
+            <Stack.Screen name="PolicyDetail" component={PolicyDetailScreen} options={{ title: "Policy" }} />
+            <Stack.Screen name="PolicyCreate" component={PolicyFormScreen} options={() => form("New policy")} />
+            <Stack.Screen name="PolicyEdit" component={PolicyFormScreen} options={{ title: "Edit policy" }} />
+            <Stack.Screen name="PaymentCreate" component={PaymentFormScreen} options={() => form("New payment")} />
+            <Stack.Screen name="MessageList" component={MessageListScreen} options={{ title: "Messages" }} />
+            <Stack.Screen name="Chat" component={ChatScreen} options={{ title: "Chat" }} />
+            <Stack.Screen name="TemplateCreate" component={TemplateFormScreen} options={() => form("Approved message")} />
+          </Stack.Navigator>
+        </NavigationContainer>
+      </View>
     </NoticeProvider>
   );
 }
+
+const styles = StyleSheet.create({ app: { flex: 1 } });

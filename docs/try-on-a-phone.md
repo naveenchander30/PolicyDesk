@@ -22,7 +22,7 @@ The app needs a connection, and says so when there is none.
 Eight things show only on a real phone. For each one, note "fine", or what you saw, with a screenshot if you can.
 
 1. **Keyboard.** Open "Add client" and tap "Notes", the lowest field. Can you see what you type, and reach the button below it? Do the same with "Days to pay late" in "Add policy", the longest form.
-2. **Back.** Press or swipe Back while the "Add" list is open, while the calendar is open, and while the green "Paid" screen is showing. Each time only that should close. You should never be thrown out of the app.
+2. **Back.** Press or swipe Back after pressing Add on Today, while its choices are open, while the calendar is open, and while the green "Paid" screen is showing. Each time only that should close. You should never be thrown out of the app.
 3. **Edges of the screen.** Look at the clock and battery at the top, and at the bar at the bottom, on Today, on the green "Paid" screen and in Clients. Can you read them, and is nothing hidden behind them? Try it in the phone's light and dark setting.
 4. **Read aloud.** Switch on TalkBack (Settings > Accessibility). Does it read a client's name, amount and "days late"? Can you reach "Undo" after "Mark paid" before it goes away? In Clients, does the menu of a row offer "Edit"?
 5. **Large letters and less movement.** Set the letters to the largest size and switch on "Remove animations". Is every word still there, and does the drawing appear at once?

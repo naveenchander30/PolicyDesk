@@ -1,23 +1,19 @@
-import { memo, useState, type ReactNode } from "react";
+import { memo, useRef, useState, type ReactNode } from "react";
 import { Linking, Pressable, RefreshControl, SectionList, StyleSheet, useWindowDimensions, View } from "react-native";
-import { StatusBar } from "expo-status-bar";
-import { useIsFocused } from "@react-navigation/native";
+import { useScrollToTop } from "@react-navigation/native";
 import { formatDate, formatDay } from "@policydesk/shared/dates";
 import { errorMessage } from "@policydesk/shared/errors";
 import { formatRupees } from "@policydesk/shared/money";
 import { dueInWords } from "@policydesk/shared/rosette";
 import { TEXTS } from "@policydesk/shared/texts";
-import { Brand } from "@/components/brand";
 import { Button } from "@/components/button";
 import { GroupHeading } from "@/components/list-parts";
 import { Loaded, useLoad } from "@/components/load";
 import { Problem } from "@/components/problem";
 import { Rosette } from "@/components/rosette";
-import { Sheet, SheetRow } from "@/components/sheet";
 import { Text } from "@/components/text";
 import { MarkPaidButton, type Marking } from "@/features/payments/payment-row";
 import { usePaymentChanges } from "@/features/payments/use-payment-changes";
-import { useInsets } from "@/lib/insets";
 import { useNotificationState } from "@/features/messages/use-notifications";
 import { signOut } from "@/lib/sign-out";
 import { useAppNavigation } from "@/navigation/routes";
@@ -35,17 +31,18 @@ export default function TodayScreen() {
   const load = useLoad(fetchToday);
   const instalments = useNewInstalments({ isLoading: load.loading, reload: load.reload });
   const marking = usePaymentChanges();
+  const list = useRef<SectionList<TodayRow, Group>>(null);
+  // A press on the open tab leads back to the top.
+  useScrollToTop({ current: { scrollToTop: () => list.current?.getScrollResponder()?.scrollTo({ y: 0 }) } } as never);
   const colors = useColors();
-  const isFocused = useIsFocused();
   const { data } = load;
   const isNew = data?.stats.clients === 0;
   const isComplete = instalments.state === "ready";
 
   return (
     <View style={styles.container}>
-      {/* The band at the top is dark in both themes. */}
-      {isFocused ? <StatusBar style="light" /> : null}
       <SectionList<TodayRow, Group>
+        ref={list}
         sections={data?.groups ?? []}
         keyExtractor={({ payment }) => payment.id}
         stickySectionHeadersEnabled={false}
@@ -133,7 +130,7 @@ function Renewals({ renewals, today, onRetry }: Pick<Today, "renewals" | "today"
       </Text>
       <Button
         title="Renewals"
-        onPress={() => navigation.navigate("Policies", { screen: "PolicyList", params: { status: "ending" }, pop: true })}
+        onPress={() => navigation.navigate("PolicyList", { status: "ending" })}
         isQuiet
       />
     </View>
@@ -146,25 +143,17 @@ type StageProps = {
   isComplete: boolean;
 };
 
-/** The dark band: what is late in one line, and the days around today. */
+/** The dark band goes on below the tabs: what is late in one line, and the days around today. */
 function Stage({ data, isComplete }: StageProps) {
   const colors = useColors();
-  const { top } = useInsets();
-  const [isAdding, setIsAdding] = useState(false);
-
   return (
-    <View style={{ backgroundColor: colors.stage, paddingTop: top + 12 }}>
+    <View style={{ backgroundColor: colors.stage }}>
       {/* Pulling the list down must not show the page above the band. */}
       <View style={[styles.above, { backgroundColor: colors.stage }]} />
-      <View style={[styles.column, styles.brand]}>
-        <Brand />
-        <Button title="Add" on="stage" onPress={() => setIsAdding(true)} />
-      </View>
       <View style={styles.column}>
         <Headline data={data} isComplete={isComplete} />
       </View>
       {data ? <RibbonChart {...data.ribbon} today={data.today} /> : <View style={styles.noRibbon} />}
-      {isAdding ? <AddSheet onClose={() => setIsAdding(false)} /> : null}
     </View>
   );
 }
@@ -230,22 +219,6 @@ function BigLine({ text, quiet = "", isLate = false }: { text: string; quiet?: s
         </Text>
       ) : null}
     </Text>
-  );
-}
-
-function AddSheet({ onClose }: { onClose: () => void }) {
-  const navigation = useAppNavigation<"TodayHome">();
-  const open = (screen: "ClientCreate" | "PolicyCreate" | "PaymentCreate") => () => {
-    onClose();
-    navigation.navigate(screen);
-  };
-
-  return (
-    <Sheet title="What do you want to add?" onClose={onClose}>
-      <SheetRow title="Record payment" detail="due, or already paid" onPress={open("PaymentCreate")} />
-      <SheetRow title="Add policy" detail="for a client you have" onPress={open("PolicyCreate")} />
-      <SheetRow title="Add client" detail="a name and a phone number" onPress={open("ClientCreate")} />
-    </Sheet>
   );
 }
 
@@ -336,7 +309,7 @@ function More({ group }: { group: Group }) {
       <Text color="dim">{`The first ${group.data.length} of ${group.count.toLocaleString("en-IN")}.`}</Text>
       <Button
         title={view === "overdue" ? "All late payments" : "All unpaid payments"}
-        onPress={() => navigation.navigate("Payments", { screen: "PaymentList", params: { view }, pop: true })}
+        onPress={() => navigation.navigate("PaymentList", { view })}
         isQuiet
       />
     </View>
@@ -374,7 +347,7 @@ function Footer() {
       <View style={styles.actions}>
         <Button
           title="View policies"
-          onPress={() => navigation.navigate("Policies", { screen: "PolicyList", pop: true })}
+          onPress={() => navigation.navigate("PolicyList")}
           isQuiet
         />
         <Button title="Sign out" onPress={handleSignOut} isBusy={signingOut} isQuiet />
@@ -389,7 +362,6 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 88 },
   column: { ...COLUMN, paddingHorizontal: EDGE },
   above: { position: "absolute", left: 0, right: 0, top: -1000, height: 1000 },
-  brand: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   big: { fontFamily: FONTS.heavy, marginTop: 14 },
   quiet: { fontFamily: FONTS.quiet },
   sub: { marginTop: 8, marginBottom: 8, fontSize: 17, lineHeight: 25 },

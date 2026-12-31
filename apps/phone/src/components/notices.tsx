@@ -1,6 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
 import { useInsets } from "@/lib/insets";
-import { TAB_BAR_HEIGHT } from "@/theme";
 import { reloadOpenScreens } from "./load";
 import { NoticeBar } from "./notice-bar";
 
@@ -53,7 +52,7 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
           retry={notice.retry}
           isCovered={Boolean(notice.cover)}
           onClose={close}
-          bottom={TAB_BAR_HEIGHT + bottom}
+          bottom={bottom}
         />
       ) : null}
       {notice?.cover?.(uncover)}

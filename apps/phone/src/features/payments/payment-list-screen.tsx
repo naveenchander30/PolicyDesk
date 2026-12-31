@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, View } from "react-native";
-import { Choices, Empty, ListHeader } from "@/components/list-parts";
+import { useScrollToTop } from "@react-navigation/native";
+import { Choices, Empty } from "@/components/list-parts";
 import { Loaded, useLoad } from "@/components/load";
 import { Loading } from "@/components/loading";
 import { Problem } from "@/components/problem";
@@ -80,7 +81,8 @@ export default function PaymentListScreen() {
   }, [canLoadMore, first, data, view]);
 
   const marking = usePaymentChanges();
-  const record = { title: "Record payment", onPress: () => navigation.navigate("PaymentCreate") };
+  const list = useRef<FlatList<PaymentWithPolicy>>(null);
+  useScrollToTop(list);
 
   function show(newView: PaymentView) {
     wanted.current = ROWS_AT_ONCE;
@@ -91,11 +93,11 @@ export default function PaymentListScreen() {
 
   return (
     <View style={styles.container}>
-      <ListHeader title="Payments" action={record} />
       <Choices choices={VIEWS} value={view} onChange={show} />
       <Loaded load={{ ...load, data }}>
         {({ payments, mayHaveMore }) => (
           <FlatList
+            ref={list}
             data={payments}
             keyExtractor={(payment) => payment.id}
             contentContainerStyle={styles.list}
@@ -111,7 +113,7 @@ export default function PaymentListScreen() {
                 </View>
               ) : mayHaveMore ? <Loading /> : null
             }
-            ListEmptyComponent={<Empty text={EMPTY_TEXT[view]} action={record} />}
+            ListEmptyComponent={<Empty text={EMPTY_TEXT[view]} />}
             renderItem={({ item }) => <Row payment={item} marking={marking} />}
           />
         )}

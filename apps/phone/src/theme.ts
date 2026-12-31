@@ -21,6 +21,3 @@ export const EDGE = 20;
 
 /** On a tablet or in a wide browser window the content stays as wide as on a large phone. */
 export const COLUMN = { width: "100%", maxWidth: 640, alignSelf: "center" } as const;
-
-/** Without the space that the phone keeps free at the bottom. */
-export const TAB_BAR_HEIGHT = 55.5;

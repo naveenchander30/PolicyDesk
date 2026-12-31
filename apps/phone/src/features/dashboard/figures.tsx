@@ -13,17 +13,17 @@ export function Figures({ stats }: { stats: Today["stats"] }) {
 
   // `pop` returns to the list if a record or a form is open on top of it in that tab.
   const payments = (view: "overdue" | "unpaid" | "paid") => () =>
-    navigation.navigate("Payments", { screen: "PaymentList", params: { view }, pop: true });
+    navigation.navigate("PaymentList", { view });
 
   const figures = [
     { label: "Overdue payments", value: stats.overdue, open: payments("overdue") },
     { label: "Pending payments", value: stats.pending, open: payments("unpaid") },
     { label: "Paid this month", value: stats.paidThisMonth, open: payments("paid") },
-    { label: "Clients", value: stats.clients, open: () => navigation.navigate("Clients", { screen: "ClientList", pop: true }) },
+    { label: "Clients", value: stats.clients, open: () => navigation.navigate("ClientList") },
     {
       label: "Active policies",
       value: stats.activePolicies,
-      open: () => navigation.navigate("Policies", { screen: "PolicyList", params: { status: "active" }, pop: true }),
+      open: () => navigation.navigate("PolicyList", { status: "active" }),
     },
   ];
 

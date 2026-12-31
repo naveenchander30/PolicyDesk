@@ -1,7 +1,6 @@
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { StyleSheet, View } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { ServerGate } from "@/components/server-gate";
 import { FONTS, useColors } from "@/theme";
@@ -20,15 +19,13 @@ export default function App() {
   });
 
   return (
-    <GestureHandlerRootView style={styles.root}>
-      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <View style={[styles.root, { backgroundColor: colors.ground }]}>
-          {/* Without its fonts the app is less pretty, but works. */}
-          {hasFonts || fontProblem ? <ServerGate /> : null}
-        </View>
-        <StatusBar style="auto" />
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <View style={[styles.root, { backgroundColor: colors.ground }]}>
+        {/* Without its fonts the app is less pretty, but works. */}
+        {hasFonts || fontProblem ? <ServerGate /> : null}
+      </View>
+      <StatusBar style="auto" />
+    </SafeAreaProvider>
   );
 }
 
