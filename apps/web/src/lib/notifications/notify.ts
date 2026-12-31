@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { contactName, previewText } from "@/lib/messages/message-rules";
 import { serverKey } from "@/lib/whatsapp/secrets";
+import { firebaseKey, isPhoneAddress, sendToPhone } from "./android";
 import { isPushAddress, isWebKeys, sendToBrowser } from "./web-push";
 
 export type Device = { id: string; kind: string; address: string; keys: unknown };
@@ -11,6 +12,8 @@ export type Notice = {
   url: string;
   /** A newer notice with the same tag takes the place of the older one. */
   tag: string;
+  /** What to say instead where Google could read it on the way. */
+  discreet?: { title: string; body: string };
 };
 
 type NewMessage = {
@@ -21,15 +24,23 @@ type NewMessage = {
 /** Belongs to the server and not to one WhatsApp connection: payments are due without WhatsApp too. */
 export const deviceKey = () => serverKey("notifications");
 
+/** Hands a notice to the service of the device. Null when it cannot be sent to such a device at all. */
+function handOver({ kind, address, keys }: Device, { discreet, ...notice }: Notice): Promise<Response> | null {
+  if (kind === "web") return isPushAddress(address) && isWebKeys(keys) ? sendToBrowser(address, keys, JSON.stringify(notice)) : null;
+  const key = firebaseKey();
+  return key && isPhoneAddress(address) ? sendToPhone(key, address, { ...notice, ...discreet }) : null;
+}
+
 /** Whether the notice was taken. Null when the device is gone for good. */
-export async function sendNotice({ kind, address, keys }: Device, notice: Notice): Promise<boolean | null> {
-  if (kind !== "web" || !isPushAddress(address) || !isWebKeys(keys)) return false;
+export async function sendNotice(device: Device, notice: Notice): Promise<boolean | null> {
   try {
-    const { ok, status } = await sendToBrowser(address, keys, JSON.stringify(notice));
-    if (status === 404 || status === 410) return null;
-    if (!ok) console.error("A notification was not taken:", status);
-    return ok;
-  } catch {
+    const response = await handOver(device, notice);
+    if (!response) return false;
+    if (response.status === 404 || response.status === 410) return null;
+    if (!response.ok) console.error("A notification was not taken:", response.status);
+    return response.ok;
+  } catch (error) {
+    if (device.kind === "android") console.error("A notification did not reach Google:", (error as Error).message);
     return false;
   }
 }
@@ -59,7 +70,8 @@ export async function tellAboutMessages(supabase: SupabaseClient, webhookId: str
       title: contactName(message),
       body: previewText(message.kind, message.body),
       url: `/messages/${message.conversation}`,
-      tag: message.conversation
+      tag: message.conversation,
+      discreet: { title: "New WhatsApp message", body: "Open PolicyDesk to read it." }
     })));
   } catch (error) {
     console.error("Nobody was told about a new message:", (error as { code?: string }).code ?? "");

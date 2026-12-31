@@ -2,8 +2,8 @@
 
 // The routes and a real Postgres. Only the push service is made up: it reads what the browser would decrypt.
 
-import { createDecipheriv, createECDH, hkdfSync, randomBytes } from "node:crypto";
-import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createDecipheriv, createECDH, generateKeyPairSync, hkdfSync, randomBytes } from "node:crypto";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as connect } from "@/app/api/settings/whatsapp/route";
 import { DELETE as turnOff, POST as turnOn } from "@/app/api/settings/notifications/route";
 import { createVisitorSupabaseClient } from "@/lib/supabase/visitor";
@@ -13,6 +13,7 @@ import { isDaytime } from "./morning";
 import { tellAboutPayments } from "./notify";
 
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => app.session }));
+vi.mock("@/lib/supabase/token", async (original) => ({ ...(await original<object>()), createTokenSupabaseClient: () => app.session }));
 const app = await startChatApp();
 afterAll(() => app.db.close());
 
@@ -107,6 +108,62 @@ it("tells about payments once a day", async () => {
   await tellAboutPayments(createVisitorSupabaseClient());
   await tellAboutPayments(createVisitorSupabaseClient());
   expect(shown.slice(1)).toEqual([{ title: "1 payment due today", body: "1 payment late. Open Today to see them.", url: "/today", tag: "payments" }]);
+});
+
+describe("the Android app", () => {
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
+  const phone = { kind: "android", endpoint: `phone:${"a".repeat(140)}` };
+  /** The phone sends its token and no cookies, and it is no page of this site. */
+  const fromPhone = (method: string, body: object) =>
+    new Request(`${APP}/api/settings/notifications`, { method, headers: { Authorization: "Bearer a" }, body: JSON.stringify(body) });
+
+  beforeEach(() => {
+    vi.stubEnv("POLICYDESK_FIREBASE_KEY", Buffer.from(JSON.stringify({ project_id: "my-project", client_email: "server@example.test", private_key: privateKey })).toString("base64"));
+    app.push = async (request) => {
+      if (request.url === "https://oauth2.googleapis.com/token") return Response.json({ access_token: "google-token", expires_in: 3600 });
+      expect(request.url).toBe("https://fcm.googleapis.com/v1/projects/my-project/messages:send");
+      expect(request.headers.get("Authorization")).toBe("Bearer google-token");
+      const { message } = await request.json();
+      expect(message.token).toBe(phone.endpoint);
+      shown.push({ ...message.notification, ...message.data, tag: message.android.notification.tag });
+      return answers();
+    };
+  });
+
+  it("hears that there is a message, but Google learns neither the client nor the text", async () => {
+    expect((await turnOn(fromPhone("POST", phone))).status).toBe(200);
+    await write("Did you get my payment?");
+    const [{ id }] = await app.asA("select id from conversations");
+    expect(shown).toEqual([
+      { title: "Notifications are on", body: "You will hear about new messages, and each morning about payments.", url: "/today", tag: "welcome" },
+      { title: "New WhatsApp message", body: "Open PolicyDesk to read it.", url: `/messages/${id}`, tag: id }
+    ]);
+  });
+
+  it("is welcomed once, though it comes back at every start", async () => {
+    await turnOn(fromPhone("POST", phone));
+    expect((await turnOn(fromPhone("POST", phone))).status).toBe(200);
+    expect(shown).toHaveLength(1);
+    expect(await devices()).toHaveLength(1);
+  });
+
+  it("is forgotten when it signs out, or when the app is gone", async () => {
+    await turnOn(fromPhone("POST", phone));
+    expect((await turnOff(fromPhone("DELETE", { endpoint: phone.endpoint }))).status).toBe(204);
+    expect(await devices()).toEqual([]);
+
+    await turnOn(fromPhone("POST", phone));
+    answers = () => new Response(null, { status: 404 });
+    await write("Hello");
+    expect(await devices()).toEqual([]);
+  });
+
+  it.each(["", "not a key"])("is refused when the server's key is %j", async (key) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("POLICYDESK_FIREBASE_KEY", key);
+    expect((await turnOn(fromPhone("POST", phone))).status).toBe(422);
+    expect(await devices()).toEqual([]);
+  });
 });
 
 it.each([["2026-12-31T03:29:00Z", false], ["2026-12-31T03:30:00Z", true], ["2026-12-31T14:29:00Z", true], ["2026-12-31T14:30:00Z", false]])(

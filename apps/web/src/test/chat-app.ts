@@ -35,7 +35,7 @@ export async function startChatApp() {
     asked: [] as string[],
     /** While set, these answer instead of the real thing. */
     whatsApp: null as Send | null,
-    /** The push service of the browsers. */
+    /** The push services of browsers and phones. */
     push: null as Send | null,
     database: null as ((request: Request) => Response | undefined) | null,
     session: null as unknown as SupabaseClient,
@@ -75,7 +75,7 @@ export async function startChatApp() {
       app.asked.push(`${request.method} ${new URL(request.url).pathname}`);
       return (app.whatsApp ?? app.standIn.handle)(request);
     }
-    if (app.push && request.url.startsWith("https://fcm.googleapis.com/")) return app.push(request);
+    if (app.push && /^https:\/\/(fcm|oauth2)\.googleapis\.com\//.test(request.url)) return app.push(request);
     if (!request.url.startsWith(DATABASE)) throw new Error(`Unexpected request to ${request.url}`);
 
     const broken = app.database?.(request);
