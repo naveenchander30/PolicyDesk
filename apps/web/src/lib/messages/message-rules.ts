@@ -62,9 +62,15 @@ const STATUS_TEXT: Record<MessageStatus, string> = {
   read: "Read"
 };
 
-export function statusText({ status, sent_at }: { status: MessageStatus; sent_at: string }, now: Date = new Date()): string {
-  const isStuck = status === "pending" && now.getTime() - Date.parse(sent_at) > PENDING_FOR_MS;
-  return STATUS_TEXT[isStuck ? "unsure" : status];
+type StatusFacts = { status: MessageStatus; sent_at: string };
+
+/** Whether nobody knows if this message went out. */
+export function isStuck({ status, sent_at }: StatusFacts, now: Date = new Date()): boolean {
+  return status === "pending" && now.getTime() - Date.parse(sent_at) > PENDING_FOR_MS;
+}
+
+export function statusText(message: StatusFacts, now: Date = new Date()): string {
+  return STATUS_TEXT[isStuck(message, now) ? "unsure" : message.status];
 }
 
 // Words around a request that do not change it: "Please stop, sir. Thank you".

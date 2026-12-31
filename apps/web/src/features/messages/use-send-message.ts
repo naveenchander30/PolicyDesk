@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { startTransition, useRef, useState, useTransition } from "react";
 import { askServer, NoAnswer } from "@/lib/api";
 import type { ReplyAnswer } from "@/lib/messages/reply";
 
@@ -17,22 +17,30 @@ export function useSendMessage(conversationId: string) {
   const [error, setError] = useState<string | null>(null);
   const waiting = useRef<{ id: string; content: string } | null>(null);
 
-  function send(content: Content, onSent: () => void) {
+  /** Gives the id of the message. */
+  function send(content: Content, onSent: () => void, onNotSent?: () => void): string {
+    const key = JSON.stringify(content);
+    if (waiting.current?.content !== key) waiting.current = { id: crypto.randomUUID(), content: key };
+    const { id } = waiting.current;
+
     startSending(async () => {
       setError(null);
-      const key = JSON.stringify(content);
-      if (waiting.current?.content !== key) waiting.current = { id: crypto.randomUUID(), content: key };
 
       try {
         const answer = await askServer<Exclude<ReplyAnswer, { refused: string }>>("/api/messages/send", "POST", {
-          id: waiting.current.id,
+          id,
           conversationId,
           ...content
         });
         waiting.current = null;
-        if (answer.status === "failed") setError(answer.problem ?? "Not sent.");
-        else onSent();
+        if (answer.status === "failed") {
+          setError(answer.problem ?? "Not sent.");
+          onNotSent?.();
+        } else {
+          onSent();
+        }
       } catch (error) {
+        onNotSent?.();
         if (error instanceof NoAnswer) {
           setError(`${error.message} The message may have been sent. Press Send again: it goes out only once.`);
         } else {
@@ -40,8 +48,10 @@ export function useSendMessage(conversationId: string) {
           setError((error as Error).message);
         }
       }
-      router.refresh();
+      // Still sending until the chat shows the message.
+      startTransition(() => router.refresh());
     });
+    return id;
   }
 
   return { send, isSending, error };

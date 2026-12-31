@@ -40,7 +40,9 @@ export function ConversationList({ conversations, total, filter, currentId }: Co
       <form className="conversation-search" role="search" action={here}>
         <input type="search" name="q" defaultValue={filter.search} placeholder="Name or number" aria-label="Search conversations" />
         {filter.needsReply && <input type="hidden" name="filter" value="needs-reply" />}
-        <button type="submit" className="button-secondary">Search</button>
+        <button type="submit" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13zM15.3 15.3L21 21" /></svg>
+        </button>
       </form>
 
       <div className="view-tabs">

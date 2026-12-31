@@ -21,6 +21,19 @@ export function ChatEffects({ conversationId, unread, newestId }: { conversation
     if (box) box.scrollTop = box.scrollHeight;
   }, [newestId]);
 
+  useEffect(() => {
+    const box = end.current?.parentElement;
+    if (!box) return;
+    // A longer text makes the field below grow. Whoever is at the end stays there.
+    let height = box.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (box.scrollHeight - box.scrollTop - height < 40) box.scrollTop = box.scrollHeight;
+      height = box.clientHeight;
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
   return <div ref={end} />;
 }
 

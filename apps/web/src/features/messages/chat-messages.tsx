@@ -1,8 +1,9 @@
 "use client";
 
 import { fileTypeOf } from "@/lib/messages/file-types";
-import { dayLabel, statusText, timeInIndia } from "@/lib/messages/message-rules";
+import { dayLabel, isStuck, statusText, timeInIndia } from "@/lib/messages/message-rules";
 import type { Message } from "./message.types";
+import { Ticks } from "./ticks";
 import { useMessageStates } from "./use-message-states";
 
 /** The messages of one conversation, with a line for each new day in India. */
@@ -15,8 +16,9 @@ export function ChatMessages({ conversationId, messages: loaded }: { conversatio
       {messages.map((message, i) => {
         const day = dayLabel(message.sent_at);
         const isNewDay = i === 0 || day !== dayLabel(messages[i - 1].sent_at);
+        const isFirst = isNewDay || message.direction !== messages[i - 1].direction;
         return (
-          <li key={message.id} className={`message message-${message.direction}`}>
+          <li key={message.id} className={`message message-${message.direction}${isFirst ? " is-first" : ""}`}>
             {isNewDay && <p className="day-separator"><i>{day}</i></p>}
             <div className="bubble">
               <span className="visually-hidden">{message.direction === "out" ? "You:" : "Client:"}</span>
@@ -24,7 +26,7 @@ export function ChatMessages({ conversationId, messages: loaded }: { conversatio
               {message.body && <p>{message.body}</p>}
               <p className="message-facts">
                 <time dateTime={message.sent_at}>{timeInIndia(message.sent_at)}</time>
-                {message.direction === "out" && <> · {statusText(message)}</>}
+                {message.direction === "out" && <Ticks status={isStuck(message) ? "unsure" : message.status} text={statusText(message)} />}
               </p>
               {message.direction === "out" && message.problem && <p className="field-error">{message.problem}</p>}
             </div>
