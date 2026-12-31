@@ -10,8 +10,8 @@ PolicyDesk shows independent insurance agents in India who owes a premium, what 
 <a href="https://github.com/naveenchander30/PolicyDesk/releases/latest"><kbd>&nbsp;<br>&nbsp; Get the Android app &nbsp;<br>&nbsp;</kbd></a>
 
 <p>
-  <a href="docs/video/policydesk.mp4"><img src="docs/video/policydesk.webp" width="100%" alt="The PolicyDesk video: a late premium is found, marked as paid, and a client is reminded on WhatsApp"></a>
-  <br><a href="docs/video/policydesk.mp4">Watch it with sound</a> (22 seconds). Every client in the video and the pictures is invented.
+  <a href="docs/video/policydesk.mp4"><img src="docs/video/policydesk.webp" width="100%" alt="The PolicyDesk video: a late premium is found, marked as paid, and five clients are reminded on WhatsApp with one click"></a>
+  <br><a href="docs/video/policydesk.mp4">Watch it with sound</a> (26 seconds). Every client in the video and the pictures is invented.
 </p>
 
 ## What it does
@@ -38,13 +38,19 @@ The payments of a policy are created from the premium and how often it is paid. 
 |---|---|
 | ![The list of payments](docs/images/payments.png) | ![A list of what is due, by day](docs/images/due.png) |
 
-### Remind clients on WhatsApp
+### Remind everyone at once
 
-"Message on WhatsApp" opens your own WhatsApp with the text ready, and needs no setup. With a [WhatsApp Business number from Meta](docs/meta-account.md) you also chat inside PolicyDesk and remind many clients at once, after you have seen who gets what.
+PolicyDesk finds every client whose payment is late or due in the next 7 days, and shows you who gets what. One click sends each of them their own WhatsApp message, with their policy, the amount and the date. A long list goes out 25 at a time.
 
-| Reminders | A chat |
+![Bulk reminders: five clients are ready, with one button that sends all five](docs/images/reminders.png)
+
+Nobody is asked too often: clients you reminded in the last 3 days are left out, and so are those who have not agreed to messages. You see whether each message was delivered and read, and the answers arrive in the same place.
+
+| Everyone got their own reminder | A client answers |
 |---|---|
-| ![Reminders to several clients, before they are sent](docs/images/reminders.png) | ![A chat, with the open payments beside it](docs/images/chat.png) |
+| ![The conversations after sending, with one reminder open and marked as read](docs/images/reminded.png) | ![A chat, with the open payments beside it](docs/images/chat.png) |
+
+This needs a [WhatsApp Business number from Meta](docs/meta-account.md), and Meta charges for each reminder. Without one, "Message on WhatsApp" opens your own WhatsApp with the text ready, one client at a time and free.
 
 ### Bring your own Excel file, and decide who gets in
 
