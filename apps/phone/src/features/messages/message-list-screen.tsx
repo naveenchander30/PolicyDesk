@@ -1,13 +1,14 @@
 import { memo, useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { contactName, dayLabel, isToday, timeInIndia } from "@policydesk/shared/chat";
-import { Choices, Empty, ListHeader } from "@/components/list-parts";
+import { Choices, Empty } from "@/components/list-parts";
 import { Loaded, useLoad } from "@/components/load";
 import { SearchField } from "@/components/search-field";
 import { Text } from "@/components/text";
 import { useAppNavigation } from "@/navigation/routes";
 import { COLUMN, EDGE, useColors } from "@/theme";
 import { type ConversationView, fetchConversations, hasConnection } from "./message.queries";
+import { Initials } from "./initials";
 import type { Conversation } from "./message.types";
 import { usePulse } from "./use-pulse";
 
@@ -47,7 +48,6 @@ export default function MessageListScreen() {
 
   return (
     <View style={styles.container}>
-      <ListHeader title="Messages" />
       <SearchField label="Search messages" placeholder="Name or number" value={search} onChange={setSearch} />
       <Choices choices={VIEWS} value={view} onChange={setView} />
       <Loaded load={{ ...load, data }}>
@@ -86,6 +86,7 @@ export default function MessageListScreen() {
 const Row = memo(function Row({ talk }: { talk: Conversation }) {
   const navigation = useAppNavigation<"MessageList">();
   const colors = useColors();
+  const name = contactName(talk);
   const isUnread = talk.unread_count > 0;
   const at = talk.last_message_at!;
 
@@ -95,19 +96,22 @@ const Row = memo(function Row({ talk }: { talk: Conversation }) {
       onPress={() => navigation.navigate("Chat", { id: talk.id })}
       style={({ pressed }) => [styles.row, { borderBottomColor: colors.rule }, pressed && { backgroundColor: colors.panel }]}
     >
-      <View style={styles.line}>
-        <Text variant="name" numberOfLines={1} style={styles.grow}>{contactName(talk)}</Text>
-        <Text variant="quiet" color={isUnread ? "text" : "dim"}>{isToday(at) ? timeInIndia(at) : dayLabel(at)}</Text>
-      </View>
-      <View style={styles.line}>
-        <Text variant={isUnread ? "strong" : "body"} color={isUnread ? "text" : "dim"} numberOfLines={1} style={styles.grow}>
-          {talk.last_message_direction === "out" ? "You: " : ""}{talk.last_message_text || "File"}
-        </Text>
-        {isUnread ? (
-          <View accessible accessibilityLabel={`${talk.unread_count} unread`} style={[styles.count, { backgroundColor: colors.text }]}>
-            <Text variant="small" color="ground" style={styles.number}>{talk.unread_count}</Text>
-          </View>
-        ) : null}
+      <Initials name={name} />
+      <View style={styles.words}>
+        <View style={styles.line}>
+          <Text variant="name" numberOfLines={1} style={styles.grow}>{name}</Text>
+          <Text variant="quiet" color={isUnread ? "text" : "dim"}>{isToday(at) ? timeInIndia(at) : dayLabel(at)}</Text>
+        </View>
+        <View style={styles.line}>
+          <Text variant={isUnread ? "strong" : "body"} color={isUnread ? "text" : "dim"} numberOfLines={1} style={styles.grow}>
+            {talk.last_message_direction === "out" ? "You: " : ""}{talk.last_message_text || "File"}
+          </Text>
+          {isUnread ? (
+            <View accessible accessibilityLabel={`${talk.unread_count} unread`} style={[styles.count, { backgroundColor: colors.text }]}>
+              <Text variant="small" color="ground" style={styles.number}>{talk.unread_count}</Text>
+            </View>
+          ) : null}
+        </View>
       </View>
     </Pressable>
   );
@@ -117,7 +121,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   list: { ...COLUMN, paddingBottom: 24 },
   hint: { textAlign: "center" },
-  row: { minHeight: 74, justifyContent: "center", gap: 2, paddingHorizontal: EDGE, paddingVertical: 12, borderBottomWidth: 1 },
+  row: { flexDirection: "row", alignItems: "center", gap: 13, minHeight: 74, paddingHorizontal: EDGE, paddingVertical: 12, borderBottomWidth: 1 },
+  words: { flex: 1, gap: 2 },
   line: { flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1 },
   count: { minWidth: 24, paddingHorizontal: 6, paddingVertical: 2, alignItems: "center" },

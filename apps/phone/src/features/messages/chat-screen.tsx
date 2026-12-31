@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "reac
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { contactName, dayLabel, freeTextUntil } from "@policydesk/shared/chat";
+import { spacedNumber } from "@policydesk/shared/phone";
 import { Button } from "@/components/button";
 import { KeyboardSpace } from "@/components/keyboard-space";
 import { Loaded, useLoad } from "@/components/load";
@@ -11,6 +12,8 @@ import { setOpenChat } from "@/lib/notifications";
 import { useAppNavigation, useAppRoute } from "@/navigation/routes";
 import { COLUMN, EDGE, useColors } from "@/theme";
 import { Composer } from "./composer";
+import { ContactSheet } from "./contact-sheet";
+import { Initials } from "./initials";
 import { MessageBubble } from "./message-bubble";
 import { fetchChat, markRead } from "./message.queries";
 import type { Conversation, Message } from "./message.types";
@@ -43,20 +46,32 @@ export default function ChatScreen() {
     if (unread) markRead(id).catch(() => {});
   }, [id, unread]);
 
+  const [isAsking, setIsAsking] = useState(false);
   const name = talk && contactName(talk);
-  const clientId = talk?.client_id;
+  // The name of somebody without one is the number already.
+  const number = talk?.contact_phone && talk.contact_phone !== name ? spacedNumber(talk.contact_phone) : null;
   useLayoutEffect(() => {
     navigation.setOptions({
       title: name ?? "Chat",
-      headerRight: clientId
+      headerTitle: name
         ? () => (
-            <Pressable accessibilityRole="button" onPress={() => navigation.navigate("ClientDetail", { id: clientId })} style={styles.client}>
-              <Text variant="strong" style={styles.link}>Client</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${name}${number ? `, ${number}` : ""}`}
+              accessibilityHint="Shows more about this contact"
+              onPress={() => setIsAsking(true)}
+              style={({ pressed }) => [styles.who, pressed && styles.pressed]}
+            >
+              <Initials name={name} size={38} />
+              <View style={styles.words}>
+                <Text variant="name" numberOfLines={1} maxFontSizeMultiplier={1.2}>{name}</Text>
+                {number ? <Text variant="small" color="dim" numberOfLines={1} maxFontSizeMultiplier={1.2}>{number}</Text> : null}
+              </View>
             </Pressable>
           )
         : undefined,
     });
-  }, [navigation, name, clientId]);
+  }, [navigation, name, number]);
 
   const loaded = load.data?.messages;
   const messages = useMemo(() => {
@@ -102,6 +117,7 @@ export default function ChatScreen() {
           </>
         )}
       </Loaded>
+      {isAsking && talk ? <ContactSheet talk={talk} onClose={() => setIsAsking(false)} /> : null}
     </KeyboardSpace>
   );
 }
@@ -141,8 +157,9 @@ function Writing({ talk, connectedNumber, onSending, onSent }: WritingProps) {
 }
 
 const styles = StyleSheet.create({
-  client: { minHeight: 44, justifyContent: "center", paddingLeft: 12 },
-  link: { textDecorationLine: "underline" },
+  who: { flexDirection: "row", alignItems: "center", gap: 11, minHeight: 48, maxWidth: 280 },
+  words: { flexShrink: 1 },
+  pressed: { opacity: 0.6 },
   chat: { flex: 1 },
   content: { ...COLUMN, paddingHorizontal: EDGE, paddingVertical: 12 },
   note: { ...COLUMN, gap: 12, paddingHorizontal: EDGE, paddingVertical: 14, borderTopWidth: 1.5 },

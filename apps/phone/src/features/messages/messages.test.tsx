@@ -48,13 +48,13 @@ describe("messages", () => {
 
   async function openChat() {
     await openApp();
-    await openTab("Messages");
+    await press(/^Messages/);
     await press(/Asha Rao/);
   }
 
   it("shows the conversations, and marks one as read when it is opened", async () => {
     await openApp();
-    await openTab("Messages");
+    await press(/^Messages/);
     expect(screen.getByText("Asha Rao")).toBeTruthy();
     expect(screen.getByLabelText("1 unread")).toBeTruthy();
 
@@ -62,6 +62,16 @@ describe("messages", () => {
     expect(screen.getAllByText("Did you get it?").length).toBeGreaterThan(0);
     expect(screen.getAllByText("1:10 am").length).toBeGreaterThan(0);
     expect(tables.conversations[0].unread_count).toBe(0);
+  });
+
+  it("shows who writes, with everything that WhatsApp says about them", async () => {
+    await openChat();
+    await press("Asha Rao, +91 98765 43210");
+    expect(screen.getByText(/asha k/)).toBeTruthy();
+    expect(screen.getByText(/Last wrote/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Call" })).toBeTruthy();
+    await press("Open client");
+    expect(screen.getByText("Phone: 98765 43210")).toBeTruthy();
   });
 
   it("sends a message through the web app, as the agent who is signed in", async () => {
@@ -152,7 +162,7 @@ describe("messages", () => {
     tables.channel_connections = [];
     tables.conversation_overview = [];
     await openApp();
-    await openTab("Messages");
+    await press(/^Messages/);
     expect(screen.getByText("No WhatsApp Business number is connected")).toBeTruthy();
   });
 
