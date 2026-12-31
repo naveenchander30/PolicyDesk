@@ -3,77 +3,39 @@
   <img src="brand/logo-light.svg" alt="PolicyDesk" height="72">
 </picture>
 
-PolicyDesk shows independent insurance agents in India who owes a premium, what is late, and who to remind.
+The desk of an insurance agent in India: every client, policy and premium in one place, and reminders on WhatsApp.
 
 <a href="#try-it"><kbd>&nbsp;<br>&nbsp; Try it &nbsp;<br>&nbsp;</kbd></a> &nbsp;
 <a href="#set-it-up"><kbd>&nbsp;<br>&nbsp; Set it up &nbsp;<br>&nbsp;</kbd></a> &nbsp;
 <a href="https://github.com/naveenchander30/PolicyDesk/releases/latest"><kbd>&nbsp;<br>&nbsp; Get the Android app &nbsp;<br>&nbsp;</kbd></a>
 
-<p>
-  <a href="docs/video/policydesk.mp4"><img src="docs/video/policydesk.webp" width="100%" alt="The PolicyDesk video: a late premium is found, marked as paid, and five clients are reminded on WhatsApp with one click"></a>
-  <br><a href="docs/video/policydesk.mp4">Watch it with sound</a> (26 seconds). Every client in the video and the pictures is invented.
-</p>
+<a href="docs/video/policydesk.mp4"><img src="docs/video/policydesk.webp" width="100%" alt="The PolicyDesk video: a late premium is found, marked as paid, and five clients are reminded on WhatsApp with one click"></a>
 
 ## What it does
 
-### See what is late
-
-**Today** lists the late premiums with the days left to pay them, and what is due in the next 30 days. One click marks a payment as paid.
+**See who to call first.** Today lists the late premiums, how many days are left to pay them, and what is due in the next 30 days. One click marks a payment as paid.
 
 ![Today: the money that is late, and the days on which more is due](docs/images/today.png)
 
-### Know every client
+**Remind everyone at once.** PolicyDesk finds the clients whose payment is late or due within 7 days and shows you who gets what. One click sends each of them their own WhatsApp message, with their policy, the amount and the date. Anyone you reminded in the last 3 days, or who has not agreed to messages, is left out.
 
-Each client has their policies, payments, documents and family in one place. You find them by name, phone, policy or vehicle number. Every policy is a drawing: one band for each full year paid, and an outer ring that closes when the current premium is paid.
+**Answer in the same place.** Replies arrive next to the client's open payments. You write as you do in WhatsApp, and see when a message was read. Notifications tell you about new messages, and each morning about payments.
 
-| All clients | One client |
+| Reminders | A chat |
 |---|---|
-| ![The list of clients](docs/images/clients.png) | ![A client with a drawing of each policy](docs/images/client.png) |
+| ![Bulk reminders: five clients are ready, with one button that sends all five](docs/images/reminders.png) | ![A chat, with the open payments beside it](docs/images/chat.png) |
 
-### Keep track of payments
+This part needs a [WhatsApp Business number from Meta](docs/meta-account.md), and Meta charges a little for each reminder. Without one, "Message on WhatsApp" opens your own WhatsApp with the text ready, for free.
 
-The payments of a policy are created from the premium and how often it is paid. You can correct each one, and the history shows every change. Due lists for a week or a month can be printed or sent to yourself.
+**Bring the Excel file you already have.** Its columns can have any names. PolicyDesk asks about the ones it does not know and remembers your answer. You see everything before it is saved, and can take an import back.
 
-| Payments | What is due |
-|---|---|
-| ![The list of payments](docs/images/payments.png) | ![A list of what is due, by day](docs/images/due.png) |
+**And the rest of the work:**
 
-### Remind everyone at once
-
-PolicyDesk finds every client whose payment is late or due in the next 7 days, and shows you who gets what. One click sends each of them their own WhatsApp message, with their policy, the amount and the date. A long list goes out 25 at a time.
-
-![Bulk reminders: five clients are ready, with one button that sends all five](docs/images/reminders.png)
-
-Nobody is asked too often: clients you reminded in the last 3 days are left out, and so are those who have not agreed to messages. You see whether each message was delivered and read, and the answers arrive in the same place.
-
-| Everyone got their own reminder | A client answers |
-|---|---|
-| ![The conversations after sending, with one reminder open and marked as read](docs/images/reminded.png) | ![A chat, with the open payments beside it](docs/images/chat.png) |
-
-This needs a [WhatsApp Business number from Meta](docs/meta-account.md), and Meta charges for each reminder. Without one, "Message on WhatsApp" opens your own WhatsApp with the text ready, one client at a time and free.
-
-### Bring your own Excel file, and decide who gets in
-
-Your own file is fine, whatever its columns are called. PolicyDesk finds most of them by itself, asks about the others once, and remembers the answer for your next file. Everything is checked before it is saved, and an import can be taken back. You can export everything at any time.
-
-You choose how people sign in: with a password, with Google, or [with Google only](docs/setup.md#sign-in-with-google). Only the Google accounts that you connected get in.
-
-| An import | Signing in |
-|---|---|
-| ![An import, with the problems found in the file](docs/images/import.png) | ![The page for signing in](docs/images/sign-in.png) |
-
-### Take it with you
-
-The Android app has the same clients, policies and payments, and calls or messages a client with one tap. It needs a connection.
-
-![Three screens of the Android app: Today, a payment that was just marked as paid, and a client](docs/images/phone.png)
-
-### And also
-
+- **Clients** with their policies, documents, family and history. Find them by name, phone, policy or vehicle number.
+- **Payments** are created from the premium and how often it is paid. Due lists can be printed.
 - **Commission** compares what each insurer should pay with what came in.
-- **Documents**: PDF files are kept with their policy.
-- **Families** are kept together, with one person as their contact.
-- **Light and dark**, as your device is set.
+- **Sign in** with a password, with Google, or [with Google only](docs/setup.md#sign-in-with-google). You decide which accounts get in.
+- **An Android app** with the same clients, policies and payments.
 
 [What each app can do](docs/features.md) has the full list.
 
@@ -85,7 +47,7 @@ You need [Node.js](https://nodejs.org) 22.13 or newer. [Download PolicyDesk](htt
 npm run demo
 ```
 
-Your browser opens with invented clients, payments and chats. You need no account, nothing is sent to anybody, and the records are gone when you stop it. The first start takes a minute or two, because it installs what it needs.
+Your browser opens with made-up clients, payments and chats, so you can press every button. You need no account. The first start takes a minute or two.
 
 ## Set it up
 
@@ -122,8 +84,6 @@ You can run `npm run setup` again at any time. It finishes what is missing and d
 | [Getting a WhatsApp Business number from Meta](docs/meta-account.md) | [Design](docs/design.md) |
 | [WhatsApp messages](docs/whatsapp.md) | [Releasing the Android app](docs/release.md) |
 | [Days to pay late](docs/grace-periods.md) | |
-
-Checked against Supabase's own servers for the database, sign-in, files and mail, in a real browser. Still to come: a real WhatsApp Business number and a real Android phone.
 
 ## Licence
 
