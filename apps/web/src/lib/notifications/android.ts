@@ -1,7 +1,8 @@
 import { createPrivateKey, sign } from "node:crypto";
 
 // How a notification reaches the Android app: through Firebase Cloud Messaging, with the key of the Firebase project
-// that the app was built with. Google can read these, so nothing about a client belongs in them.
+// that the app was built with. Unlike those of a
+// browser, these are not encrypted for the phone alone: Google could read them on the way. The privacy page says so.
 
 type ServerKey = { project_id: string; client_email: string; private_key: string };
 

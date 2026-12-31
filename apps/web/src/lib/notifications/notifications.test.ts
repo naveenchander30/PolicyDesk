@@ -130,13 +130,13 @@ describe("the Android app", () => {
     };
   });
 
-  it("hears that there is a message, but Google learns neither the client nor the text", async () => {
+  it("is told who wrote and what", async () => {
     expect((await turnOn(fromPhone("POST", phone))).status).toBe(200);
     await write("Did you get my payment?");
     const [{ id }] = await app.asA("select id from conversations");
     expect(shown).toEqual([
       { title: "Notifications are on", body: "You will hear about new messages, and each morning about payments.", url: "/today", tag: "welcome" },
-      { title: "New WhatsApp message", body: "Open PolicyDesk to read it.", url: `/messages/${id}`, tag: id }
+      { title: "Asha", body: "Did you get my payment?", url: `/messages/${id}`, tag: id }
     ]);
   });
 

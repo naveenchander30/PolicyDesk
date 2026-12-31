@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { contactName, previewText } from "@/lib/messages/message-rules";
+import { senderName, previewText } from "@/lib/messages/message-rules";
 import { serverKey } from "@/lib/whatsapp/secrets";
 import { firebaseKey, isPhoneAddress, sendToPhone } from "./android";
 import { isPushAddress, isWebKeys, sendToBrowser } from "./web-push";
@@ -12,8 +12,6 @@ export type Notice = {
   url: string;
   /** A newer notice with the same tag takes the place of the older one. */
   tag: string;
-  /** What to say instead where Google could read it on the way. */
-  discreet?: { title: string; body: string };
 };
 
 type NewMessage = {
@@ -25,10 +23,10 @@ type NewMessage = {
 export const deviceKey = () => serverKey("notifications");
 
 /** Hands a notice to the service of the device. Null when it cannot be sent to such a device at all. */
-function handOver({ kind, address, keys }: Device, { discreet, ...notice }: Notice): Promise<Response> | null {
+function handOver({ kind, address, keys }: Device, notice: Notice): Promise<Response> | null {
   if (kind === "web") return isPushAddress(address) && isWebKeys(keys) ? sendToBrowser(address, keys, JSON.stringify(notice)) : null;
   const key = firebaseKey();
-  return key && isPhoneAddress(address) ? sendToPhone(key, address, { ...notice, ...discreet }) : null;
+  return key && isPhoneAddress(address) ? sendToPhone(key, address, notice) : null;
 }
 
 /** Whether the notice was taken. Null when the device is gone for good. */
@@ -67,11 +65,10 @@ export async function tellAboutMessages(supabase: SupabaseClient, webhookId: str
     // Several of one client become one notice with the newest text.
     const newest = new Map(messages.map((message) => [message.conversation, message]));
     await tell(supabase, devices, [...newest.values()].map((message) => ({
-      title: contactName(message),
+      title: senderName(message),
       body: previewText(message.kind, message.body),
       url: `/messages/${message.conversation}`,
-      tag: message.conversation,
-      discreet: { title: "New WhatsApp message", body: "Open PolicyDesk to read it." }
+      tag: message.conversation
     })));
   } catch (error) {
     console.error("Nobody was told about a new message:", (error as { code?: string }).code ?? "");
