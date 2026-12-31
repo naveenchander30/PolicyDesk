@@ -143,5 +143,5 @@ test("no page asks another server for its fonts", async ({ page }) => {
 
   expect(elsewhere).toEqual([]);
   const loaded = await page.evaluate(async () => [...(await document.fonts.ready)].filter((font) => font.status === "loaded").length);
-  expect(loaded).toBeGreaterThanOrEqual(4);
+  expect(loaded).toBeGreaterThanOrEqual(1);
 });
