@@ -325,6 +325,13 @@ describe("the ways to sign in", () => {
     expect(api.signIn).toMatchObject({ external_email_enabled: false, external_google_enabled: true });
   });
 
+  it("lead to the address that is known already, also when nobody names it again", async () => {
+    await run([...ACCOUNT, TYPES], { address: "https://desk.example.test" });
+    await run([[/Number/, "2"], ...CLIENT], { withSignIn: true });
+    expect(String(api.signIn.uri_allow_list).split(",")).toEqual(expect.arrayContaining(["https://desk.example.test/api/auth/google/callback", "https://desk.example.test/phone/signed-in"]));
+    expect(api.signIn.site_url).toBe("https://desk.example.test");
+  });
+
   it("count accounts, so one agent with two Google accounts does not lock out another", async () => {
     await start();
     await project.createAccount("ravi@example.test");

@@ -44,10 +44,12 @@ export async function setUp({ terminal, connect, folder, pause = wait, ...option
   const { say } = terminal;
   const isCheck = options.isCheck ?? false;
   const toDo: ToDo = [];
-  const address = options.address === undefined ? null : webAddress(options.address);
 
   say(isCheck ? "PolicyDesk check. Nothing is changed." : "PolicyDesk setup. It finishes what is missing and deletes nothing. You can run it again at any time.");
   const webFile = join(folder, "apps/web/.env.local");
+  // Once it is known, it stays, so that Google also leads there when somebody leaves it out.
+  const known = valueOf(compare(webFile, {}).text, "SITE_URL");
+  const address = options.address !== undefined ? webAddress(options.address) : known?.startsWith("https://") ? webAddress(known) : null;
   const { supabase, projects } = await signIn(terminal, connect, options.token);
   const project = await chooseProject(terminal, supabase, projects, compare(webFile, {}).text, isCheck, pause);
   say(`\nProject: ${project.name} (${project.ref})`);
