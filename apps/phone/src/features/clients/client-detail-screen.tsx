@@ -1,19 +1,23 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Button } from "@/components/button";
 import { Fact } from "@/components/fact";
 import { Empty, GroupHeading } from "@/components/list-parts";
 import { Loaded, useLoad } from "@/components/load";
+import { Problem } from "@/components/problem";
 import { Text } from "@/components/text";
+import { errorMessage } from "@policydesk/shared/errors";
 import { formatDate, formatDay } from "@policydesk/shared/dates";
 import { formatRupees } from "@policydesk/shared/money";
 import { amountOwed, paymentState } from "@policydesk/shared/payment-status";
+import { openConversation } from "@/features/messages/message.queries";
 import { MarkPaidButton, type Marking } from "@/features/payments/payment-row";
 import type { Payment } from "@/features/payments/payment.types";
 import { usePaymentChanges } from "@/features/payments/use-payment-changes";
 import { GraceNote } from "@/features/policies/grace-note";
 import { PolicyDrawing } from "@/features/policies/policy-drawing";
 import { policyLabel } from "@/features/policies/policy-label";
+import { webAddress } from "@/lib/ask-server";
 import { useAppNavigation, useAppRoute } from "@/navigation/routes";
 import { dueInWords } from "@policydesk/shared/rosette";
 import { TEXTS } from "@policydesk/shared/texts";
@@ -69,7 +73,21 @@ function familyInWords(client: ClientWithPolicies): string | null {
 
 function ClientFacts({ client }: { client: ClientWithPolicies }) {
   const navigation = useAppNavigation<"ClientDetail">();
+  const [isOpening, setIsOpening] = useState(false);
+  const [problem, setProblem] = useState("");
   const family = familyInWords(client);
+
+  async function write() {
+    setIsOpening(true);
+    setProblem("");
+    try {
+      navigation.navigate("Chat", { id: await openConversation(client.id) });
+    } catch (error) {
+      setProblem(errorMessage(error));
+    }
+    setIsOpening(false);
+  }
+
   const late = client.policies
     .flatMap(({ payments }) => payments)
     .filter((payment) => paymentState(payment) === "overdue");
@@ -87,7 +105,9 @@ function ClientFacts({ client }: { client: ClientWithPolicies }) {
       <View style={styles.actions}>
         <Button title="Add policy" onPress={() => navigation.navigate("PolicyCreate", { clientId: client.id })} />
         <Button title="Edit" onPress={() => navigation.navigate("ClientEdit", { id: client.id })} isQuiet />
+        {webAddress() ? <Button title="Message" onPress={write} isBusy={isOpening} isQuiet /> : null}
       </View>
+      {problem ? <View style={styles.problem}><Problem message={problem} /></View> : null}
     </View>
   );
 }
@@ -180,6 +200,7 @@ const styles = StyleSheet.create({
   content: { ...COLUMN, padding: EDGE, paddingTop: 6, paddingBottom: 96 },
   facts: { marginTop: 14, gap: 3 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 18 },
+  problem: { marginTop: 14 },
   policy: { marginTop: 34, paddingTop: 16, borderTopWidth: 1.5 },
   pressed: { opacity: 0.6 },
   link: { textDecorationLine: "underline" },

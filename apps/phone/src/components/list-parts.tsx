@@ -8,13 +8,13 @@ import { Text } from "./text";
 
 type Action = { title: string; onPress: () => void };
 
-/** The name of a list and the one thing that can be added to it. */
-export function ListHeader({ title, action }: { title: string; action: Action }) {
+/** The name of a list and the one thing that can be added to it, if there is one. */
+export function ListHeader({ title, action }: { title: string; action?: Action }) {
   const { top } = useInsets();
   return (
     <View style={[styles.header, { paddingTop: top + 18 }]}>
       <Text variant="title" accessibilityRole="header" maxFontSizeMultiplier={1.4}>{title}</Text>
-      <Button {...action} />
+      {action ? <Button {...action} /> : null}
     </View>
   );
 }

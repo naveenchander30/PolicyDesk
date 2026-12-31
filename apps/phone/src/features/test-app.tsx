@@ -11,7 +11,7 @@ type PickerProps = Pick<Parameters<typeof DateTimePickerAndroid.open>[0], "onVal
 let mockPicker: PickerProps;
 
 jest.mock("@/lib/env", () => ({
-  getSupabaseEnv: () => ({ url: "https://project.supabase.co", anonKey: "public-key" }),
+  getSupabaseEnv: () => ({ url: "https://project.supabase.co", anonKey: "public-key", address: "https://desk.example" }),
 }));
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -111,6 +111,7 @@ function meets(row: Row, column: string, condition: string): boolean {
       return meetsPart(row, part);
     });
   }
+  if (condition.startsWith("not.")) return !meets(row, column, condition.slice(4));
   const dot = condition.indexOf(".");
   return OPERATORS[condition.slice(0, dot)](row[column], condition.slice(dot + 1));
 }
@@ -233,7 +234,7 @@ export function useTestApp() {
     jest.useFakeTimers({ now: new Date("2026-12-22T20:00:00Z") });
     globalThis.fetch = fakeServer;
     tables = { clients: [], policies: [], payments: [], insurance_types: [], payment_history: [] };
-    functions = { ensure_instalments: () => 0, open_renewals: () => [] };
+    functions = { ensure_instalments: () => 0, open_renewals: () => [], message_pulse: () => ({ version: "0", unread: 0, chat: null }) };
     sent = [];
     failures = [];
     lost = [];

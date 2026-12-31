@@ -15,9 +15,12 @@ export type Screens = {
   PolicyEdit: { id: string };
   PaymentList: { view?: PaymentView } | undefined;
   PaymentCreate: { policyId: string } | undefined;
+  MessageList: undefined;
+  Chat: { id: string };
+  TemplateCreate: { conversationId: string; clientId: string };
 };
 
-export type Tabs = Record<"Today" | "Clients" | "Policies" | "Payments", NavigatorScreenParams<Screens> | undefined>;
+export type Tabs = Record<"Today" | "Clients" | "Policies" | "Payments" | "Messages", NavigatorScreenParams<Screens> | undefined>;
 
 export function useAppNavigation<Name extends keyof Screens>() {
   return useNavigation<NavigationProp<Screens & Tabs, Name>>();
