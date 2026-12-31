@@ -167,6 +167,18 @@
   font-size: 1.5rem;
 }
 
+.chat-who {
+  min-width: 0;
+}
+
+.chat-who p {
+  overflow: hidden;
+  color: var(--dim);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .chat-head h2 a {
   text-decoration: none;
 }
@@ -835,7 +847,7 @@
 
   .chat-head {
     min-height: 56px;
-    padding: 0 var(--gutter);
+    padding: 7px var(--gutter);
   }
 
   .chat-head h2 {

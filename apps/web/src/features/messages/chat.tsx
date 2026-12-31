@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { spacedNumber } from "@policydesk/shared/phone";
 import { contactName } from "@/lib/messages/message-rules";
 import { ChatEffects, DeleteConversation } from "./chat-effects";
 import { ChatMessages } from "./chat-messages";
@@ -20,13 +21,19 @@ export type ChatProps = {
 
 export function Chat({ talk, messages, total, client, options, composer, backHref, earlierHref }: ChatProps) {
   const name = contactName(talk);
+  // Somebody without a name is called by the number already.
+  const number = talk.contact_phone && talk.contact_phone !== name ? spacedNumber(talk.contact_phone) : null;
+  const whatsAppName = talk.contact_name !== name ? talk.contact_name : null;
 
   return (
     <>
       <section className="chat" aria-labelledby="chat-name">
         <header className="chat-head">
           <Link href={backHref} className="chat-back" aria-label="Back to Messages">&larr;</Link>
-          <h2 id="chat-name">{client ? <Link href={`/clients/${client.id}`}>{name}</Link> : name}</h2>
+          <div className="chat-who">
+            <h2 id="chat-name">{client ? <Link href={`/clients/${client.id}`}>{name}</Link> : name}</h2>
+            {number && <p>{number}{whatsAppName && `, ${whatsAppName} in WhatsApp`}</p>}
+          </div>
           {/* On narrow screens what is beside the chat comes below it. */}
           <a href="#chat-side" className="chat-jump">{client ? "Payments" : "Who is this?"}</a>
         </header>
