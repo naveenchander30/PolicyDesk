@@ -18,6 +18,9 @@ export function whatsAppNumber(typed: string): string | null {
   return complete.test(number) ? number : null;
 }
 
+/** "+91 98765 43210" for "+919876543210", as numbers are written in India. Any other number stays as it is. */
+export const spacedNumber = (number: string) => number.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2");
+
 // What people write between the digits of one number.
 const BETWEEN = String.raw`[\s().\-]*`;
 const INDIAN_MOBILE = new RegExp(String.raw`(?<!\d)(?<!\+\d{1,3}${BETWEEN})(?:\+?91${BETWEEN}|0${BETWEEN})?[6-9](?:${BETWEEN}\d){9}(?!\d)`);

@@ -1,5 +1,6 @@
 // What both apps say about WhatsApp messages. The server checks the rules again before it sends anything.
 
+import { spacedNumber } from "./phone";
 import { dayInIndia, formatDate } from "./dates";
 import { TEXTS } from "./texts";
 
@@ -76,6 +77,20 @@ export function contactName(talk: {
   contact_phone: string | null;
 }): string {
   return talk.client_name ?? talk.contact_name ?? talk.contact_phone ?? texts.unknownContact;
+}
+
+/** Who a notification is about. Somebody who is no client is easier to place with the number. */
+export function senderName(talk: Parameters<typeof contactName>[0]): string {
+  const { client_name, contact_name, contact_phone } = talk;
+  return !client_name && contact_name && contact_phone ? `${contact_name} (${spacedNumber(contact_phone)})` : contactName(talk);
+}
+
+/** "AR" for Asha Rao. A number has no letters, so it gets a sign. */
+export function initialsOf(name: string): string {
+  const words = name.match(/\p{L}[\p{L}\p{M}]*/gu) ?? [];
+  const first = (word: string) => word.match(/^\p{L}\p{M}*/u)![0].toUpperCase();
+  if (words.length === 0) return "#";
+  return words.length === 1 ? first(words[0]!) : first(words[0]!) + first(words.at(-1)!);
 }
 
 /** What a message says in a list, where a file has no text of its own. */
