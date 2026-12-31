@@ -79,6 +79,8 @@ describe("asking for a link", () => {
     const asking = forgot(post({ email }));
     // The library works out a key first, which takes real time.
     while (calls.length === 0) await new Promise(setImmediate);
+    // And its answer has to arrive before the clock moves on, also on a slow computer.
+    for (let turn = 0; turn < 50; turn++) await new Promise(setImmediate);
     await vi.advanceTimersByTimeAsync(30_000);
     const response = await asking;
     const cookies = response.headers.getSetCookie().map((cookie) => cookie.replace(/flow-\w+/, "flow-…").replace(/=[^;]*/, "=…").replace(/Expires=[^;]*;? ?/, ""));
