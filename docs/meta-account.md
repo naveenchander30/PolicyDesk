@@ -58,7 +58,7 @@ In the app dashboard open **App settings > Basic**, press **Show** beside "App s
 
 Until the app is published, no message of a client arrives.
 
-1. Open **App settings > Basic**. As the privacy policy URL enter `https://<your address>/privacy`, and for data deletion instructions `https://<your address>/privacy#your-data`. Save.
+1. Open **App settings > Basic**. Enter `https://<your address>/privacy` twice: as the privacy policy URL and as the data deletion instructions URL. Save.
 2. Publish the app, so that its mode is **Live**.
 
 ## 7. Add a payment method

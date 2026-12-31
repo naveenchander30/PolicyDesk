@@ -43,8 +43,8 @@ export function WhatsAppHelp({ privacyAddress }: { privacyAddress: string }) {
           setup&quot; under Configure Webhooks. Press Verify and save, then subscribe to the field &quot;messages&quot;.
         </li>
         <li>
-          In the app dashboard, under App settings, Basic, enter this as the privacy policy URL: <code>{privacyAddress}</code>. For
-          data deletion instructions enter <code>{`${privacyAddress}#your-data`}</code>. Then publish the app, so that its mode is
+          In the app dashboard, under App settings, Basic, enter this as the privacy policy URL: <code>{privacyAddress}</code>. Enter
+          the same address for data deletion instructions. Then publish the app, so that its mode is
           Live. No message of a client reaches PolicyDesk before that.
         </li>
         <li>
