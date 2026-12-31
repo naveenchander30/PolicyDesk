@@ -22,14 +22,26 @@ export function Sheet({ title, onClose, children }: Props) {
     }).start();
   }, [rise]);
 
+  function leave() {
+    if (prefersReducedMotion()) return onClose();
+    Animated.timing(rise, {
+      toValue: 1,
+      duration: 160,
+      easing: Easing.in(Easing.quad),
+      useNativeDriver: Platform.OS !== "web",
+    }).start(onClose);
+  }
+
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.shade} />
+    <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={leave}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={leave} style={StyleSheet.absoluteFill}>
+        <Animated.View style={[styles.shade, { opacity: Animated.subtract(1, rise) }]} />
+      </Pressable>
       <Animated.View
         style={[
           styles.panel,
           { backgroundColor: colors.ground, borderTopColor: colors.text, paddingBottom: bottom + 12 },
-          { transform: [{ translateY: Animated.multiply(rise, 280) }] },
+          { transform: [{ translateY: Animated.multiply(rise, 420) }] },
         ]}
       >
         <View style={COLUMN}>
@@ -59,7 +71,7 @@ export function SheetRow({ title, detail, onPress }: { title: string; detail: st
 
 const styles = StyleSheet.create({
   shade: { flex: 1, backgroundColor: "rgba(19, 17, 20, 0.55)" },
-  panel: { borderTopWidth: 1.5 },
+  panel: { marginTop: "auto", borderTopWidth: 1.5 },
   title: { paddingHorizontal: EDGE, paddingTop: 20, paddingBottom: 14 },
   row: { minHeight: 64, justifyContent: "center", paddingHorizontal: EDGE, paddingVertical: 11, borderTopWidth: 1 },
 });

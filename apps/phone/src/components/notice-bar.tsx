@@ -1,8 +1,9 @@
-import { useEffect } from "react";
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet } from "react-native";
 import { Button } from "@/components/button";
 import { Icon } from "@/components/icon";
 import { Text } from "@/components/text";
+import { prefersReducedMotion } from "@/lib/motion";
 import { isScreenReaderOn } from "@/lib/screen-reader";
 import { COLUMN, useColors } from "@/theme";
 
@@ -15,13 +16,23 @@ type Props = {
   /** Waits while something covers it, so that Undo can be used for the full time afterwards. */
   isCovered: boolean;
   onClose: () => void;
-  /** The height of the tabs below it. */
+  /** What the phone keeps free below it. */
   bottom: number;
 };
 
-/** Says how it went, above the tabs, with Undo when there is something to undo. */
+/** Says how it went, at the bottom of the screen, with Undo when there is something to undo. */
 export function NoticeBar({ text, undo, retry, isCovered, onClose, bottom }: Props) {
   const colors = useColors();
+  const rise = useRef(new Animated.Value(prefersReducedMotion() ? 0 : 1)).current;
+
+  useEffect(() => {
+    Animated.timing(rise, {
+      toValue: 0,
+      duration: 240,
+      easing: Easing.bezier(0.23, 1, 0.32, 1),
+      useNativeDriver: Platform.OS !== "web",
+    }).start();
+  }, [rise]);
 
   useEffect(() => {
     if (isCovered) return;
@@ -34,14 +45,20 @@ export function NoticeBar({ text, undo, retry, isCovered, onClose, bottom }: Pro
   }, [text, isCovered, onClose]);
 
   return (
-    <View accessibilityLiveRegion="polite" style={[styles.bar, { backgroundColor: colors.text, bottom }]}>
+    <Animated.View
+      accessibilityLiveRegion="polite"
+      style={[
+        styles.bar,
+        { backgroundColor: colors.text, bottom, opacity: Animated.subtract(1, rise), transform: [{ translateY: Animated.multiply(rise, 40) }] },
+      ]}
+    >
       <Text variant="strong" color="ground" style={styles.text}>{text}</Text>
       {undo ? <Button title="Undo" onPress={undo} on="bar" /> : null}
       {retry ? <Button title="Try again" onPress={retry} on="bar" /> : null}
       <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.close}>
         <Icon name="close" size={18} color={colors.ground} />
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }
 
