@@ -35,7 +35,8 @@ const NOTHING = /^(-+|—|–|n\.?\s?\/?a\.?|nil|none|null|#n\/a)$/i;
 export function textOf(cell: Cell | undefined): string {
   if (cell == null) return "";
   if (typeof cell === "object") return "day" in cell ? cell.day : "";
-  if (typeof cell === "number") return Number.isInteger(cell) ? cell.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 0 }) : String(cell);
+  // Only from 1e21 on does a number turn into "1e+21". The long way is slow.
+  if (typeof cell === "number") return Number.isInteger(cell) && Math.abs(cell) >= 1e21 ? cell.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 0 }) : String(cell);
   // An export puts an apostrophe before anything that a spreadsheet would run as a formula.
   const text = cell.replace(/^'(?=[\s']*[=+\-@＝＋－＠])/, "");
   return text
@@ -210,16 +211,20 @@ const PAYMENT_STATUSES = {
   pending: "pending unpaid due overdue notpaid no open outstanding balance बाकी"
 };
 
-function readChoice<Choice extends string>(cell: Cell | undefined, choices: Record<Choice, string>, unknown: string): Read<Choice> {
+/** Every way of writing a choice, with the choice it stands for. Made once, as every cell of a column asks for it. */
+const waysToWrite = <Choice extends string>(choices: Record<Choice, string>) =>
+  new Map((Object.keys(choices) as Choice[]).reverse().flatMap((choice) => choices[choice].split(" ").map((word) => [keyOf(word), choice] as const)));
+const FREQUENCY_WORDS = waysToWrite(FREQUENCIES);
+const POLICY_STATUS_WORDS = waysToWrite(POLICY_STATUSES);
+const PAYMENT_STATUS_WORDS = waysToWrite(PAYMENT_STATUSES);
+
+function readChoice<Choice extends string>(cell: Cell | undefined, words: Map<string, Choice>, unknown: string): Read<Choice> {
   const text = textOf(cell);
   if (isNothing(text)) return { value: null };
-  const key = keyOf(text);
-  for (const choice in choices) {
-    if (choices[choice].split(" ").some((word) => keyOf(word) === key)) return { value: choice };
-  }
-  return { value: null, problem: fill(unknown, { text: shown(text) }) };
+  const value = words.get(keyOf(text));
+  return value ? { value } : { value: null, problem: fill(unknown, { text: shown(text) }) };
 }
 
-export const readFrequency = (cell: Cell | undefined) => readChoice(cell, FREQUENCIES, texts.frequencyUnknown);
-export const readPolicyStatus = (cell: Cell | undefined) => readChoice(cell, POLICY_STATUSES, texts.statusUnknown);
-export const readPaymentStatus = (cell: Cell | undefined) => readChoice(cell, PAYMENT_STATUSES, texts.statusUnknown);
+export const readFrequency = (cell: Cell | undefined) => readChoice(cell, FREQUENCY_WORDS, texts.frequencyUnknown);
+export const readPolicyStatus = (cell: Cell | undefined) => readChoice(cell, POLICY_STATUS_WORDS, texts.statusUnknown);
+export const readPaymentStatus = (cell: Cell | undefined) => readChoice(cell, PAYMENT_STATUS_WORDS, texts.statusUnknown);
