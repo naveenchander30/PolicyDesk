@@ -5,10 +5,10 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { ServerGate } from "@/components/server-gate";
 import { FONTS, useColors } from "@/theme";
-import medium from "./assets/fonts/HankenGrotesk-Medium.ttf";
-import bold from "./assets/fonts/HankenGrotesk-Bold.ttf";
-import heavy from "./assets/fonts/HankenGrotesk-ExtraBold.ttf";
-import serif from "./assets/fonts/Newsreader-Italic.ttf";
+import medium from "./assets/fonts/Archivo-Medium.ttf";
+import bold from "./assets/fonts/Archivo-Bold.ttf";
+import heavy from "./assets/fonts/Archivo-ExtraBold.ttf";
+import quiet from "./assets/fonts/Archivo-Regular.ttf";
 
 export default function App() {
   const colors = useColors();
@@ -16,7 +16,7 @@ export default function App() {
     [FONTS.medium]: medium,
     [FONTS.bold]: bold,
     [FONTS.heavy]: heavy,
-    [FONTS.serif]: serif,
+    [FONTS.quiet]: quiet,
   });
 
   return (

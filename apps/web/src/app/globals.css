@@ -2,7 +2,6 @@
 
 :root {
   --sans: var(--sans-latin), var(--sans-more), sans-serif;
-  --serif: var(--serif-latin), var(--serif-more), serif;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --spring: cubic-bezier(0.3, 1.7, 0.4, 1);
   --gutter: 36px;
@@ -60,7 +59,9 @@ h2,
 h3,
 h4 {
   font-weight: 800;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.03em;
+  /* Tight letters need a little more between the words. */
+  word-spacing: 0.06em;
   line-height: 1.05;
   text-wrap: balance;
   overflow-wrap: anywhere;
@@ -82,13 +83,11 @@ h4 {
   font-size: 1.25rem;
 }
 
-/* The serif is for quiet facts next to the plain ones: labels, dates, policy numbers. */
+/* Quiet facts next to the plain ones: labels, dates, policy numbers. They are lighter, never slanted. */
 i,
 em {
-  font-family: var(--serif);
-  font-style: italic;
+  font-style: normal;
   font-weight: 400;
-  letter-spacing: 0;
 }
 
 b,
@@ -640,7 +639,7 @@ button:disabled::after,
 .ribbon span {
   position: absolute;
   bottom: 8px;
-  font: italic 400 1rem/1.3 var(--serif);
+  font: 400 0.9375rem/1.3 var(--sans);
   white-space: nowrap;
 }
 
@@ -780,7 +779,7 @@ button:disabled::after,
 .due-name i {
   display: block;
   color: var(--dim);
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
 }
 
 .due-name:hover {
@@ -800,7 +799,7 @@ button:disabled::after,
   position: relative;
   top: 2px;
   color: var(--dim);
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
 }
 
 .due-row.is-late {
@@ -1015,7 +1014,7 @@ button:disabled::after,
 .reminder-list i {
   margin-left: 6px;
   color: var(--dim);
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
 }
 
 .reminder-result:not(:empty) {
@@ -1074,7 +1073,7 @@ button:disabled::after,
 
 .client-facts dt {
   color: var(--dim);
-  font: italic 400 1.0625rem/1.3 var(--serif);
+  font: 400 0.9375rem/1.3 var(--sans);
 }
 
 .client-page section,
@@ -1153,7 +1152,7 @@ button:disabled::after,
 
 .history i {
   color: var(--dim);
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
 }
 
 .history i.is-late {
@@ -1220,7 +1219,7 @@ th {
   border-bottom: 1.5px solid var(--text);
   padding: 10px 20px 10px 0;
   color: var(--dim);
-  font: italic 400 1.0625rem/1.3 var(--serif);
+  font: 400 0.9375rem/1.3 var(--sans);
   text-align: left;
   white-space: nowrap;
 }
@@ -1331,7 +1330,7 @@ td.actions a {
 .rows .row-name i {
   display: block;
   color: var(--dim);
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
 }
 
 .rows i.is-late,
@@ -1340,7 +1339,7 @@ td.actions a {
 }
 
 .payment-status {
-  font: italic 400 1.0625rem/1.3 var(--serif);
+  font: 400 0.9375rem/1.3 var(--sans);
 }
 
 .payment-status.status-overdue {
@@ -1521,7 +1520,7 @@ td.actions a {
 .detail-list dt {
   padding-right: 40px;
   color: var(--dim);
-  font: italic 400 1.0625rem/1.45 var(--serif);
+  font: 400 0.9375rem/1.45 var(--sans);
 }
 
 .app-main h2 + div,
@@ -1764,7 +1763,7 @@ form h2 {
 
 .event-list li > i {
   color: var(--dim);
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
 }
 
 .event-list li > span {
@@ -1857,7 +1856,7 @@ form h2 {
 
 .due-summary i {
   color: var(--dim);
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
 }
 
 .due-summary .print-only,
@@ -2051,7 +2050,7 @@ form h2 {
 .row-list li > i {
   flex: 0 0 8.5rem;
   color: var(--dim);
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
 }
 
 .row-list li > i.is-late,
@@ -2202,7 +2201,7 @@ dialog::backdrop {
   left: 0;
   color: var(--dim);
   content: counter(step);
-  font: italic 1.375rem / 1.3 var(--serif);
+  font: 400 1.25rem / 1.3 var(--sans);
 }
 
 .phone-steps h2 {

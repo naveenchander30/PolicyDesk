@@ -124,7 +124,7 @@
 
 .conversation-time {
   color: var(--dim);
-  font: italic 400 1rem/1.3 var(--serif);
+  font: 400 0.9375rem/1.3 var(--sans);
 }
 
 .conversation-text {
@@ -212,7 +212,7 @@
 .day-separator {
   margin: 16px 0 12px;
   color: var(--dim);
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
   text-align: center;
 }
 
@@ -289,7 +289,7 @@
 
 .message-facts {
   color: color-mix(in srgb, currentColor 72%, transparent);
-  font: italic 400 0.9375rem/1.45 var(--serif);
+  font: 400 0.9375rem/1.45 var(--sans);
 }
 
 .bubble .ticks {
@@ -454,7 +454,7 @@
   display: block;
   margin-top: 6px;
   color: var(--dim);
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
 }
 
 .chat-side section {
@@ -525,7 +525,7 @@
 .chat-payments i,
 .chat-policies i {
   color: var(--dim);
-  font-size: 1.0625rem;
+  font-size: 0.9375rem;
 }
 
 .chat-payments i.is-late {

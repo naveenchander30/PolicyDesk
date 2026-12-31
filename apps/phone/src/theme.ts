@@ -5,10 +5,10 @@ export type { Colors };
 
 /** Every weight is a font of its own, because Android does not pick weights out of one family. */
 export const FONTS = {
-  medium: "HankenGrotesk-Medium",
-  bold: "HankenGrotesk-Bold",
-  heavy: "HankenGrotesk-ExtraBold",
-  serif: "Newsreader-Italic",
+  medium: "Archivo-Medium",
+  bold: "Archivo-Bold",
+  heavy: "Archivo-ExtraBold",
+  quiet: "Archivo-Regular",
 };
 
 /** The colours for the phone's light or dark setting. */

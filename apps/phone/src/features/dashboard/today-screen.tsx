@@ -173,7 +173,7 @@ function Headline({ data, isComplete }: StageProps) {
   if (data.stats.clients === 0) {
     return (
       <>
-        <BigLine text="No clients" serif="yet" />
+        <BigLine text="No clients" quiet="yet" />
         <Text color="stageDim" style={styles.sub}>This line swells on the days when money is due.</Text>
       </>
     );
@@ -185,8 +185,8 @@ function Headline({ data, isComplete }: StageProps) {
 
   return (
     <>
-      {late ? <BigLine text={formatRupees(late.owed)} serif="late" isLate /> : null}
-      {!late && isComplete ? <BigLine text="Nothing" serif="late" /> : null}
+      {late ? <BigLine text={formatRupees(late.owed)} quiet="late" isLate /> : null}
+      {!late && isComplete ? <BigLine text="Nothing" quiet="late" /> : null}
       {!late && !isComplete ? <BigLine text="Today" /> : null}
       <Text color="stageDim" style={styles.sub}>
         {late ? `from ${data.lateClients === 1 ? "1 client" : `${data.lateClients.toLocaleString("en-IN")} clients`}.\n` : ""}
@@ -203,11 +203,11 @@ function Headline({ data, isComplete }: StageProps) {
   );
 }
 
-/** One line as large as fits, with its last word in the serif. */
-function BigLine({ text, serif = "", isLate = false }: { text: string; serif?: string; isLate?: boolean }) {
+/** One line as large as fits, with its last word in the light weight. */
+function BigLine({ text, quiet = "", isLate = false }: { text: string; quiet?: string; isLate?: boolean }) {
   const { width } = useWindowDimensions();
-  const letters = text.length + (serif ? serif.length + 1 : 0);
-  const fontSize = Math.min(60, (Math.min(width, 640) - 2 * EDGE) / (letters * 0.46));
+  const letters = text.length + (quiet ? quiet.length + 1 : 0);
+  const fontSize = Math.min(60, (Math.min(width, 640) - 2 * EDGE) / (letters * 0.5));
 
   return (
     <Text
@@ -219,13 +219,13 @@ function BigLine({ text, serif = "", isLate = false }: { text: string; serif?: s
       style={[styles.big, { fontSize, lineHeight: fontSize * 1.15, letterSpacing: fontSize * -0.04 }]}
     >
       {text}
-      {serif ? (
+      {quiet ? (
         <Text
           color={isLate ? "stageLate" : "stageText"}
           allowFontScaling={false}
-          style={[styles.serif, { fontSize: fontSize * 1.04, lineHeight: fontSize * 1.15, letterSpacing: fontSize * -0.03 }]}
+          style={[styles.quiet, { lineHeight: fontSize * 1.15, letterSpacing: fontSize * -0.03 }]}
         >
-          {` ${serif}`}
+          {` ${quiet}`}
         </Text>
       ) : null}
     </Text>
@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
   above: { position: "absolute", left: 0, right: 0, top: -1000, height: 1000 },
   brand: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   big: { fontFamily: FONTS.heavy, marginTop: 14 },
-  serif: { fontFamily: FONTS.serif },
+  quiet: { fontFamily: FONTS.quiet },
   sub: { marginTop: 8, marginBottom: 8, fontSize: 17, lineHeight: 25 },
   sum: { fontFamily: FONTS.bold, fontSize: 17, lineHeight: 25 },
   noRibbon: { height: 60 },
