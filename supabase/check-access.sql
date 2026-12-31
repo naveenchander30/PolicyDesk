@@ -42,7 +42,7 @@ known_tables (name) as (
     ('conversation_overview'), ('client_permissions'), ('conversation_permissions'),
     ('payment_history'), ('imports'),
     ('insurers'), ('commission_rates'), ('commission_expected'), ('commission_received'),
-    ('families'), ('policy_files'), ('removed_files')
+    ('families'), ('policy_files'), ('removed_files'), ('notification_devices')
 ),
 tables as (
   select
@@ -138,7 +138,10 @@ expected_functions (migration, name, takes, owner_expected, anon_expected, users
     ('011', 'leave_family', '', false, false, false),
     ('011', 'due_list', 'date date bool', false, false, true),
     ('012', 'note_removed_file', '', false, false, false),
-    ('012', 'note_added_file', '', false, false, false)
+    ('012', 'note_added_file', '', false, false, false),
+    ('015', 'take_new_messages', 'text text jsonb', true, true, false),
+    ('015', 'take_due_payments', 'text', true, true, false),
+    ('015', 'forget_device', 'text uuid', true, true, false)
 ),
 functions as (
   select

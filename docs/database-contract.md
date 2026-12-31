@@ -247,6 +247,14 @@ reminders. It returns false when there is nothing to bring back.
 `amount_due`, `due_date`, `status`, `amount_paid` and `paid_on` as they are now. It
 returns false when the payment is not like that any more.
 
+## `notification_devices`
+
+Added by `015_notifications.sql`. One row for each browser that shows notifications: its address at the
+browser's own service, the keys that only this browser can decrypt with, and the day it was last told
+about payments. The web server reads them through functions that answer only to its own key.
+
+`messages.announced_at` says when the devices were told about a received message.
+
 ## `policy_files`
 
 PDF files of a policy: `id`, `owner_id`, `policy_id`, `file_name`, `size`. The file
