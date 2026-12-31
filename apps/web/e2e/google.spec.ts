@@ -70,8 +70,10 @@ test("the phone app gets in through a page that asks first", async ({ page, brow
   await expect(page).toHaveURL("/today");
   await page.goto("/settings");
   await page.getByRole("heading", { name: "Google sign-in" }).click();
+  // The address is the same before and after, so this waits for the page to be another one.
+  const isBack = page.waitForEvent("framenavigated", (frame) => frame.url().endsWith("/settings"));
   await page.getByRole("button", { name: /^Connect .*Google account$/ }).click();
-  await page.waitForURL("**/settings");
+  await isBack;
   await page.getByRole("heading", { name: "Google sign-in" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "phone@example.test" })).toBeVisible();
 
