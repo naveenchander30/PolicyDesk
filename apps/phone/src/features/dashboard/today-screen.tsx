@@ -208,7 +208,7 @@ function Headline({ data, isComplete }: StageProps) {
 function BigLine({ text, quiet = "", isLate = false }: { text: string; quiet?: string; isLate?: boolean }) {
   const { width } = useWindowDimensions();
   const letters = text.length + (quiet ? quiet.length + 1 : 0);
-  const fontSize = Math.min(60, (Math.min(width, 640) - 2 * EDGE) / (letters * 0.5));
+  const fontSize = Math.min(60, (Math.min(width, 640) - 2 * EDGE) / (letters * 0.55));
 
   return (
     <Text
@@ -224,7 +224,7 @@ function BigLine({ text, quiet = "", isLate = false }: { text: string; quiet?: s
         <Text
           color={isLate ? "stageLate" : "stageText"}
           allowFontScaling={false}
-          style={[styles.quiet, { lineHeight: fontSize * 1.15, letterSpacing: fontSize * -0.03 }]}
+          style={[styles.quiet, { fontSize, lineHeight: fontSize * 1.15, letterSpacing: fontSize * -0.03 }]}
         >
           {` ${quiet}`}
         </Text>
