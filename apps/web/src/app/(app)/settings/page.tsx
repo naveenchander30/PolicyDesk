@@ -4,12 +4,13 @@ import { headers } from "next/headers";
 import { googleProblem, readSignInWays } from "@policydesk/shared/sign-in";
 import { GoogleAccounts } from "@/features/settings/google-accounts";
 import { PasswordSettings } from "@/features/settings/password-settings";
+import { Setting } from "@/features/settings/setting";
 import { WhatsAppHelp } from "@/features/settings/whatsapp-help";
 import { WhatsAppSettings } from "@/features/settings/whatsapp-settings";
 import { getSupabaseEnv } from "@/lib/env";
 import { ownOrigin } from "@/lib/origin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { fetchCheckedConnection } from "@/lib/whatsapp/connection";
+import { type Connection, fetchCheckedConnection } from "@/lib/whatsapp/connection";
 import { demoUrl } from "@/lib/whatsapp/graph";
 import { hasServerSecret, SECRET_KEY_HELP, verifyToken } from "@/lib/whatsapp/secrets";
 
@@ -27,6 +28,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     .filter(({ provider }) => provider === "google")
     .map(({ identity_id, identity_data }) => ({ id: identity_id, email: String(identity_data?.email ?? "A Google account") }));
   const isPossible = hasServerSecret();
+  const problem = googleProblem(new URLSearchParams(await searchParams));
   const origin = ownOrigin(await headers());
 
   return (
@@ -34,42 +36,51 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <div className="page-header">
         <h1>Settings</h1>
       </div>
-      <h2>WhatsApp Business number</h2>
-      <p>
-        Lets you chat with clients under Messages and send payment reminders. Without it, &quot;Message on WhatsApp&quot; still
-        opens your own WhatsApp with a ready text.
-      </p>
-      <WhatsAppSettings
-        connection={saved && withoutWebhook(saved)}
-        webhook={
-          saved && isPossible
-            ? { address: `${origin}/api/webhooks/whatsapp/${saved.webhook_id}`, verifyToken: verifyToken(saved.webhook_id) }
-            : null
-        }
-        notPossible={isPossible ? null : SECRET_KEY_HELP}
-        isDemo={demoUrl() !== null}
-      />
-      <WhatsAppHelp privacyAddress={`${origin}/privacy`} />
-      <h2>Phone</h2>
-      <p>The Android app shows the same clients and payments. <Link href="/phone">Connect a phone</Link></p>
+      <Setting title="WhatsApp" state={whatsAppState(saved)} needsAttention={!saved || !!saved.problem || !saved.webhook_confirmed_at}>
+        <WhatsAppSettings
+          connection={saved && withoutWebhook(saved)}
+          webhook={
+            saved && isPossible
+              ? { address: `${origin}/api/webhooks/whatsapp/${saved.webhook_id}`, verifyToken: verifyToken(saved.webhook_id) }
+              : null
+          }
+          notPossible={isPossible ? null : SECRET_KEY_HELP}
+          isDemo={demoUrl() !== null}
+        />
+        <WhatsAppHelp privacyAddress={`${origin}/privacy`} />
+      </Setting>
       {ways?.google && (
-        <>
-          <h2>Who can sign in with Google</h2>
-          <p>These Google accounts open the same clients and policies. No other Google account gets in.</p>
-          <GoogleAccounts accounts={googleAccounts} problem={googleProblem(new URLSearchParams(await searchParams))} />
-        </>
+        <Setting title="Google sign-in" state={googleState(googleAccounts.length)} needsAttention={!!problem}>
+          <p>Only these accounts get in. They all see the same clients.</p>
+          <GoogleAccounts accounts={googleAccounts} problem={problem} />
+        </Setting>
       )}
       {ways?.password !== false && (
-        <>
-          <h2>Password</h2>
-          <p>You are signed in as {data?.claims.email}. Changing the password signs out your other devices.</p>
+        <Setting title="Password" state={data?.claims.email}>
+          <p>Changing it signs out your other devices.</p>
           <PasswordSettings email={data?.claims.email ?? ""} />
-        </>
+        </Setting>
       )}
+      <Link href="/phone" className="setting-link">
+        <h2>Phone</h2>
+        <span>Connect the Android app</span>
+      </Link>
     </div>
   );
 }
 
 function withoutWebhook<T extends { webhook_id: string }>({ webhook_id: _, ...rest }: T) {
   return rest;
+}
+
+function whatsAppState(connection: Connection | null): string {
+  if (!connection) return "Not connected";
+  if (connection.problem) return "Needs your attention";
+  if (!connection.webhook_confirmed_at) return "One step left";
+  return `Working, ${connection.display_address ?? connection.display_name ?? "connected"}`;
+}
+
+function googleState(accounts: number): string {
+  if (accounts === 0) return "No account connected";
+  return accounts === 1 ? "1 account" : `${accounts} accounts`;
 }

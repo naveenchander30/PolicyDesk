@@ -75,7 +75,7 @@ test("the webhook address from Settings works at WhatsApp", async () => {
   await expect(phones.getByRole("status")).toHaveText("The address works.");
   await page.getByRole("button", { name: "Test connection" }).click();
   await expect(page.getByText("It works: Demo Insurance")).toBeVisible();
-  await expect(page.getByText("Not yet. Enter the address below")).toHaveCount(0);
+  await expect(page.getByText("Enter the address below")).toHaveCount(0);
 });
 
 test("a message appears without a reload, and the answer is followed until it is read", async () => {
@@ -95,7 +95,7 @@ test("a message appears without a reload, and the answer is followed until it is
   await expect(page.getByText(/You can write freely for another 23 hours/)).toBeVisible();
 
   await page.getByLabel("Message", { exact: true }).fill("Yes, thank you.");
-  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByLabel("Message", { exact: true }).press("Enter");
   await expect(chat.getByText("Yes, thank you.")).toBeVisible();
   await expect(chat.getByText(/· Read/)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue("");
@@ -239,6 +239,8 @@ test("a conversation can be deleted, and the number disconnected", async () => {
   await expect(page.getByRole("link", { name: /Ravi Kumar/ })).toHaveCount(0);
 
   await page.goto("/settings");
+  await page.getByRole("heading", { name: "WhatsApp" }).click();
+  await page.getByText("Change or disconnect").click();
   await page.getByRole("button", { name: "Disconnect", exact: true }).click();
   await page.getByRole("button", { name: "Disconnect now" }).click();
   await expect(page.getByRole("heading", { name: "Connect a number" })).toBeVisible();

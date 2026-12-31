@@ -18,7 +18,11 @@ test("only Google accounts that the agent has connected get in, and both see the
   await signIn(agent);
   await expect(agent).toHaveURL("/today");
   await agent.goto("/settings");
+  const open = () => agent.getByRole("heading", { name: "Google sign-in" }).click();
+  await open();
   await agent.getByRole("button", { name: "Connect a Google account" }).click();
+  await expect(agent.getByText("1 account", { exact: true })).toBeVisible();
+  await open();
   await expect(agent.getByRole("listitem").filter({ hasText: "first@example.test" })).toBeVisible();
   await expect(agent).toHaveURL("/settings");
   // The last one cannot be removed.
@@ -26,6 +30,8 @@ test("only Google accounts that the agent has connected get in, and both see the
 
   await chooseGoogleAccount("second@example.test");
   await agent.getByRole("button", { name: "Connect another Google account" }).click();
+  await expect(agent.getByText("2 accounts")).toBeVisible();
+  await open();
   await expect(agent.getByRole("listitem").filter({ hasText: "second@example.test" })).toBeVisible();
 
   await signInWithGoogle(first, "first@example.test", `/clients/${CLIENT.id}`);
@@ -63,7 +69,10 @@ test("the phone app gets in through a page that asks first", async ({ page, brow
   await signIn(page);
   await expect(page).toHaveURL("/today");
   await page.goto("/settings");
+  await page.getByRole("heading", { name: "Google sign-in" }).click();
   await page.getByRole("button", { name: /^Connect .*Google account$/ }).click();
+  await page.waitForURL("**/settings");
+  await page.getByRole("heading", { name: "Google sign-in" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "phone@example.test" })).toBeVisible();
 
   // The phone's browser, where nobody is signed in.

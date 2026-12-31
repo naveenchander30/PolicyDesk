@@ -11,11 +11,13 @@ type Work = "saving" | "testing" | "disconnecting";
 export function useWhatsAppConnection() {
   const router = useRouter();
   const [busy, setBusy] = useState<Work | null>(null);
+  const [lastWork, setLastWork] = useState<Work | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [check, setCheck] = useState<ConnectionCheck | null>(null);
 
   async function run(work: Work, task: () => Promise<ConnectionCheck | void>, onDone?: () => void) {
     setBusy(work);
+    setLastWork(work);
     setError(null);
     setCheck(null);
     try {
@@ -31,6 +33,8 @@ export function useWhatsAppConnection() {
 
   return {
     busy,
+    /** What the result or the error belongs to. */
+    lastWork,
     error,
     check,
     save: (form: Record<string, string>, onDone: () => void) =>
