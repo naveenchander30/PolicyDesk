@@ -357,6 +357,16 @@ describe("automatic reminders", () => {
     expect(await app.asA("select status from messages")).toEqual([{ status: "sent" }]);
   });
 
+  it("reminds about a one-off service without calling it a policy", async () => {
+    vi.useRealTimers();
+    await app.asA(`insert into policies(client_id,insurance_type_id,premium_amount,due_date,billing_mode,frequency,auto_instalments)
+      values ($1,service_type_for('Visa'),1250.50,india_today()+10,'once','single',true)`, [ids.ravi]);
+    expect((await toggle(true)).status).toBe(204);
+    await run();
+    expect(reached).toHaveLength(1);
+    expect(reached[0].values).toEqual(["Ravi", `Visa: ₹1,250.50 due ${formatDate(addDays(dayInIndia(), 10))}`]);
+  });
+
   it("checks permission, payment, status and the switch at send time", async () => {
     vi.useRealTimers();
     await app.asA("update payments set due_date = india_today() + 10");

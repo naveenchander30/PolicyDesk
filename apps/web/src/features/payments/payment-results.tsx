@@ -24,7 +24,7 @@ export async function PaymentResults({ view, page: requestedPage, query = "" }: 
   if (total === 0) {
     return (
       <div className="empty-state">
-        <p>{EMPTY_TEXT[view]} Payments are added from a policy&apos;s page.</p>
+        <p>{EMPTY_TEXT[view]} Add a policy or service with an amount to schedule a payment.</p>
         <Link href="/policies" className="button">View policies</Link>
       </div>
     );
@@ -47,7 +47,7 @@ export async function PaymentResults({ view, page: requestedPage, query = "" }: 
           <thead>
             <tr>
               <th>Client</th>
-              <th>Policy</th>
+              <th>Service</th>
               <th>Due date</th>
               <th className="amount">{view === "paid" ? "Received" : "Balance"}</th>
               <th>Status</th>

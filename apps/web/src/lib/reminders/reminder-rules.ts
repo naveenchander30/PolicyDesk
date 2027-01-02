@@ -16,6 +16,7 @@ export type ReminderPayment = {
   amount_paid: number | null;
   policies: {
     policy_number: string | null;
+    billing_mode?: string | null;
     status: string | null;
     insurance_types: { name: string };
     clients: { id: string; name: string; phone: string };

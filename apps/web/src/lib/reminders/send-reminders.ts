@@ -27,7 +27,7 @@ export async function fetchReminderPlan(supabase: SupabaseClient): Promise<Remin
         .from("payments")
         .select(
           "id, status, due_date, amount_due, amount_paid, " +
-            "policies!inner(policy_number, status, insurance_types(name), clients(id, name, phone)), " +
+            "policies!inner(policy_number, billing_mode, status, insurance_types(name), clients(id, name, phone)), " +
             "reminder_logs(id, status, created_at, template_name, message_id)",
           { count: "exact" }
         )
@@ -88,6 +88,9 @@ async function remind(
   template: Template,
   { clientId, clientName, phone, text, payments }: Reminder
 ): Promise<"sent" | "skipped" | Failure> {
+  if (payments.some((p) => p.policies.billing_mode === "once") && /\binsurance\b/i.test(template.body)) {
+    return { clientName, reason: "For tickets, visas and passports, use a payment template without the word insurance." };
+  }
   const values = [clientName, text];
   // Two runs can overlap: a double click, or the list open in two tabs.
   // Both then work out the same ids here, and the database accepts an id only

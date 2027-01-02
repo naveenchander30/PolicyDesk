@@ -190,7 +190,7 @@ test("a reminder goes out from the page that Today links to, once the permission
   await expect(card.getByText("Sent 1 reminder.")).toBeVisible();
   await expect(card.getByText("Nobody needs a reminder right now.")).toBeVisible();
   await phones.goto(WHATSAPP_URL);
-  await expect(phones.getByText(`Hello ${CLIENT.name}, this is a reminder about your insurance payment.`)).toBeVisible();
+  await expect(phones.getByText(`Hello ${CLIENT.name}, this is a reminder about your payment.`)).toBeVisible();
   await page.bringToFront();
 });
 

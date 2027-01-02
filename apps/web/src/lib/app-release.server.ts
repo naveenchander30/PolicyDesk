@@ -1,7 +1,7 @@
 import type { AppRelease } from "@policydesk/shared/app-release";
 
 /** What the versions of the Android app for this website end with. An edition of its own has its own ending, such as "-client". */
-const EDITION = "";
+const EDITION = "-client";
 const APP_FILE = "PolicyDesk.apk";
 const LOOK_AGAIN_S = 15 * 60;
 const LONGEST_WAIT_MS = 8_000;

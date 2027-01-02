@@ -40,7 +40,7 @@ export default async function PaymentsPage({
         ))}
       </nav>
 
-      <div className="list-toolbar"><ListSearch label="Search customer ID, name, insurer or type" /></div>
+      <div className="list-toolbar"><ListSearch label="Search customer ID, name, company or service" /></div>
       {/* With a new key, another view or page shows "Loading..." instead of leaving the old rows on screen. */}
       <Suspense key={`${view} ${page} ${query}`} fallback={<Loading />}>
         <PaymentResults query={query} view={view} page={page} />

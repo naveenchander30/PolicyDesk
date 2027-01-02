@@ -12,7 +12,7 @@ type Job = {
   connection: string; number: string; webhook: string; account: string;
   client: string; name: string; phone: string;
   payments: (Pick<ReminderPayment, "id" | "amount_paid" | "amount_due" | "due_date" | "status"> & {
-    policies: Pick<ReminderPayment["policies"], "policy_number" | "insurance_types">;
+    policies: Pick<ReminderPayment["policies"], "policy_number" | "insurance_types" | "billing_mode">;
     reminder_logs: { id: string }[];
   })[];
 };
@@ -54,6 +54,8 @@ export async function sendScheduledReminders(db: SupabaseClient) {
 
 async function sendOne(db: SupabaseClient, p_key: string, job: Job, { token, template }: { token: string; template: Template }) {
   const payments = job.payments;
+  // An older approved template might explicitly say "insurance payment".
+  if (payments.some((p) => p.policies.billing_mode === "once") && /\binsurance\b/i.test(template.body)) return false;
   const values = [oneLine(job.name), listPayments(payments.flatMap((p) => paymentsToMention(p.policies, [p])))];
   if (whyNotFilledIn(template, values)) return false;
   const p_message = nextId("message", payments[0]);

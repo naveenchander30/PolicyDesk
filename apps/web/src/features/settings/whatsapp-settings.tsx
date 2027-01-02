@@ -100,7 +100,7 @@ export function WhatsAppSettings({ connection, webhook, notPossible, isDemo }: W
                 onChange={(event) => reminders(connection.external_id, event.target.checked)} />
               Send WhatsApp reminders 10 days before payment
             </label>
-            <p className="field-hint">Only for clients who agreed. Uses the remaining balance.</p>
+            <p className="field-hint">Only for clients who agreed. Uses the remaining balance. For tickets, visas and passports, the approved template must use general payment wording.</p>
             {lastWork === "reminders" && result}
           </div>
           {lastWork === "testing" && result}
