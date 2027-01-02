@@ -8,8 +8,12 @@ it("gives every later version a higher number", () => {
   expect(numbers.at(-1)).toBeLessThan(2_100_000_000);
 });
 
+it("gives an edition the number of its version", () => {
+  expect(versionOf("v1.2.3-client")).toEqual({ version: "1.2.3-client", versionCode: 1002003 });
+});
+
 it("refuses what is not a version", () => {
-  for (const tag of ["", "1.2.3", "v1.2", "v0.0.0", "v1.2.3-beta", "v01.2.3", "v1.1000.0", 'v1.2.3"; rm']) {
+  for (const tag of ["", "1.2.3", "v1.2", "v0.0.0", "v1.2.3-", "v1.2.3-Client", "v1.2.3-a.1", "v01.2.3", "v1.1000.0", 'v1.2.3"; rm']) {
     expect(() => versionOf(tag)).toThrow("It looks like v1.2.3.");
   }
 });

@@ -35,6 +35,9 @@ jest.mock("expo-notifications", () => ({
   addNotificationResponseReceivedListener: jest.fn(() => ({ remove: () => {} })),
 }));
 
+// Only a phone has Android's installer.
+jest.mock("expo-intent-launcher", () => ({ startActivityAsync: jest.fn() }));
+
 jest.mock("@react-native-community/datetimepicker", () => {
   return () => null;
 });

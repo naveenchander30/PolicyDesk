@@ -6,7 +6,7 @@ You need the address at which you open PolicyDesk in the browser, and the way yo
 2. **Connect.** Open PolicyDesk and enter the address, for example `policydesk.example.com`. Or open "Phone app" in the menu of your PolicyDesk, in the browser of the phone, and press "Open in PolicyDesk". The app shows the address and connects only after "Yes, connect".
 3. **Sign in** in the same way as in the browser. Google opens in the browser, asks once whether you started this in the app, and leads back.
 
-The app is not in the Play Store, so it does not update itself. Install a newer file over the old one: you stay signed in.
+The app is not in the Play Store, but it tells you on Today when a newer version is out. Press **Update**, then **Install** when Android asks. The first time, Android also asks whether PolicyDesk may install apps: allow it, go back and press Update again. You stay signed in. Version 1.0.0 cannot do this yet, so install the next one over it by hand.
 
 The app needs a connection, and says so when there is none.
 

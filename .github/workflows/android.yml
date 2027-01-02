@@ -160,5 +160,7 @@ jobs:
           # With a tag, GitHub knows the commit. Naming it all the same needs a right that this token cannot have as soon as
           # the workflows on main have changed.
           if gh api "repos/$GH_REPO/git/ref/tags/$TAG" > /dev/null 2>&1; then where=(--verify-tag); else where=(--target "$GITHUB_SHA"); fi
+          # Only a version without an ending may become the "latest" one that the README leads to.
+          if [[ "$TAG" == *-* ]]; then where+=(--prerelease); fi
           gh release create "$TAG" PolicyDesk.apk PolicyDesk.apk.sha256 THIRD-PARTY-NOTICES.txt --draft "${where[@]}" \
             --title "PolicyDesk ${TAG#v}" --generate-notes

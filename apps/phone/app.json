@@ -13,6 +13,9 @@
     "android": {
       "package": "com.policydesk.app",
       "allowBackup": false,
+      "permissions": [
+        "android.permission.REQUEST_INSTALL_PACKAGES"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon-foreground.png",
         "monochromeImage": "./assets/icon-foreground.png",

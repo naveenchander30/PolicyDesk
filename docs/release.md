@@ -61,10 +61,12 @@ To build on your own computer, put `google-services.json` into `apps/phone/`. Gi
 
 2. When the workflow is finished, there is a draft under Releases, with `PolicyDesk.apk`, its checksum in `PolicyDesk.apk.sha256` and the licences of what it contains in `THIRD-PARTY-NOTICES.txt`.
 3. Install the file on a phone and sign in once.
-4. Publish the draft. Only then can others see it.
+4. Publish the draft. Only then can others see it. Within about 15 minutes the website offers it to every phone that has an older version.
 
 The version is taken from the tag. Android compares a number, so `1.2.3` becomes `1002003`, and a later version always has a higher one. Each part can have at most three digits.
 
+**Another edition.** A branch that builds an app of its own gives it an ending, such as `v1.2.3-client`, and names the same ending in `EDITION` in `apps/web/src/lib/app-release.server.ts`. A website offers only the apps of its own edition. GitHub marks such a release as a pre-release, so the link to the newest release still leads to the usual app. Both have the same package name and key, so a phone has one of them.
+
 ## What is in the file
 
-One file runs on every phone with Android 7 or newer: it holds the code for 64 and 32 bit ARM processors. Emulators on a computer need their own build. The app uses the internet, and asks whether it may show notifications if it was built with Firebase. The licences are in the file too, in its folder `assets`.
+One file runs on every phone with Android 7 or newer: it holds the code for 64 and 32 bit ARM processors. Emulators on a computer need their own build. The app uses the internet, may ask Android to install its own updates, and asks whether it may show notifications if it was built with Firebase. The licences are in the file too, in its folder `assets`.

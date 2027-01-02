@@ -26,6 +26,8 @@ The database enforces this, so the apps do not filter by owner.
 ## Payments
 
 - `status` is `pending` or `paid`, nothing else.
+- A part payment increases `amount_paid` and keeps the row pending. The balance is the difference in paise. The final receipt sets the paid total and the date of settlement. Both apps compare the original payment facts before writing.
+- `search_payments` applies the view and search before pagination. A date and ID continue a phone list.
 - A paid payment has an `amount_paid` above zero and a `paid_on` date. Marking a
   payment as paid therefore sends `status`, `amount_paid` and `paid_on` together.
 - `amount_due` and a policy's `premium_amount` are above zero, or empty.
@@ -52,7 +54,7 @@ from midnight.
 
 ## `clients`
 
-Stores one customer/person.
+Stores one customer/person. Migration 016 adds the optional `customer_id`, a trimmed text reference of up to 80 characters, unique per owner ignoring case. The internal UUID remains the record key.
 
 - `id`
 - `owner_id`
@@ -338,3 +340,9 @@ Whoever sends a template or a reminder must check
 
 WhatsApp API tokens must stay in backend-only configuration. Browser and mobile
 clients must never contain those secrets.
+
+## Scheduled payment reminders
+
+Migration 017 adds a hash of the server's reminder key and the opted-in number to `channel_connections`. The generated `automatic_reminders` flag requires that number to match the connected number. The default is off.
+
+The server calls `scheduled_reminders` with its key to get permitted payments due ten days from today in India. `start_scheduled_reminder` checks the group again under a lock and records pending messages and reminder logs atomically. Delivery rechecks the same group. `finish_scheduled_reminder` records the outcome. A lost acknowledgement leaves the claim in place to avoid a second send.

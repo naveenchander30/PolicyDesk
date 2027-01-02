@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { MANUAL_AGENT } from "./fake-supabase";
 import { signIn } from "./sign-in";
 
-test("manual entry through an annual balance, a part payment and a separate service", async ({ page }) => {
+test("a client with an ID, found by it and by the insurer, pays in two parts", async ({ page }) => {
   page.setDefaultTimeout(15_000);
   test.setTimeout(90_000);
   await page.goto("/login");
@@ -17,15 +17,13 @@ test("manual entry through an annual balance, a part payment and a separate serv
   await expect(page).toHaveURL(/\/clients\/[0-9a-f-]+$/);
   const clientUrl = page.url();
   await page.getByRole("link", { name: "Add policy" }).click();
-  await page.getByLabel("Service type").selectOption({ label: "Motor" });
-  await page.getByRole("combobox", { name: "Company name" }).selectOption("new");
-  await page.getByLabel("New company name").fill("Sun Cover");
-  await page.getByLabel("Start date").fill("2028-02-29");
-  await expect(page.getByLabel("Expires on")).toHaveValue("2029-02-28");
-  await expect(page.getByLabel("Frequency")).toHaveValue("yearly");
-  await expect(page.getByLabel("Due date")).toHaveCount(0);
+  await page.getByLabel("Insurance type").selectOption({ label: "Motor" });
+  await page.getByRole("combobox", { name: "Insurer" }).selectOption("new");
+  await page.getByLabel("Name of the insurer").fill("Sun Cover");
   await page.getByLabel("Premium (₹)").fill("2100.50");
-  await expect(page.getByText(/Adds 1 payment/)).toContainText("28 Feb 2029");
+  await page.getByLabel("Frequency").selectOption("yearly");
+  await page.getByLabel("Create the payments for me").check();
+  await page.getByLabel("First instalment due").fill(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10));
   await page.getByRole("button", { name: "Create policy" }).click();
   await expect(page).toHaveURL(clientUrl);
   await page.goto("/policies?q=suncover");
@@ -41,14 +39,4 @@ test("manual entry through an annual balance, a part payment and a separate serv
   await expect(page.getByRole("main")).toContainText("No payments match");
   await page.getByRole("link", { name: "Paid", exact: true }).click();
   await expect(page.getByRole("row").last()).toContainText("₹2,100.50");
-  await page.goto(clientUrl);
-  await page.getByRole("link", { name: "Add policy" }).click();
-  await page.getByLabel("Service type").selectOption({ label: "Darshan ticket" });
-  await expect(page.getByLabel("Expires on")).toHaveCount(0);
-  await page.getByLabel("Amount (₹)").fill("300");
-  await page.getByRole("button", { name: "Create service" }).click();
-  await expect(page).toHaveURL(clientUrl);
-  await page.goto("/payments?q=Test%20Customer");
-  await expect(page.getByRole("row").last()).toContainText("Darshan ticket");
-  await expect(page.getByRole("row").last()).toContainText("₹300");
 });

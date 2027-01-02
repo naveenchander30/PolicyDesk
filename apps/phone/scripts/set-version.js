@@ -2,9 +2,12 @@
 const { readFileSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
 
-/** Android installs an update only when its number is higher, so 1.2.3 becomes 1002003. */
+/**
+ * Android installs an update only when its number is higher, so 1.2.3 becomes 1002003. An edition of the app, such as
+ * v1.2.3-client, has the same number. A website only offers the apps of its own edition.
+ */
 function versionOf(tag) {
-  const [, major, minor, patch] = /^v(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/.exec(tag) ?? [];
+  const [, major, minor, patch] = /^v(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})(?:-[a-z]+)?$/.exec(tag) ?? [];
   const versionCode = Number(major) * 1_000_000 + Number(minor) * 1000 + Number(patch);
   if (!(versionCode > 0)) throw new Error(`"${tag}" is not a version. It looks like v1.2.3.`);
   return { version: tag.slice(1), versionCode };

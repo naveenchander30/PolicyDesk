@@ -18,6 +18,7 @@ import { useNotificationState } from "@/features/messages/use-notifications";
 import { signOut } from "@/lib/sign-out";
 import { useAppNavigation } from "@/navigation/routes";
 import { COLUMN, EDGE, FONTS, useColors } from "@/theme";
+import { AppUpdateRow } from "./app-update-row";
 import { Figures } from "./figures";
 import { RibbonChart } from "./ribbon-chart";
 import { fetchToday, type Today, type TodayRow } from "./today.queries";
@@ -52,6 +53,7 @@ export default function TodayScreen() {
         ListHeaderComponent={
           <>
             <Stage data={data} isComplete={isComplete} />
+            <View style={styles.column}><AppUpdateRow /></View>
             <Loaded load={load}>
               {({ stats, renewals, today }) => (
                 <>
