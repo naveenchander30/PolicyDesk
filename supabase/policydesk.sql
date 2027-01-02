@@ -2677,6 +2677,10 @@ create index if not exists idx_policies_search on public.policies (owner_id, sea
 -- Clients that fit, with the policies that fit. First whatever contains the whole
 -- search, so that "KA 01 AB 1234" finds this number only. When nothing does, every
 -- word has to be somewhere, so that "Rao Asha" finds Asha Rao.
+-- Keep the upgraded definition when this file is applied again on its own.
+do $upgrade$
+begin
+if to_regprocedure('public.search_payments(text,text,date,uuid)') is null then
 create or replace function public.search_clients(p_query text, p_limit integer default 20)
 returns table (id uuid, name text, phone text, email text, policies jsonb, total bigint)
 language plpgsql stable
@@ -2735,6 +2739,9 @@ begin
     limit least(greatest(p_limit, 1), 100);
 end
 $$;
+end if;
+end
+$upgrade$;
 
 revoke all on function public.search_key(text), public.search_clients(text, integer) from public, anon, authenticated;
 grant execute on function public.search_key(text), public.search_clients(text, integer) to authenticated;
@@ -3653,6 +3660,220 @@ grant execute on function
   public.forget_device(text, uuid)
   to anon;
 
+-- ==================== 016: customer IDs and payment search ====================
+-- PolicyDesk: customer IDs and payment search
+
+
+
+-- An agent's own reference. Keep letters, punctuation and leading zeros.
+alter table public.clients add column if not exists customer_id text
+  check (customer_id = btrim(customer_id) and length(customer_id) between 1 and 80);
+create unique index if not exists idx_clients_customer_id on public.clients (owner_id, lower(customer_id));
+
+create or replace function public.search_clients(p_query text, p_limit integer default 20)
+returns table (id uuid, name text, phone text, email text, policies jsonb, total bigint)
+language plpgsql stable
+set search_path = ''
+as $$
+#variable_conflict use_column
+declare
+  agent constant uuid := auth.uid();
+  whole constant text := public.search_key(p_query);
+  number constant text := public.whatsapp_number(p_query);
+  words text[];
+  found_ids uuid[];
+begin
+  if whole = '' then
+    return;
+  end if;
+
+  select array_agg(distinct f.id) into found_ids from (
+    select c.id from public.clients c where c.owner_id = agent and (strpos(c.search_text, whole) > 0 or strpos(public.search_key(c.customer_id), whole) > 0)
+    union all
+    select c.id from public.clients c where c.owner_id = agent and c.whatsapp_phone = number
+    union all
+    select p.client_id from public.policies p where p.owner_id = agent and strpos(p.search_text, whole) > 0
+  ) f;
+
+  if found_ids is null then
+    select array_agg(w.word) into words from (
+      select distinct public.search_key(part) as word from regexp_split_to_table(left(p_query, 200), '\s+') part
+    ) w where w.word <> '';
+    if cardinality(words) > 1 then
+      select array_agg(a.id) into found_ids from (
+        select c.id, public.search_key(c.customer_id) || ' ' || c.search_text || ' ' || coalesce(
+          (select string_agg(p.search_text, ' ') from public.policies p where p.owner_id = agent and p.client_id = c.id), ''
+        ) as everything
+        from public.clients c where c.owner_id = agent
+      ) a
+      where not exists (select 1 from unnest(words) word where strpos(a.everything, word) = 0);
+    end if;
+  end if;
+
+  return query
+    select c.id, c.name, c.phone, c.email,
+      (
+        select coalesce(jsonb_agg(jsonb_build_object(
+          'id', p.id, 'policy_number', p.policy_number, 'vehicle_number', p.vehicle_number, 'insurance_type', t.name
+        ) order by p.policy_number, p.id), '[]')
+        from public.policies p join public.insurance_types t on t.id = p.insurance_type_id
+        where p.client_id = c.id and p.owner_id = agent
+          and (strpos(p.search_text, whole) > 0 or exists (select 1 from unnest(words) word where strpos(p.search_text, word) > 0))
+      ),
+      count(*) over ()
+    from public.clients c
+    where c.owner_id = agent and c.id = any (found_ids)
+    -- Names that begin like the search come first.
+    order by public.search_key(c.customer_id) = whole desc, strpos(c.search_text, whole) = 1 desc, lower(c.name), c.id
+    limit least(greatest(p_limit, 1), 100);
+end
+$$;
+
+-- Filter before paging, including on the phone. Pass the last seen payment to continue a list.
+create or replace function public.search_payments(p_query text, p_view text, p_after date default null, p_id uuid default null)
+returns table (id uuid, policy_id uuid, amount_due numeric, amount_paid numeric, paid_on date,
+  due_date date, status text, created_at timestamptz, policies jsonb)
+language sql stable
+set search_path = ''
+as $$
+  select a.id, a.policy_id, a.amount_due, a.amount_paid, a.paid_on, a.due_date, a.status::text, a.created_at,
+    jsonb_build_object('id', p.id, 'policy_number', p.policy_number, 'insurance_types', jsonb_build_object('name', t.name),
+      'insurers', jsonb_build_object('name', i.name),
+      'clients', jsonb_build_object('id', c.id, 'name', c.name, 'customer_id', c.customer_id, 'phone', c.phone))
+  from public.payments a
+  join public.policies p on p.id = a.policy_id
+  join public.clients c on c.id = p.client_id
+  join public.insurance_types t on t.id = p.insurance_type_id
+  left join public.insurers i on i.id = p.insurer_id
+  cross join lateral (select case when p_view = 'paid' then a.paid_on else a.due_date end as day) d
+  where a.owner_id = (select auth.uid())
+    and case p_view when 'paid' then a.status = 'paid' when 'unpaid' then a.status = 'pending'
+      when 'overdue' then a.status = 'pending' and a.due_date < public.india_today() else false end
+    and strpos(c.search_text || ' ' || public.search_key(c.customer_id) || ' ' || p.search_text
+      || ' ' || public.search_key(i.name) || ' ' || public.search_key(t.name), public.search_key(p_query)) > 0
+    and (p_id is null or (d.day is not distinct from p_after and a.id > p_id)
+      or (p_after is not null and (d.day is null or case when p_view = 'paid' then d.day < p_after else d.day > p_after end)))
+  order by case when p_view = 'paid' then d.day end desc nulls last, d.day nulls last, a.id
+$$;
+
+revoke all on function public.search_payments(text, text, date, uuid) from public, anon, authenticated;
+grant execute on function public.search_payments(text, text, date, uuid) to authenticated;
+
+-- ==================== 017: send opted-in payment reminders ten days ahead ====================
+-- PolicyDesk: send opted-in payment reminders ten days ahead
+
+
+
+-- Only the server that the agent enabled can read the queue. A changed business number needs a new opt-in.
+alter table public.channel_connections add column if not exists reminder_key_hash text;
+alter table public.channel_connections add column if not exists reminder_number text;
+alter table public.channel_connections add column if not exists automatic_reminders boolean generated always as
+  (reminder_key_hash is not null and reminder_number is not distinct from external_id) stored;
+
+-- Each group is a snapshot. The same query checks the phone, permission, amount, date and
+-- recent messages before a send and before every retry. Exclude only the in-flight message.
+create or replace function public.scheduled_reminders(p_key text, p_client uuid default null, p_message uuid default null)
+returns setof jsonb
+language sql stable security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'connection', n.id, 'webhook', n.webhook_id, 'number', n.external_id, 'account', n.account_id,
+    'client', c.id, 'name', c.name, 'phone', c.whatsapp_phone,
+    'payments', jsonb_agg(jsonb_build_object(
+      'id', a.id, 'status', a.status, 'amount_due', a.amount_due, 'amount_paid', a.amount_paid, 'due_date', a.due_date,
+      'policies', jsonb_build_object('policy_number', p.policy_number, 'insurance_types', jsonb_build_object('name', t.name)),
+      'reminder_logs', case when last_log.id is null then '[]'::jsonb else jsonb_build_array(jsonb_build_object('id', last_log.id)) end
+    ) order by a.id)
+  )
+  from public.channel_connections n
+  join public.payments a on a.owner_id = n.owner_id and a.due_date = public.india_today() + 10
+  join public.policies p on p.id = a.policy_id and p.owner_id = n.owner_id
+  join public.insurance_types t on t.id = p.insurance_type_id and t.owner_id = n.owner_id
+  join public.clients c on c.id = p.client_id and c.owner_id = n.owner_id
+  join public.client_permissions perm on perm.client_id = c.id and perm.owner_id = n.owner_id and perm.allowed
+  left join lateral (
+    select l.id from public.reminder_logs l where l.payment_id = a.id
+      and (p_message is null or l.message_id is distinct from p_message)
+    order by l.created_at desc, l.id desc limit 1
+  ) last_log on true
+  where n.automatic_reminders and n.reminder_key_hash = encode(sha256(convert_to(p_key, 'utf8')), 'hex')
+    and (p_client is null or c.id = p_client) and c.whatsapp_phone is not null
+    and a.status = 'pending' and a.amount_due > coalesce(a.amount_paid, 0) and p.status = 'active'
+    and not exists (
+      select 1 from public.reminder_logs l where l.payment_id = a.id and l.created_at > now() - interval '3 days'
+        and (l.status is distinct from 'failed' or l.created_at >= (public.india_today()::timestamp at time zone 'Asia/Kolkata'))
+        and (p_message is null or l.message_id is distinct from p_message)
+    )
+    and not exists (
+      select 1 from public.conversations o join public.messages m on m.conversation_id = o.id
+      where o.owner_id = n.owner_id and o.contact_phone = c.whatsapp_phone and m.may_mean_stop
+    )
+  group by n.id, c.id
+  order by n.id, c.id
+$$;
+
+-- Claim the whole group atomically. The log IDs use the same sequence as a manual send.
+create or replace function public.start_scheduled_reminder(p_key text, p_job jsonb, p_message uuid,
+  p_body text, p_template text, p_logs jsonb) returns boolean
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  agent uuid;
+  chat uuid;
+begin
+  select n.owner_id into agent from public.channel_connections n
+  where n.id = (p_job->>'connection')::uuid and n.automatic_reminders
+    and n.reminder_key_hash = encode(sha256(convert_to(p_key, 'utf8')), 'hex') for update;
+  if agent is null or not exists (
+    select 1 from public.scheduled_reminders(p_key, (p_job->>'client')::uuid) job where job = p_job
+  ) or jsonb_array_length(p_job->'payments') is distinct from jsonb_array_length(p_logs) then
+    return false;
+  end if;
+  insert into public.conversations (owner_id, contact_phone) values (agent, p_job->>'phone')
+    on conflict (owner_id, channel, contact_phone) do update set contact_phone = excluded.contact_phone
+    returning id into chat;
+  insert into public.messages (id, owner_id, conversation_id, direction, kind, body, template_name, status)
+    values (p_message, agent, chat, 'out', 'template', p_body, p_template, 'pending');
+  insert into public.reminder_logs (id, owner_id, payment_id, message_id, destination_phone, template_name, status)
+    select (p_logs->>(i::int - 1))::uuid, agent, (a->>'id')::uuid, p_message, p_job->>'phone', p_template, 'pending'
+    from jsonb_array_elements(p_job->'payments') with ordinality as payments(a,i);
+  return true;
+exception when unique_violation then
+  return false;
+end
+$$;
+
+create or replace function public.finish_scheduled_reminder(p_key text, p_connection uuid, p_message uuid,
+  p_status text, p_external text, p_problem text) returns void
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  agent uuid;
+begin
+  select n.owner_id into agent from public.channel_connections n where n.id = p_connection
+    and n.reminder_key_hash = encode(sha256(convert_to(p_key, 'utf8')), 'hex');
+  if agent is null or p_status not in ('sent', 'failed', 'unsure') then return; end if;
+  update public.messages m set status = p_status, external_id = coalesce(p_external, m.external_id), problem = p_problem
+    where m.id = p_message and m.owner_id = agent and m.status = 'pending' and m.direction = 'out'
+      and exists (select 1 from public.reminder_logs l where l.message_id = m.id);
+  if p_status <> 'unsure' then
+    update public.reminder_logs l set status = p_status, provider_message_id = p_external,
+      sent_at = case when p_status = 'sent' then now() end, provider_response = p_problem
+    where l.owner_id = agent and l.message_id = p_message and l.status = 'pending';
+  end if;
+end
+$$;
+
+revoke all on function public.scheduled_reminders(text, uuid, uuid),
+  public.start_scheduled_reminder(text, jsonb, uuid, text, text, jsonb),
+  public.finish_scheduled_reminder(text, uuid, uuid, text, text, text) from public, anon, authenticated;
+grant execute on function public.scheduled_reminders(text, uuid, uuid),
+  public.start_scheduled_reminder(text, jsonb, uuid, text, text, jsonb),
+  public.finish_scheduled_reminder(text, uuid, uuid, text, text, text) to anon;
+
 commit;
 
 -- ==================== Who can reach what now? ====================
@@ -3799,7 +4020,11 @@ expected_functions (migration, name, takes, owner_expected, anon_expected, users
     ('012', 'note_added_file', '', false, false, false),
     ('015', 'take_new_messages', 'text text jsonb', true, true, false),
     ('015', 'take_due_payments', 'text', true, true, false),
-    ('015', 'forget_device', 'text uuid', true, true, false)
+    ('015', 'forget_device', 'text uuid', true, true, false),
+    ('016', 'search_payments', 'text text date uuid', false, false, true),
+    ('017', 'scheduled_reminders', 'text uuid uuid', true, true, false),
+    ('017', 'start_scheduled_reminder', 'text jsonb uuid text text jsonb', true, true, false),
+    ('017', 'finish_scheduled_reminder', 'text uuid uuid text text text', true, true, false)
 ),
 functions as (
   select
