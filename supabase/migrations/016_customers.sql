@@ -67,6 +67,10 @@ end
 $$;
 
 -- Filter before paging, including on the phone. Pass the last seen payment to continue a list.
+-- Keep the upgraded definition when this file is applied again on its own.
+do $upgrade$
+begin
+if to_regprocedure('public.company_for(text)') is null then
 create or replace function public.search_payments(p_query text, p_view text, p_after date default null, p_id uuid default null)
 returns table (id uuid, policy_id uuid, amount_due numeric, amount_paid numeric, paid_on date,
   due_date date, status text, created_at timestamptz, policies jsonb)
@@ -92,6 +96,9 @@ as $$
       or (p_after is not null and (d.day is null or case when p_view = 'paid' then d.day < p_after else d.day > p_after end)))
   order by case when p_view = 'paid' then d.day end desc nulls last, d.day nulls last, a.id
 $$;
+end if;
+end
+$upgrade$;
 
 revoke all on function public.search_payments(text, text, date, uuid) from public, anon, authenticated;
 grant execute on function public.search_payments(text, text, date, uuid) to authenticated;

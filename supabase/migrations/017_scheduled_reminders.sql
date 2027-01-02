@@ -10,6 +10,10 @@ alter table public.channel_connections add column if not exists automatic_remind
 
 -- Each group is a snapshot. The same query checks the phone, permission, amount, date and
 -- recent messages before a send and before every retry. Exclude only the in-flight message.
+-- Keep the upgraded definition when this file is applied again on its own.
+do $upgrade$
+begin
+if to_regprocedure('public.company_for(text)') is null then
 create or replace function public.scheduled_reminders(p_key text, p_client uuid default null, p_message uuid default null)
 returns setof jsonb
 language sql stable security definer
@@ -50,6 +54,9 @@ as $$
   group by n.id, c.id
   order by n.id, c.id
 $$;
+end if;
+end
+$upgrade$;
 
 -- Claim the whole group atomically. The log IDs use the same sequence as a manual send.
 create or replace function public.start_scheduled_reminder(p_key text, p_job jsonb, p_message uuid,

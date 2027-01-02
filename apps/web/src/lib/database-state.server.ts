@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** The newest migration extends an existing table. Check the column as well. */
-export const NEWEST_COLUMN = "automatic_reminders";
+export const NEWEST_COLUMN = "billing_mode";
 
 export type DatabaseState = "ready" | "missing" | "old";
 
@@ -17,7 +17,7 @@ export async function databaseState(supabase: SupabaseClient): Promise<DatabaseS
     // The data API does not know the table, or Postgres does not.
     return ["PGRST204", "PGRST205", "42P01", "42703"].includes(error.code) ? true : null;
   };
-  const isOld = await isMissing("channel_connections", NEWEST_COLUMN);
+  const isOld = await isMissing("policies", NEWEST_COLUMN);
   if (isOld) return (await isMissing("clients")) ? "missing" : "old";
   isReady = isOld === false;
   return "ready";
