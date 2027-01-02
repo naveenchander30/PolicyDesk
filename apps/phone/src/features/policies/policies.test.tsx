@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react-native";
 import { FlatList } from "react-native";
 import {
-  answer, answerAfter, breakDown, goBack, loseAnswers, openApp, openTab, pass, press, repair, sentWith, tables, type, useTestApp,
+  functions, pickDay, answer, answerAfter, breakDown, goBack, loseAnswers, openApp, openTab, pass, press, repair, sentWith, tables, type, useTestApp,
 } from "../test-app";
 import { AMOUNT_HELP } from "@policydesk/shared/money";
 
@@ -40,7 +40,47 @@ describe("policies", () => {
     tables.insurance_types = [{ id: "t1", name: "Motor" }, { id: "t2", name: "Health" }];
   });
 
-  it("asks for a client and an insurance type before it saves", async () => {
+  it("defaults to yearly and keeps a custom expiry while changing the start date", async () => {
+    await openPolicies();
+    await press("Add policy");
+    await press(/^Client: /);
+    await press("Asha");
+    await press(/^Service type: /);
+    await press("Health");
+    await pickDay("Starts on", "2028-02-29");
+    expect(screen.getByLabelText("Expires on: 28 Feb 2029")).toBeTruthy();
+    if (screen.queryByText("Done")) await press("Done");
+    await pickDay("Expires on", "2029-04-30");
+    if (screen.queryByText("Done")) await press("Done");
+    await pickDay("Starts on", "2028-03-01");
+    type("Premium (₹)", "500");
+    await press("Create policy");
+    expect(sentWith("POST")[0].body).toMatchObject({
+      frequency: "yearly", billing_mode: "expiry", auto_instalments: true, due_date: "2029-04-30", expires_on: "2029-04-30",
+    });
+  });
+
+  it("adds a one-off service and company from the phone", async () => {
+    functions.service_type_for = () => "t2";
+    functions.company_for = () => "company1";
+    await openPolicies();
+    await press("Add policy");
+    await press(/^Client: /);
+    await press("Asha");
+    await press(/^Service type: /);
+    await press("Passport");
+    expect(screen.queryByText("Expires on")).toBeNull();
+    type("Company name", "Branch One");
+    type("Reference number", "PP-1");
+    type("Amount (₹)", "500");
+    await press("Create service");
+    expect(sentWith("POST")[0].body).toMatchObject({
+      insurance_type_id: "t2", insurer_id: "company1", frequency: "single", auto_instalments: true,
+      billing_mode: "once", due_date: "2026-12-23", policy_number: "PP-1", expires_on: null,
+    });
+  });
+
+  it("asks for a client and a service type before it saves", async () => {
     await openPolicies();
     await press("Add policy");
     await press("Create policy");
@@ -48,7 +88,7 @@ describe("policies", () => {
     await press(/^Client: /);
     await press("Asha");
     await press("Create policy");
-    expect(screen.getByText("Choose an insurance type.")).toBeTruthy();
+    expect(screen.getByText("Choose a service type.")).toBeTruthy();
     expect(sentWith("POST")).toEqual([]);
   });
 
@@ -57,7 +97,7 @@ describe("policies", () => {
     await press("Add policy");
     await press(/^Client: /);
     await press("Asha");
-    await press(/^Insurance type: /);
+    await press(/^Service type: /);
     await press("Health");
     type("Premium (₹)", "-75");
     await press("Create policy");
@@ -86,8 +126,7 @@ describe("policies", () => {
     expect(screen.getByText("Expires: 14 Dec 2026")).toBeTruthy();
     await press("Edit");
     await press("Clear");
-    // Both dates can be cleared; the expiry date is the last one.
-    expect(screen.getByLabelText("Signed on: 15 Dec 2025")).toBeTruthy();
+    expect(screen.queryByText("Signed on")).toBeNull();
     await press("Save changes");
     // Nothing else is sent, so that what another device has changed about the policy stays.
     expect(sentWith("PATCH")[0].body).toEqual({ expires_on: null });
@@ -193,7 +232,7 @@ describe("policies", () => {
     breakDown(`GET ${table}`);
     await (table === "policies" ? openTab("Today").then(() => openTab("Policies")) : press("Add policy"));
     expect(screen.getAllByText("The database is being repaired.").length).toBeGreaterThan(0);
-    expect(screen.queryByText("There are no insurance types yet. Add them in the PolicyDesk web app.")).toBeNull();
+    expect(screen.queryByText("There are no service types yet. Add them in the PolicyDesk web app.")).toBeNull();
 
     repair();
     await press("Try again");

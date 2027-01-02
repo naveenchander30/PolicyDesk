@@ -41,9 +41,9 @@ function ChoosePayment() {
     : <Receipt payments={payments} onManual={() => setManual(true)} />}</Loaded>;
 }
 
-function AddPolicy() {
+function AddService() {
   const navigation = useAppNavigation<"PaymentCreate">();
-  return <Button title="Add a policy" isQuiet onPress={() => navigation.navigate("PolicyCreate")} />;
+  return <Button title="Add a policy or service" isQuiet onPress={() => navigation.navigate("PolicyCreate")} />;
 }
 
 function Manual({ policyId }: { policyId?: string }) {
@@ -80,7 +80,7 @@ function Receipt({ fixed, payments = [], onManual }: ReceiptProps) {
   return (
     <Form saveLabel={partial ? "Save part payment" : "Save full payment"} onSave={save}
       below={onManual && <>
-        <AddPolicy />
+        <AddService />
         <Button title="Add an extra payment" isQuiet onPress={onManual} />
       </>}>
       {fixed ? <Text variant="name">{fixed.client} · {formatDate(fixed.payment.due_date)}</Text> :
@@ -130,7 +130,7 @@ function PaymentForm({ policies, forPolicyId = "" }: { policies: PolicyWithDetai
   }
 
   return (
-    <Form saveLabel="Create payment" onSave={save} below={!forPolicyId && <AddPolicy />}>
+    <Form saveLabel="Create payment" onSave={save} below={!forPolicyId && <AddService />}>
       <ChoiceField
         label="Policy"
         choices={policies.map((policy) => ({

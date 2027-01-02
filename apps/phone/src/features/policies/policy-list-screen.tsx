@@ -42,7 +42,7 @@ function PolicyList({ status }: { status?: Policy["status"] }) {
   const colors = useColors();
   return (
     <>
-    <SearchField label="Search policies" placeholder="Customer ID, name, insurer or type" value={query} onChange={setQuery} />
+    <SearchField label="Search policies" placeholder="Company, customer ID, name or type" value={query} onChange={setQuery} />
     <Loaded load={load}>
       {(policies) => (
         <FlatList

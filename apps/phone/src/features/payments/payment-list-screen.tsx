@@ -101,7 +101,7 @@ export default function PaymentListScreen() {
   return (
     <View style={styles.container}>
       <Choices choices={VIEWS} value={view} onChange={show} />
-      <SearchField label="Search payments" placeholder="Customer ID, name, insurer or type" value={text}
+      <SearchField label="Search payments" placeholder="Customer ID, name, company or service" value={text}
         onChange={(value) => { wanted.current = ROWS_AT_ONCE; setText(value); setIsAtEnd(false); setProblem(null); }} />
       <Loaded load={{ ...load, data }}>
         {({ payments, mayHaveMore }) => (
