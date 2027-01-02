@@ -77,7 +77,7 @@ describe("policies", () => {
         status: "active",
       },
     });
-    expect(screen.getByText("Health (no number), premium —")).toBeTruthy();
+    expect(screen.getByText("Health (no number) · —")).toBeTruthy();
   });
 
   it("clears the expiry date in the database and leaves the rest as it was", async () => {
@@ -97,7 +97,7 @@ describe("policies", () => {
   it("shows and saves a policy that was made without a premium", async () => {
     tables.policies = [policy({ premium_amount: null, signed_on: null, expires_on: null, policy_number: null })];
     await openPolicies();
-    expect(screen.getByText("Motor (no number), premium —")).toBeTruthy();
+    expect(screen.getByText("Motor (no number) · —")).toBeTruthy();
     await press("Asha");
     expect(screen.getByText("Premium: —")).toBeTruthy();
     expect(screen.queryByText(/null|undefined|NaN/)).toBeNull();
