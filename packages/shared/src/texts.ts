@@ -3,6 +3,12 @@
 export const TEXTS = {
   months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   amountHelp: "Enter an amount in rupees, like 15000 or 15,000.50.",
+  services: {
+    presets: ["Train ticket", "Darshan ticket", "Visa", "Passport"],
+    schedule: "Payment schedule",
+    type: "Service type",
+    company: "Company name"
+  },
   client: { customerId: "Customer ID" },
   error: {
     customerIdTaken: "That customer ID already belongs to another client.",
@@ -48,7 +54,7 @@ export const TEXTS = {
       other: "Another way",
       client_message: "In a WhatsApp message"
     },
-    reminderTemplate: "Hello {{1}}, this is a reminder about your insurance payment. {{2}}. If you have already paid, please tell me."
+    reminderTemplate: "Hello {{1}}, this is a reminder about your payment. {{2}}. If you have already paid, please tell me."
   },
   google: {
     noAccess: "This Google account may not use PolicyDesk. Choose another one, or ask the person who set PolicyDesk up.",
@@ -113,6 +119,8 @@ export const TEXTS = {
     single: "Single premium"
   },
   policy: {
+    serviceDayMissing: "Enter the service date.",
+    expiryMissing: "Enter the expiry date to schedule payments.",
     premiumMissing: "Enter the premium, so that the instalments have an amount.",
     frequencyMissing: "Choose how often the premium is paid.",
     firstDayMissing: "Enter the day the first instalment is due.",
@@ -160,8 +168,8 @@ export const TEXTS = {
     total: "Together {amount} in {count} payments",
     totalOne: "Together {amount} in 1 payment",
     part: "Part {part} of {parts}",
-    hello: "Hello {name}, these insurance payments are due:",
-    helloOne: "Hello {name}, this insurance payment is due:",
+    hello: "Hello {name}, these payments are due:",
+    helloOne: "Hello {name}, this payment is due:",
     item: "- {policy}: {amount}, due {day}",
     itemFor: "- {name}, {policy}: {amount}, due {day}",
     thanks: "If you have already paid, please tell me."
@@ -172,7 +180,7 @@ export const TEXTS = {
     empty: "This file is empty.",
     policyGone: "This policy was deleted in the meantime, so the file was not kept."
   },
-  category: { life: "Life", health: "Health", motor: "Motor", other: "Other" },
+  category: { life: "Life", health: "Health", motor: "Motor", other: "Other insurance", service: "One-time service" },
   policyStatus: { active: "Active", inactive: "Inactive" },
   paymentStatus: { paid: "Paid", pending: "Unpaid" },
   importFields: {

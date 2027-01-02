@@ -1,7 +1,7 @@
 import { isDay } from "./dates";
 
 /** Clamp the day to the last day of a shorter month, including leap years. */
-function shiftMonth(day: string, months: number): string {
+export function shiftMonth(day: string, months: number): string {
   const date = new Date(day + "T00:00:00Z");
   const target = date.getUTCMonth() + months;
   date.setUTCMonth(target + 1, 0);

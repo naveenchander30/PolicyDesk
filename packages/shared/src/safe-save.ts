@@ -148,6 +148,7 @@ const text = { show: String };
 const guarded = { isGuarded: true };
 
 export type SavedPolicy = {
+  billing_mode?: "expiry" | "once" | null;
   client_id: string;
   insurance_type_id: string;
   policy_number?: string | null;
@@ -169,6 +170,7 @@ export type SavedPolicy = {
 export const POLICY_RULES: RecordRules<SavedPolicy> = {
   what: "policy",
   fields: {
+    billing_mode: { label: TEXTS.services.schedule, ...guarded },
     premium_amount: { label: labels.premium, show: formatRupees, ...guarded },
     frequency: { label: labels.frequency, show: (value: keyof typeof TEXTS.frequency) => TEXTS.frequency[value] ?? value, ...guarded },
     due_date: { label: labels.dueDate, ...day, ...guarded },
@@ -178,8 +180,8 @@ export const POLICY_RULES: RecordRules<SavedPolicy> = {
     last_premium_on: { label: labels.lastPremiumOn, ...day, ...guarded },
     auto_instalments: { label: TEXTS.saving.automatic, show: (value: boolean) => (value ? TEXTS.saving.on : TEXTS.saving.off), ...guarded },
     client_id: { label: TEXTS.saving.client },
-    insurance_type_id: { label: labels.insuranceType },
-    insurer_id: { label: labels.insurer },
+    insurance_type_id: { label: TEXTS.services.type },
+    insurer_id: { label: TEXTS.services.company },
     policy_number: { label: labels.policyNumber, ...text },
     vehicle_number: { label: labels.vehicleNumber, ...text },
     signed_on: { label: labels.signedOn, ...day },
