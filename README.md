@@ -13,6 +13,8 @@ The desk of an insurance agent in India: every client, policy and premium in one
 
 ## What it does
 
+**Enter a client by hand.** [The client services guide](docs/client-services.md) covers customer IDs, company search, insurance, tickets, visas, passports and recording a full or part payment.
+
 **See who to call first.** Today lists the late premiums, how many days are left to pay them, and what is due in the next 30 days. One click marks a payment as paid.
 
 ![Today: the money that is late, and the days on which more is due](docs/images/today.png)

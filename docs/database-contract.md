@@ -93,7 +93,7 @@ Stores agent-defined policy categories.
 - `id`
 - `owner_id`
 - `name`: required
-- `category`: `life`, `health`, `motor`, `other` or empty. It decides which usual
+- `category`: `life`, `health`, `motor`, `other`, `service` (one payment, no renewal) or empty. It decides which usual
   grace period applies. The database fills it in for new types with a name that
   leaves no doubt, such as "Term life", and again when such a type gets another name.
   Otherwise the agent chooses, and that choice stays
@@ -111,7 +111,8 @@ Stores one insurance policy of one client.
 - `client_id`: required
 - `insurance_type_id`: required
 - `policy_number`
-- `signed_on`
+- `signed_on` is retained for earlier records
+- `billing_mode` is null for older schedules, `expiry` for new policies or `once` for one-off services. Migration 900 adds the column, `company_for` and `service_type_for`.
 - `expires_on`
 - `premium_amount`
 - `due_date`
@@ -140,19 +141,20 @@ With `auto_instalments` on, a policy needs a premium, a frequency and a
 `due_date`, which is then the first instalment. The database creates the payments,
 whichever app saves the policy:
 
-- everything that is due, and the next 60 days. More are created when an app calls
+- For `once`, create one payment on the service date. For `expiry`, include the expiry day and create up to five years ahead. A correction to an unpaid single charge can move it in place. An entry with money received is preserved.
+- For older schedules, create everything that is due and the next 60 days. More are created when an app calls
   `ensure_instalments()`, and every night where the extension `pg_cron` is switched
   on. Every app calls it once when it is opened. Calling it often or at the same
   time adds nothing. One call creates about 300 payments at most, so call it again until
   it answers 0.
 - the day of the month stays, and shorter months use their last day: 31 January,
   28 February, 31 March.
-- none on or after `expires_on`, and none after `last_premium_on`.
+- Older schedules exclude `expires_on`. All schedules respect `last_premium_on`.
 - none where the agent already has a payment with the same amount due within ten days
   of it. A payment with another amount does not count, and the preview mentions it.
 - none again for one that was deleted.
 
-A changed premium, frequency, first day, end or status affects only instalments
+On an older schedule, a changed premium, frequency, first day, end or status affects only instalments
 after today that are not paid, not even in part. A new frequency begins with the
 next premium of the old one, and `due_date` moves there. So read a policy again
 after saving it.

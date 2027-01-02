@@ -49,7 +49,7 @@ The Android app gets the same notifications through Google's Firebase, which nee
 - **Other words for "stop"** are understood too, such as "don't message me" or "message mat bhejo". When a short message only might mean it, PolicyDesk asks you at the top of the page.
 - **Two clients with one number:** PolicyDesk asks which one it is and never guesses.
 
-**Automatic reminders** are off until you turn on "Send WhatsApp reminders 10 days before payment" in Settings. The server then looks every ten minutes, from 9 am until 8 pm in India, and sends each client one message about what is due exactly ten days later. Only clients who agreed get one. If the server is off for that whole day, send the reminder by hand.
+**Automatic reminders** are off until you turn on "Send WhatsApp reminders 10 days before payment" in Settings. The server then looks every ten minutes, from 9 am until 8 pm in India, and sends each client one message about what is due exactly ten days later. Only clients who agreed get one. If the server is off for that whole day, send the reminder by hand. See [the service guide](client-services.md) for the template wording when you also sell tickets or visas.
 
 A client is due a reminder by hand when a payment on an active policy is overdue or due within the next 10 days, unless one of those payments had a reminder in the last 3 days. The database checks permission, payments and recent reminders once more just before each one is sent. A message from your own WhatsApp counts once you say that you sent it.
 
