@@ -416,7 +416,7 @@ describe("policies that end", () => {
     type("Policy number", "POL-2");
     await press("Create policy");
     expect(sentWith("POST")[0].body).toMatchObject({
-      renews_policy_id: "p1", policy_number: "POL-2", starts_on: "2027-01-11", due_date: "2027-01-11", expires_on: null,
+      renews_policy_id: "p1", policy_number: "POL-2", starts_on: "2027-01-11", due_date: "2027-01-11", expires_on: "2028-01-10",
       premium_amount: 1000, auto_instalments: true, status: "active", insurer_id: "i1", vehicle_number: "KA 01 AB 1234",
     });
     expect(screen.getByText("Ends on 10 Jan 2027")).toBeTruthy();

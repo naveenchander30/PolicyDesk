@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { anniversary } from "@policydesk/shared/anniversary";
 import { addDays, dayInIndia } from "@policydesk/shared/dates";
 import { fetchAllRows } from "@/lib/database";
 import type { PolicyInput } from "./policy.types";
@@ -61,7 +62,8 @@ export function renewalOf(old: PolicyInput & { id: string }): PolicyInput {
     policy_number: null,
     signed_on: null,
     starts_on: startsOn,
-    expires_on: null,
+    // From the old expiry, so that the day stays the same year after year.
+    expires_on: old.expires_on ? anniversary(old.expires_on) : null,
     premium_amount: old.premium_amount ?? null,
     frequency: old.frequency ?? null,
     due_date: startsOn,

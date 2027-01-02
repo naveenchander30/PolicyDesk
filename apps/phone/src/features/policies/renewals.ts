@@ -1,3 +1,4 @@
+import { anniversary } from "@policydesk/shared/anniversary";
 import { addDays, dayInIndia } from "@policydesk/shared/dates";
 import { supabase } from "@/lib/supabase";
 import type { Policy, PolicyInput } from "./policy.types";
@@ -48,7 +49,8 @@ export function renewalOf(old: Policy): PolicyInput {
     policy_number: null,
     signed_on: null,
     starts_on: startsOn,
-    expires_on: null,
+    // From the old expiry, so that the day stays the same year after year.
+    expires_on: old.expires_on ? anniversary(old.expires_on) : null,
     premium_amount: old.premium_amount,
     frequency: old.frequency,
     due_date: startsOn,
@@ -57,7 +59,7 @@ export function renewalOf(old: Policy): PolicyInput {
     grace_days: old.grace_days,
     status: "active",
     renews_policy_id: old.id,
-    // The phone app does not ask for these two, and without an insurer no commission is worked out.
+    // Keep the company and the vehicle on renewal.
     insurer_id: old.insurer_id,
     vehicle_number: old.vehicle_number,
   };
