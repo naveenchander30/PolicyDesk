@@ -164,7 +164,7 @@ async function saysTheTruth(supabase: SupabaseClient, payments: ReminderPayment[
   });
 }
 
-function nextId(use: string, payment: ReminderPayment): string {
+export function nextId(use: string, payment: Pick<ReminderPayment, "id"> & { reminder_logs: { id: string }[] }): string {
   const hex = createHash("sha256").update(use + payment.id + (payment.reminder_logs[0]?.id ?? "")).digest("hex");
   return hex.slice(0, 32).replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
 }
